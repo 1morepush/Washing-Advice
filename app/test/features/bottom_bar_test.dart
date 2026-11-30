@@ -32,7 +32,6 @@ import 'package:washing_advice/features/outfits/outfits_screen.dart';
 import 'package:washing_advice/features/packing/packing_screen.dart';
 import 'package:washing_advice/features/sell/listing_editor_screen.dart';
 import 'package:washing_advice/features/sell/new_listing_screen.dart';
-import 'package:washing_advice/features/sell/pick_garment_screen.dart';
 import 'package:washing_advice/features/sell/sell_screen.dart';
 import 'package:washing_advice/features/settings/settings_screen.dart';
 import 'package:washing_advice/features/wardrobe/item_detail_screen.dart';
@@ -489,15 +488,6 @@ void main() {
       );
     });
 
-    testWidgets('/sell/from-wardrobe', (tester) async {
-      await opensAndLeaves(
-        tester,
-        location: '/sell/from-wardrobe',
-        screen: PickGarmentScreen,
-        parent: SellScreen,
-      );
-    });
-
     testWidgets('/listing/:id', (tester) async {
       await opensAndLeaves(
         tester,
@@ -505,14 +495,6 @@ void main() {
         screen: ListingEditorScreen,
         parent: SellScreen,
       );
-    });
-
-    testWidgets('an old address for starting from a garment is the picker', (
-      tester,
-    ) async {
-      await open(tester, location: '/sell/from-wardrobe/demo-jumper');
-
-      expect(find.byType(PickGarmentScreen), findsOneWidget);
     });
 
     testWidgets('the listing in the address reaches its screen', (

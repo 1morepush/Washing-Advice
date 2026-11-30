@@ -255,8 +255,6 @@ const int worthwhileNetCents = 500;
 ///   when there is nothing else, a starting point.
 /// * [condition] is how worn it is, as Depop grades it. Null means not graded,
 ///   and is treated as ordinary used wear.
-/// * [paidCents] is what the seller paid. It is shown and then ignored: a price
-///   paid is a sunk cost, not a market.
 /// * [shippingDiscountCents] is the postage the seller covers. It comes off
 ///   the net the suggestion reports, so "worth bundling" is judged on what the
 ///   seller really keeps; it does not change the price suggested.
@@ -269,7 +267,6 @@ PriceSuggestion suggestPrice({
   bool typedComparablesSold = false,
   required List<RetailReference> retail,
   required DepopCondition? condition,
-  int? paidCents,
   int? shippingDiscountCents,
   DepopFees fees = DepopFees.us,
 }) {
@@ -380,10 +377,6 @@ PriceSuggestion suggestPrice({
       "After Depop's fees you'd get ${formatUsd(net)} — "
       'worth bundling with something else?',
     );
-  }
-
-  if (paidCents != null && paidCents > 0) {
-    reasons.add('You paid ${formatUsd(paidCents)}.');
   }
 
   return PriceSuggestion(

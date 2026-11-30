@@ -2,16 +2,19 @@
 ///
 /// The screens are meant to be only screens: they show a listing and say what
 /// the person tapped. Starting one, storing its photographs, asking the server
-/// to read them, looking up prices, marking it posted or sold, taking the
-/// garment out of the wardrobe and deleting it all happen here, in the order
-/// they have to happen in.
+/// to read them, looking up prices, marking it posted or sold and deleting it
+/// all happen here, in the order they have to happen in.
 ///
-/// This holds no selling rule. Which source wins when a listing starts, what a
-/// listing may be searched for, how a sale is recorded — each is the core's,
-/// and this calls it. What is left is sequencing, which is the part that is
-/// easy to get subtly wrong: a listing that is saved before the server has
-/// answered, a photograph deleted that a garment still shows, a sale recorded
-/// on the listing and not on the garment.
+/// Sell stands apart from the wardrobe: a listing starts from photographs
+/// taken for it, holds its own files, and nothing here reads or changes a
+/// garment. The one bridge left is [ListingController.detachFromWardrobe],
+/// which lets go of listings an earlier version started from a garment.
+///
+/// This holds no selling rule. What a listing may be searched for, how a sale
+/// is recorded — each is the core's, and this calls it. What is left is
+/// sequencing, which is the part that is easy to get subtly wrong: a listing
+/// that is saved before the server has answered, a photograph deleted that
+/// something still shows.
 ///
 /// Times are stamped in UTC, as the core's clock is, so a listing posted on one
 /// side of a time zone is still posted at the same moment on the other. Convert
@@ -26,22 +29,6 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../data/api/ai_gateway.dart';
 import '../../data/images/image_store.dart';
-import '../laundry/laundry_controller.dart';
-
-/// The garment a listing was to be made from is not in the wardrobe.
-///
-/// Deleted, or an address for one that never was. The screen showing the
-/// garment will have said so already; this is for the tap that raced it.
-class GarmentNotFound implements Exception {
-  const GarmentNotFound(this.id);
-
-  final ItemId id;
-
-  String get message => 'That item is no longer in your wardrobe.';
-
-  @override
-  String toString() => message;
-}
 
 /// What [ListingController.searchPrices] left the listing holding.
 ///
@@ -148,59 +135,6 @@ class ListingController {
   Future<Listing> createEmpty(ListingId id, List<ListingPhoto> photos) =>
       _put(Listing.empty(id: id, now: _now(), photos: photos));
 
-  /// The listing for a garment in the wardrobe: the unsold one it already has,
-  /// or a new one.
-  ///
-  /// **Reused** when the garment has a draft or a listing up for sale
-  /// (`reused`). Starting another would leave two to keep in step, so "Sell
-  /// this" on a garment that is already being sold opens the one that is.
-  ///
-  /// Otherwise the garment's own photographs go to the server — up to
-  /// [AiGateway.describePhotoLimit], the most telling first, as for
-  /// [createFromPhotos] — with what the wardrobe knows of it, and the listing
-  /// is made from both, the wardrobe's word winning where they differ. That is
-  /// `Listing.fromGarment`'s rule, not this file's.
-  ///
-  /// **Reading the photographs is the one step that may fail without failing
-  /// the listing.** When the server cannot be reached, answers with something
-  /// unusable, or the garment has no photographs to send, the listing is made
-  /// from the wardrobe alone and `describeFailed` says so, so the screen can
-  /// tell the person what is missing instead of refusing to start. The
-  /// wardrobe already knows the brand, the size and the fabric.
-  ///
-  /// Throws [GarmentNotFound] for a garment that is not in the wardrobe.
-  Future<({Listing listing, bool reused, bool describeFailed})>
-  openOrCreateForGarment(ItemId id) async {
-    final existing = await _listings.unsoldFor(id);
-    if (existing != null) {
-      return (listing: existing, reused: true, describeFailed: false);
-    }
-
-    final item = await _ref.read(wardrobeRepositoryProvider).liveById(id);
-    if (item == null) throw GarmentNotFound(id);
-
-    ListingFacts? facts;
-    final images = await _photosOf(item);
-    if (images.isNotEmpty) {
-      try {
-        facts = await _describe(images, context: describeContextForItem(item));
-      } on ScanFailure {
-        // The wardrobe alone will do; `describeFailed` says what was missed.
-        facts = null;
-      }
-    }
-
-    final listing = await _put(
-      Listing.fromGarment(
-        id: newListingId(),
-        now: _now(),
-        item: item,
-        facts: facts,
-      ),
-    );
-    return (listing: listing, reused: false, describeFailed: facts == null);
-  }
-
   // --- Changing a listing -------------------------------------------------
 
   /// Saves [listing], stamping when it was last changed.
@@ -295,67 +229,26 @@ class ListingController {
   Future<Listing> backToDraft(Listing listing) =>
       _put(listing.backToDraft(at: _now()));
 
-  /// Marks the garment [listing] was made from as sold, and says whether it is.
+  /// Deletes [listing], and its photographs.
   ///
-  /// Through the wardrobe's own way of moving a garment between states, so the
-  /// move is recorded in its history and the garment leaves the wardrobe as
-  /// any sold garment does. The answer is read back from the wardrobe rather
-  /// than assumed: false when the listing has no garment, the garment has been
-  /// deleted, or it has already left the wardrobe some other way (given away,
-  /// say) and cannot be sold from there.
-  Future<bool> markGarmentSold(Listing listing) async {
-    final id = listing.itemId;
-    if (id == null) return false;
-
-    await _ref.read(laundryControllerProvider).move([id], LifecycleState.sold);
-
-    final item = await _ref.read(wardrobeRepositoryProvider).byId(id);
-    return item?.lifecycle == LifecycleState.sold;
-  }
-
-  /// Deletes [listing], and the photographs that were its own.
-  ///
-  /// **Never a garment's.** A listing made from a garment points at the
-  /// garment's stored images instead of copying them, so deleting the listing
-  /// leaves every image the garment holds, cutouts included. Only photographs
-  /// taken for the listing go.
-  ///
-  /// A photograph taken for a listing is named after it, and no other listing
-  /// holds it, so the garment is the only other owner there is to check. That
-  /// stops being true the day a listing is made by copying another's
-  /// photographs, and this is where to look then.
-  ///
-  /// The listing goes first. A photograph that will not delete is left where it
-  /// is, which costs a few hundred kilobytes, and does not stop the rest.
+  /// Every photograph on a listing is its own: taken for it, or copied for it
+  /// from a garment by [detachFromWardrobe]. The listing goes first. A
+  /// photograph that will not delete is left where it is, which costs a few
+  /// hundred kilobytes, and does not stop the rest.
   Future<void> delete(Listing listing) async {
     await _listings.delete(listing.id);
 
-    await deletePhotoFiles(listing, listing.photos);
+    await deletePhotoFiles(listing.photos);
   }
 
-  /// Whether a garment also holds [photo]'s stored image, so that it is not
-  /// the listing's to delete.
-  ///
-  /// A listing made from a garment points at the garment's images instead of
-  /// copying them, cutouts included. This is the one place that says so: the
-  /// editor asks it before telling the person what removing a photo will do,
-  /// and [deletePhotoFiles] asks it before deleting.
-  Future<bool> garmentHolds(Listing listing, ListingPhoto photo) async =>
-      (await _garmentImages(listing)).contains(photo.uri);
-
-  /// Deletes the stored images of [photos], except any a garment also holds.
+  /// Deletes the stored images of [photos].
   ///
   /// For [delete], and for a photo taken off a listing that stays. One that
   /// will not delete is left where it is, which costs a few hundred
   /// kilobytes, and does not stop the rest.
-  Future<void> deletePhotoFiles(
-    Listing listing,
-    Iterable<ListingPhoto> photos,
-  ) async {
-    final theirs = await _garmentImages(listing);
+  Future<void> deletePhotoFiles(Iterable<ListingPhoto> photos) async {
     final store = _ref.read(imageStoreProvider);
     for (final photo in photos) {
-      if (theirs.contains(photo.uri)) continue;
       try {
         await store.delete(photo.uri);
       } on Exception {
@@ -364,17 +257,51 @@ class ListingController {
     }
   }
 
-  Future<Set<String>> _garmentImages(Listing listing) async {
-    final garmentId = listing.itemId;
-    final garment = garmentId == null
-        ? null
-        : await _ref.read(wardrobeRepositoryProvider).byId(garmentId);
-    return {
-      for (final photo in garment?.photos.photos ?? const <ItemPhoto>[]) ...[
-        photo.uri,
-        ?photo.cutoutUri,
-      ],
-    };
+  /// Gives each listing an earlier version started from the wardrobe its own
+  /// copies of the garment's photographs, and lets go of the garment.
+  ///
+  /// Sell stands apart from the wardrobe now, but a listing made by "Sell
+  /// this" before it did points at the garment's own files: delete the
+  /// garment, or a photo of it, and the listing would lose its pictures. Run
+  /// at every launch; a listing already detached has no garment and is passed
+  /// over, so after the first it does nothing. A photograph whose file cannot
+  /// be read is left pointing where it did. A listing that fails part way is
+  /// left as it was and tried again next launch.
+  ///
+  /// Returns how many listings were detached.
+  Future<int> detachFromWardrobe() async {
+    final store = _ref.read(imageStoreProvider);
+    var detached = 0;
+    for (final listing in await _listings.all()) {
+      if (listing.itemId == null) continue;
+      final at = _now();
+      try {
+        final copies = <ListingPhoto>[];
+        for (final (index, photo) in listing.photos.indexed) {
+          final bytes = await store.read(photo.uri);
+          if (bytes == null || bytes.isEmpty) {
+            copies.add(photo);
+            continue;
+          }
+          final uri = await store.save(
+            bytes,
+            name: listingImageName(
+              listing.id,
+              photo.shot,
+              takenAt: at.add(Duration(milliseconds: index)),
+            ),
+          );
+          copies.add(ListingPhoto(uri: uri, shot: photo.shot));
+        }
+        await _listings.save(
+          listing.detachedFromGarment(photos: copies, at: at),
+        );
+        detached++;
+      } on Exception {
+        continue;
+      }
+    }
+    return detached;
   }
 
   // --- Behind the scenes --------------------------------------------------
@@ -387,13 +314,8 @@ class ListingController {
   }
 
   /// Asks the server to read [images].
-  Future<ListingFacts> _describe(
-    List<ScanImage> images, {
-    Map<String, Object?>? context,
-  }) => _asking(
-    () =>
-        _ref.read(aiGatewayProvider).describeListing(images, context: context),
-  );
+  Future<ListingFacts> _describe(List<ScanImage> images) =>
+      _asking(() => _ref.read(aiGatewayProvider).describeListing(images));
 
   /// A call to the server, whatever goes wrong becoming a [ScanFailure].
   ///
@@ -414,29 +336,6 @@ class ListingController {
         isRetryable: false,
       );
     }
-  }
-
-  /// The garment's own photographs worth sending, read from the store.
-  ///
-  /// In [_readingOrder], originals and not cutouts — a model reads a label from
-  /// the photograph, not from a silhouette of the garment — and stopping once
-  /// there are enough. One whose file is gone is passed over for the next, so
-  /// a wardrobe restored without its pictures still sends what survived.
-  Future<List<ScanImage>> _photosOf(WardrobeItem item) async {
-    final store = _ref.read(imageStoreProvider);
-    final images = <ScanImage>[];
-
-    for (final photo in _inReadingOrder(
-      item.photos.photos,
-      (photo) => ListingShot.fromPhotoRole(photo.role),
-    )) {
-      final bytes = await store.read(photo.uri);
-      if (bytes == null || bytes.isEmpty) continue;
-
-      images.add(ScanImage(bytes: bytes));
-      if (images.length == AiGateway.describePhotoLimit) break;
-    }
-    return images;
   }
 
   /// [items] with the ones most worth the server's reading first.

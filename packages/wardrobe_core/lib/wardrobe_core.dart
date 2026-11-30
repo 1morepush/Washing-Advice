@@ -76,7 +76,6 @@ export 'src/outfits/wardrobe_gaps.dart';
 export 'src/outfits/weather.dart';
 export 'src/outfits/weather_fit.dart';
 // Selling: listing a garment on Depop, and pricing it.
-export 'src/selling/condition_suggestion.dart';
 export 'src/selling/depop.dart';
 export 'src/selling/depop_form.dart';
 export 'src/selling/description.dart';
@@ -104,7 +103,6 @@ export 'src/wardrobe/analytics.dart';
 export 'src/wardrobe/condition_review.dart';
 export 'src/wardrobe/duplicates.dart';
 export 'src/wardrobe/in_memory_repository.dart';
-export 'src/wardrobe/letting_go.dart';
 export 'src/wardrobe/model/condition.dart';
 export 'src/wardrobe/model/fabric.dart';
 export 'src/wardrobe/model/item_attributes.dart';

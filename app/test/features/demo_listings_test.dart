@@ -75,18 +75,18 @@ void main() {
     group('the draft', () {
       final draft = byId('demo-listing-1');
 
-      test('is the demo jumper\'s, as "Sell this" would make it', () {
-        expect(draft.itemId, const ItemId('demo-jumper'));
+      test('is written from photographs of the jumper', () {
+        expect(draft.itemId, isNull);
         expect(draft.status, ListingStatus.draft);
-        // The wardrobe's brand, and the reading's title.
+        // The reading's brand and title.
         expect(draft.brand, 'Uniqlo');
         expect(draft.title, 'Uniqlo merino wool crewneck sweater charcoal');
         expect(draft.itemType, ItemType.sweater);
         expect(draft.colours, [DepopColour.grey]);
         expect(draft.facts, isNotNull);
         expect(draft.flaws, contains('light pilling on the sleeves'));
-        // Suggested from its wear history, for the person to confirm.
-        expect(draft.condition, isNotNull);
+        // Graded, as a person writing it would have.
+        expect(draft.condition, DepopCondition.usedExcellent);
       });
 
       test('shows the garment\'s own photograph', () {
@@ -137,7 +137,7 @@ void main() {
         expect(listingRefreshAfter, const Duration(days: 14));
       });
 
-      test('is not from the wardrobe, and needs not be', () {
+      test('is not tied to the wardrobe', () {
         expect(listed.itemId, isNull);
         expect(listed.priceCents, isNotNull);
       });
@@ -170,12 +170,9 @@ void main() {
         expect(sold.needsRefresh(now), isFalse);
       });
 
-      test(
-        'is of the blouse in the wardrobe, which is not yet marked sold',
-        () {
-          expect(sold.itemId, const ItemId('demo-silk'));
-        },
-      );
+      test('is not tied to the wardrobe', () {
+        expect(sold.itemId, isNull);
+      });
 
       test('shows a demo garment\'s photograph', () {
         expect(sold.photos.single.uri, 'wa-memory:demo-silk-front');
@@ -233,39 +230,6 @@ void main() {
       expect(facts.sizeOnTag, isNull);
       expect(facts.material, isNull);
     });
-
-    testWidgets('says a garment\'s record back when it is told one', (
-      tester,
-    ) async {
-      final hoodie = wardrobe.firstWhere((i) => i.id.value == 'demo-hoodie');
-
-      final facts = await afterWaiting(
-        tester,
-        demoGateway().describeListing([
-          photo,
-        ], context: describeContextForItem(hoodie)),
-      );
-
-      expect(facts.title, 'Nike hoodie navy');
-      expect(facts.itemType, ItemType.hoodie);
-      expect(facts.brand!.value, 'Nike');
-      // Nothing about a garment nobody has looked at is made up.
-      expect(facts.styleWords, isEmpty);
-      expect(facts.visibleFlaws, isEmpty);
-      expect(facts.searchQueries.isSearchable, isTrue);
-    });
-
-    testWidgets(
-      'and falls back to the jumper when the record says too little',
-      (tester) async {
-        final facts = await afterWaiting(
-          tester,
-          demoGateway().describeListing([photo], context: const {}),
-        );
-
-        expect(facts.title, 'Uniqlo merino wool crewneck sweater charcoal');
-      },
-    );
 
     testWidgets('finds the same listings whatever it is asked about', (
       tester,

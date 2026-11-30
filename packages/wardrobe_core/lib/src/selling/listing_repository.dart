@@ -35,14 +35,6 @@ abstract interface class ListingRepository {
   /// One listing, or null when nothing has that id.
   Future<Listing?> byId(ListingId id);
 
-  /// The listings made from one garment, most recently updated first.
-  ///
-  /// A garment can have several over time — one that sold, and a draft for
-  /// something that came back — and listings with no garment never match.
-  /// "Sell this" asks for these so that it can reopen an unsold listing instead
-  /// of making a duplicate; see [UnsoldListings.unsoldFor].
-  Future<List<Listing>> forItem(ItemId id);
-
   /// Inserts or replaces.
   Future<void> save(Listing listing);
 
@@ -56,22 +48,6 @@ abstract interface class ListingRepository {
   /// on the next change, so a screen that subscribes to an existing list does
   /// not wait for an edit to see it.
   Stream<List<Listing>> watchAll();
-}
-
-/// Lookups built on [ListingRepository.forItem].
-extension UnsoldListings on ListingRepository {
-  /// The listing for [id] that has not sold, or null when there is none.
-  ///
-  /// The newest if there are several. A draft or a listing that is up for sale
-  /// is work in progress, and starting another for the same garment would leave
-  /// two to keep in step; a sold one is finished, and selling the garment
-  /// again — it came back, or it was bought a second time — starts afresh.
-  Future<Listing?> unsoldFor(ItemId id) async {
-    for (final listing in await forItem(id)) {
-      if (listing.status != ListingStatus.sold) return listing;
-    }
-    return null;
-  }
 }
 
 /// Holds listings in a map.
@@ -92,12 +68,6 @@ final class InMemoryListingRepository implements ListingRepository {
 
   @override
   Future<Listing?> byId(ListingId id) async => _listings[id];
-
-  @override
-  Future<List<Listing>> forItem(ItemId id) async => [
-        for (final listing in _newestFirst())
-          if (listing.itemId == id) listing,
-      ];
 
   @override
   Future<void> save(Listing listing) async {

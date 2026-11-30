@@ -564,10 +564,7 @@ class _CannedGateway extends AiGateway {
   /// read would fail here as it would against the real server. The demo cannot
   /// read that file at run time.
   @override
-  Future<ListingFacts> describeListing(
-    List<ScanImage> images, {
-    Map<String, Object?>? context,
-  }) async {
+  Future<ListingFacts> describeListing(List<ScanImage> images) async {
     await Future<void>.delayed(const Duration(milliseconds: 900));
 
     lastDiagnostics = ScanDiagnostics(
@@ -576,7 +573,7 @@ class _CannedGateway extends AiGateway {
       elapsedMs: 2140,
     );
 
-    return listingFactsFromJson(_cannedDescription(context));
+    return listingFactsFromJson(_cannedDescription());
   }
 
   /// What a price search finds.
@@ -1051,7 +1048,8 @@ List<Outfit> _demoOutfits() {
 ///
 /// Dated from [now], because the nudge is measured against the clock and a
 /// listing "posted on the 3rd" stops being sixteen days old the day after.
-/// Their photographs are the demo garments' own, which the wardrobe has stored.
+/// Their photographs are drawn from the demo garments' pictures, because the
+/// demo has no camera roll; a real listing holds photographs taken for it.
 @visibleForTesting
 List<Listing> demoListings(List<WardrobeItem> wardrobe, {DateTime? now}) {
   final at = now ?? DateTime.now().toUtc();
@@ -1064,18 +1062,18 @@ List<Listing> demoListings(List<WardrobeItem> wardrobe, {DateTime? now}) {
           ListingPhoto(uri: photo.uri, shot: shot),
   ];
 
-  final jumper = wardrobe.firstWhere((item) => item.id.value == 'demo-jumper');
-
   return [
-    // A draft from the jumper in the wardrobe, as "Sell this" would make it,
-    // with a price search that found sales: the editor has comparables, what
-    // it costs new, a suggestion and what is left after Depop's share to show.
-    Listing.fromGarment(
+    // A draft written from photographs of the jumper, with a price search
+    // that found sales: the editor has comparables, what it costs new, a
+    // suggestion and what is left after Depop's share to show.
+    Listing.fromFacts(
       id: const ListingId('demo-listing-1'),
       now: at.subtract(const Duration(hours: 3)),
-      item: jumper,
-      facts: listingFactsFromJson(_cannedDescription(null)),
+      facts: listingFactsFromJson(_cannedDescription()),
+      photos: photoOf('demo-jumper', ListingShot.cover),
     ).copyWith(
+      department: DepopDepartment.men,
+      condition: DepopCondition.usedExcellent,
       // The suggestion's own figure, which the person has agreed to.
       priceCents: 3000,
       priceSearch: priceSearchFromJson(
@@ -1085,7 +1083,7 @@ List<Listing> demoListings(List<WardrobeItem> wardrobe, {DateTime? now}) {
     ),
 
     // Up for sale for sixteen days: two days past the point a listing is worth
-    // refreshing. Not from the wardrobe, which a listing need not be.
+    // refreshing.
     Listing(
       id: const ListingId('demo-listing-2'),
       createdAt: at.subtract(const Duration(days: 17)),
@@ -1110,9 +1108,6 @@ List<Listing> demoListings(List<WardrobeItem> wardrobe, {DateTime? now}) {
     // Sold for less than it was asked at, as a buyer's offer usually leaves it.
     Listing(
       id: const ListingId('demo-listing-3'),
-      // The blouse its photograph is of, still in the wardrobe: so the sale
-      // offers to take it out, as a sale of a garment does.
-      itemId: const ItemId('demo-silk'),
       createdAt: at.subtract(const Duration(days: 40)),
       updatedAt: at.subtract(const Duration(days: 22)),
       status: ListingStatus.sold,
@@ -1139,59 +1134,18 @@ List<Listing> demoListings(List<WardrobeItem> wardrobe, {DateTime? now}) {
 /// jumper. Only what a photograph of a jumper's front can show — no size and
 /// no fabric, since no label is in it, which is how the real server treats a
 /// photograph with no label. Shaped like `describe.json`.
-///
-/// With a garment's wardrobe record, that record said back ([_readingOf]), as
-/// the real server writes its description around what it is told.
-Map<String, Object?> _cannedDescription(Map<String, Object?>? context) {
-  final known = context?['known'];
-  if (known is Map<String, Object?>) {
-    final reading = _readingOf(known);
-    if (reading != null) return reading;
-  }
-
-  return {
-    'title': 'Uniqlo merino wool crewneck sweater charcoal',
-    'itemType': 'sweater',
-    'brand': {'value': 'Uniqlo', 'confidence': 0.71, 'source': 'aiInference'},
-    'colors': ['Charcoal'],
-    'styleWords': ['merino', 'crewneck', 'minimal'],
-    'visibleFlaws': ['light pilling on the sleeves'],
-    'searchQueries': {
-      'depop': 'Uniqlo merino wool crewneck sweater charcoal',
-      'retail': 'Uniqlo extra fine merino crew neck sweater charcoal',
-    },
-  };
-}
-
-/// A reading of a garment the wardrobe already knows, or null when what it
-/// knows is too little to make a title of.
-///
-/// Its brand, kind and first colour, and nothing the demo would be inventing:
-/// no style words and no flaws, which for a real reading are what photographs
-/// add, and here would be made up about a garment nobody has looked at.
-Map<String, Object?>? _readingOf(Map<String, Object?> known) {
-  final brand = known['brand'] as String?;
-  final type = ItemType.values.asNameMap()[known['itemType']];
-  final colour = (known['colors'] as List<Object?>?)?.firstOrNull as String?;
-
-  final title = [
-    ?brand,
-    ?type?.label.toLowerCase(),
-    ?colour?.toLowerCase(),
-  ].join(' ');
-  if (title.length < SearchQueries.minLength) return null;
-
-  return {
-    'title': title,
-    'itemType': type?.name ?? 'other',
-    if (brand != null)
-      'brand': {'value': brand, 'confidence': 1.0, 'source': 'userEdited'},
-    'colors': [?colour],
-    'styleWords': <String>[],
-    'visibleFlaws': <String>[],
-    'searchQueries': {'depop': title, 'retail': title},
-  };
-}
+Map<String, Object?> _cannedDescription() => {
+  'title': 'Uniqlo merino wool crewneck sweater charcoal',
+  'itemType': 'sweater',
+  'brand': {'value': 'Uniqlo', 'confidence': 0.71, 'source': 'aiInference'},
+  'colors': ['Charcoal'],
+  'styleWords': ['merino', 'crewneck', 'minimal'],
+  'visibleFlaws': ['light pilling on the sleeves'],
+  'searchQueries': {
+    'depop': 'Uniqlo merino wool crewneck sweater charcoal',
+    'retail': 'Uniqlo extra fine merino crew neck sweater charcoal',
+  },
+};
 
 /// A price search that found the jumper's listings, shaped like
 /// `prices_ok.json`.

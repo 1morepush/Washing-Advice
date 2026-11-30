@@ -289,18 +289,11 @@ class _ConfirmDelete extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final title = listing.title.trim();
     final name = title.isEmpty ? 'This listing' : '"$title"';
-    // A listing made from a garment shows the garment's own photographs, and
-    // deleting the listing never deletes those.
-    final garment = listing.itemId == null
-        ? ''
-        : ' The garment and its own photos stay in your wardrobe.';
-
     return AlertDialog(
       scrollable: true,
       title: const Text('Delete this listing?'),
       content: Text(
-        '$name and the photos taken for it will be gone for good. This '
-        "can't be undone.$garment",
+        '$name and its photos will be gone for good. This can\'t be undone.',
       ),
       actions: [
         TextButton(

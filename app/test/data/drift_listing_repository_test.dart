@@ -96,19 +96,6 @@ void main() {
       expect(row.itemId, isNull);
     });
 
-    test(
-      'a garment is not matched by one that merely contains its id',
-      () async {
-        // Exact, not `LIKE`: `hood` must not find the listings of `hoodie`.
-        await repository.save(_listing(id: 'a', itemId: 'hoodie'));
-        await repository.save(_listing(id: 'b', itemId: 'hood'));
-
-        final found = await repository.forItem(const ItemId('hood'));
-
-        expect(found.map((l) => l.id.value), ['b']);
-      },
-    );
-
     test('the stored payload is the core\'s own JSON, unchanged', () async {
       // The repository adds nothing to what the core writes: the listing comes
       // back from the payload, and the columns beside it are only for queries.

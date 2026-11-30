@@ -15,7 +15,6 @@ import 'package:washing_advice/features/sell/editor/description_section.dart';
 import 'package:washing_advice/features/sell/editor/word_lists.dart';
 import 'package:washing_advice/features/sell/sell_screen.dart';
 
-import '../../support/fixtures.dart';
 import 'listing_editor_harness.dart';
 
 void main() {
@@ -448,38 +447,6 @@ void main() {
       for (final condition in DepopCondition.values) {
         expect(find.text(condition.meaning), findsOneWidget);
       }
-    });
-
-    testWidgets('is suggested, with the reason, for a listing from a garment', (
-      tester,
-    ) async {
-      final garment = confidentItem(
-        id: 'sweat',
-        name: 'Grey crewneck',
-        type: ItemType.sweatshirt,
-        usage: const UsageStats(timesWorn: 4),
-      );
-      await openEditor(
-        tester,
-        listing: sampleListing(itemId: garment.id, condition: null),
-        garments: [garment],
-        size: tallScreen,
-      );
-
-      expect(
-        find.text(
-          'Suggested: Used - Excellent — worn 4 times, no wear reported',
-        ),
-        findsOneWidget,
-      );
-      // Offered, and not applied.
-      expect(pasted(tester), isNot(contains('Condition: Used - Excellent')));
-
-      await tester.tap(find.text('Use Used - Excellent'));
-      await tester.pump(const Duration(seconds: 1));
-
-      expect(pasted(tester), contains('Condition: Used - Excellent.'));
-      expect(find.text('Use Used - Excellent'), findsNothing);
     });
 
     testWidgets('is not suggested for a listing with no garment', (

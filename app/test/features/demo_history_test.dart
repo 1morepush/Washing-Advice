@@ -44,14 +44,4 @@ void main() {
     ).map((event) => event.occurredAt).reduce((a, b) => a.isAfter(b) ? a : b);
     expect(latest.isBefore(today), isTrue);
   });
-
-  test('two garments have gone a year unworn', () {
-    final candidates = letGoCandidates(wardrobe, now: today);
-    // The boots were never worn and came first, so they lead.
-    expect(candidates.map((c) => c.item.id.value), [
-      'demo-boots',
-      'demo-cardigan',
-    ]);
-    expect(candidates.first.neverWorn, isTrue);
-  });
 }

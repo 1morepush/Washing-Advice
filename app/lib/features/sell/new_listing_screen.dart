@@ -36,6 +36,9 @@ import 'start/photo_checklist.dart';
 import 'start/photo_set.dart';
 import 'start/start_listing.dart';
 
+/// Where a new listing starts: photographing the thing to sell.
+const newFromPhotosRoute = '/sell/new';
+
 /// Where the person is: taking photographs, waiting on the server, or told it
 /// could not read them.
 enum _Phase { collecting, writing, failed }

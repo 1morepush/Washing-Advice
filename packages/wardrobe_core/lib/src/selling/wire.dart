@@ -35,8 +35,6 @@
 library;
 
 import '../wardrobe/model/item_attributes.dart';
-import '../wardrobe/model/wardrobe_item.dart';
-import 'garment_facts.dart';
 import 'lenient_json.dart';
 import 'listing.dart';
 
@@ -156,9 +154,6 @@ const int _maxTitle = 80;
 const int _maxBrand = 60;
 const int _maxColour = 30;
 const int _maxColours = 3;
-const int _maxMaterial = 120;
-const int _maxSize = 30;
-const int _maxNotes = 300;
 
 /// The body of `POST /v1/sell/prices`.
 ///
@@ -185,77 +180,6 @@ Map<String, Object?> priceSearchRequestJson({
     if (brandText != null) 'brand': brandText,
     if (colourTexts.isNotEmpty) 'colors': colourTexts,
   };
-}
-
-/// The `context` sent with the photographs to `POST /v1/sell/describe`, when
-/// the garment is already in the wardrobe.
-///
-/// What the app already knows outranks a fresh reading: a brand the person
-/// typed is not second-guessed from a photograph, so each thing known goes
-/// under `known`, and the server's description is written around it. Only what
-/// is known is sent. A key for something unknown would be a claim that it is
-/// known to be nothing.
-///
-/// Empty (`{}`) when nothing is known, which the contract allows.
-Map<String, Object?> describeContextJson({
-  ItemType? itemType,
-  String? brand,
-  List<String> colors = const [],
-  String? material,
-  String? sizeLabel,
-  String? notes,
-}) {
-  final brandText = _bounded(brand, _maxBrand);
-  final colourTexts = _colours(colors);
-  final materialText = _bounded(material, _maxMaterial);
-  final sizeText = _bounded(sizeLabel, _maxSize);
-  final notesText = _bounded(notes, _maxNotes);
-
-  final known = <String, Object?>{
-    if (itemType != null) 'itemType': itemType.name,
-    if (brandText != null) 'brand': brandText,
-    if (colourTexts.isNotEmpty) 'colors': colourTexts,
-    if (materialText != null) 'material': materialText,
-    if (sizeText != null) 'sizeLabel': sizeText,
-  };
-
-  return {
-    if (known.isNotEmpty) 'known': known,
-    if (notesText != null) 'notes': notesText,
-  };
-}
-
-/// The describe `context` for a garment already owned.
-///
-/// What the wardrobe can honestly say about it:
-///
-/// * its type — except [ItemType.other], which says the wardrobe had no better
-///   word, and is not something the photographs should be held to;
-/// * its brand, colour names and size label, as the person or a scan left them;
-/// * its fabric, only if a label or the person stated it. A composition that
-///   is a model's guess from a photograph is not "known" in the sense this
-///   field means, and sending it would hand the server its own guess back as a
-///   fact;
-/// * notes: how often it has been worn ("Worn 12 times."), then anything the
-///   person typed in the garment's notes, cut to the 300 characters allowed.
-///
-/// Whatever is absent stays absent.
-Map<String, Object?> describeContextForItem(WardrobeItem item) {
-  final type = item.type.value;
-  final worn = item.usage.timesWorn;
-  final typed = item.notes?.trim();
-
-  return describeContextJson(
-    itemType: type == ItemType.other ? null : type,
-    brand: item.brand?.value,
-    colors: colourNamesOf(item),
-    material: statedMaterial(item),
-    sizeLabel: item.sizeLabel,
-    notes: [
-      if (worn > 0) 'Worn ${timesWornPhrase(worn)}.',
-      if (typed != null && typed.isNotEmpty) typed,
-    ].join(' '),
-  );
 }
 
 /// [text] trimmed and cut to [max] characters, or null when nothing is left.

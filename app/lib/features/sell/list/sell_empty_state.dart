@@ -3,12 +3,13 @@
 /// It has to explain the tab and not only the lack: a seller opening it for the
 /// first time has no listings, and "Nothing here yet" would leave them to guess
 /// what it is for. So it says what the app does, and what it will not — it posts
-/// nothing, because Depop has no way to be told to. Both ways in are buttons
-/// here, though the New listing button is on the screen as well, since the first
-/// listing should not wait on someone finding a button in the corner.
+/// nothing, because Depop takes listings only from its own app. The way in is
+/// a button here, though the New listing button is on the screen as well,
+/// since the first listing should not wait on someone finding a button in the
+/// corner.
 ///
 /// Scrolls, because at a large text size on a small phone this is taller than
-/// the screen, and a centred column that cannot scroll would cut off the second
+/// the screen, and a centred column that cannot scroll would cut off the
 /// button.
 library;
 
@@ -18,8 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../widgets/rinse_kit.dart';
-import '../../let_go/let_go_cards.dart';
-import 'new_listing_sheet.dart';
+import '../new_listing_screen.dart' show newFromPhotosRoute;
 
 class SellEmptyState extends StatelessWidget {
   const SellEmptyState({super.key});
@@ -60,22 +60,12 @@ class SellEmptyState extends StatelessWidget {
                   style: theme.textTheme.bodyMedium?.copyWith(color: quiet),
                 ),
                 const SizedBox(height: 24),
-                const LetGoSellLine(margin: EdgeInsets.only(bottom: 16)),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: () => context.push(newFromPhotosRoute),
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: const Text('Photograph something to sell'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => context.push(newFromWardrobeRoute),
-                    icon: const Icon(Icons.checkroom_outlined),
-                    label: const Text('Choose from my wardrobe'),
                   ),
                 ),
               ],

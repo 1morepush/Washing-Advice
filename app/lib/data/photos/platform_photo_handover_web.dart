@@ -20,7 +20,11 @@ class PlatformPhotoHandover implements PhotoHandover {
   @override
   bool get sharesToPhotos => _canShareFiles;
 
-  static bool get _canShareFiles {
+  /// Whether this browser shares image files. Asked once: the answer does
+  /// not change while the page is open, and the probe makes a file.
+  static final bool _canShareFiles = _probe();
+
+  static bool _probe() {
     try {
       final probe = web.File(
         <JSAny>[Uint8List(1).toJS].toJS,

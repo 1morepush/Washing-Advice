@@ -26,6 +26,7 @@ import 'data/images/store_factory.dart';
 import 'data/notifications/local_nudges.dart';
 import 'data/notifications/nudges.dart';
 import 'features/laundry/evening_nudge.dart';
+import 'features/sell/listing_controller.dart';
 import 'widgets/screen_insets_scope.dart';
 
 Future<void> main() async {
@@ -96,20 +97,38 @@ Future<void> main() async {
   // closed opens the screen it was for — not the wardrobe, then a jump.
   final launchRoute = await nudges.launchRoute();
 
+  final container = ProviderContainer(
+    overrides: [
+      settingsStoreProvider.overrideWithValue(settings),
+      // Seeded here rather than read on demand: see `splitDryingProvider`.
+      splitDryingProvider.overrideWith((ref) => settings.splitDrying),
+      separateWashingProvider.overrideWith((ref) => settings.separateWashing),
+      ...weatherSeedOverrides(settings),
+      imageStoreProvider.overrideWithValue(images),
+      nudgesProvider.overrideWithValue(nudges),
+    ],
+  );
+
+  // Sell listings an earlier version started from the wardrobe get their own
+  // copies of the garment's photographs, so the two stand apart. Nothing to do
+  // after the first launch that finds none. Not awaited: it is a few file
+  // copies, and a failure is tried again next launch.
+  unawaited(_detachListings(container));
+
   runApp(
-    ProviderScope(
-      overrides: [
-        settingsStoreProvider.overrideWithValue(settings),
-        // Seeded here rather than read on demand: see `splitDryingProvider`.
-        splitDryingProvider.overrideWith((ref) => settings.splitDrying),
-        separateWashingProvider.overrideWith((ref) => settings.separateWashing),
-        ...weatherSeedOverrides(settings),
-        imageStoreProvider.overrideWithValue(images),
-        nudgesProvider.overrideWithValue(nudges),
-      ],
+    UncontrolledProviderScope(
+      container: container,
       child: WashingAdviceApp(initialLocation: launchRoute ?? '/'),
     ),
   );
+}
+
+Future<void> _detachListings(ProviderContainer container) async {
+  try {
+    await container.read(listingControllerProvider).detachFromWardrobe();
+  } on Object catch (error) {
+    debugPrint('Washing Advice could not detach old listings: $error');
+  }
 }
 
 /// Shown when settings could not be read and there is no app to start.

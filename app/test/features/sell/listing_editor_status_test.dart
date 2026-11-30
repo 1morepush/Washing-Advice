@@ -11,7 +11,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
-import 'package:washing_advice/features/sell/editor/status_section.dart';
+import 'package:washing_advice/features/sell/post/post_on_depop_screen.dart';
 
 import '../../support/fixtures.dart';
 import 'listing_editor_harness.dart';
@@ -459,132 +459,6 @@ void main() {
   });
 
   group('the garment', () {
-    testWidgets('is offered for sale, with what will happen', (tester) async {
-      final item = garment();
-      await openEditor(
-        tester,
-        listing: sold(itemId: item.id),
-        garments: [item],
-        size: tallScreen,
-      );
-
-      expect(find.text('Mark the Grey crewneck as sold'), findsOneWidget);
-      expect(
-        find.text(
-          'Marking the garment as sold takes it out of your wardrobe, '
-          'laundry and outfits. It stays in its history.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining("it's no longer in your wardrobe"),
-        findsNothing,
-      );
-    });
-
-    testWidgets('is not touched by Cancel', (tester) async {
-      final item = garment();
-      final app = await openEditor(
-        tester,
-        listing: sold(itemId: item.id),
-        garments: [item],
-        size: tallScreen,
-      );
-
-      await tester.tap(find.text('Mark the Grey crewneck as sold'));
-      await tester.pumpAndSettle();
-      expect(find.text('Mark the Grey crewneck as sold?'), findsOneWidget);
-      expect(find.textContaining('It stays in its history'), findsWidgets);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-
-      expect(
-        (await app.wardrobe.byId(item.id))!.lifecycle,
-        LifecycleState.active,
-      );
-      expect(await app.events.all(), isEmpty);
-    });
-
-    testWidgets('leaves the wardrobe when it is confirmed, and says so', (
-      tester,
-    ) async {
-      final item = garment();
-      final app = await openEditor(
-        tester,
-        listing: sold(itemId: item.id),
-        garments: [item],
-        size: tallScreen,
-      );
-
-      await tester.tap(find.text('Mark the Grey crewneck as sold'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Mark as sold'));
-      await tester.pumpAndSettle();
-
-      final after = (await app.wardrobe.byId(item.id))!;
-      expect(after.lifecycle, LifecycleState.sold);
-      final moves = (await app.events.all()).whereType<LifecycleChanged>();
-      expect(moves.map((event) => event.to), [LifecycleState.sold]);
-      expect(moves.single.itemId, item.id);
-
-      expect(
-        find.text("Marked as sold — it's no longer in your wardrobe"),
-        findsOneWidget,
-      );
-      expect(find.text('Mark the Grey crewneck as sold'), findsNothing);
-    });
-
-    testWidgets('is already sold: says so, and offers nothing', (tester) async {
-      final item = garment(lifecycle: LifecycleState.sold);
-      await openEditor(
-        tester,
-        listing: sold(itemId: item.id),
-        garments: [item],
-        size: tallScreen,
-      );
-
-      expect(
-        find.text("Marked as sold — it's no longer in your wardrobe"),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Mark the'), findsNothing);
-    });
-
-    testWidgets('has already gone some other way: says so, and offers '
-        'nothing', (tester) async {
-      final item = garment(lifecycle: LifecycleState.donated);
-      await openEditor(
-        tester,
-        listing: sold(itemId: item.id),
-        garments: [item],
-        size: tallScreen,
-      );
-
-      expect(
-        find.textContaining(
-          'Grey crewneck has already left your wardrobe (donated)',
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Mark the'), findsNothing);
-    });
-
-    testWidgets('has been deleted: says so, and offers nothing', (
-      tester,
-    ) async {
-      await openEditor(
-        tester,
-        listing: sold(itemId: const ItemId('gone')),
-        size: tallScreen,
-      );
-
-      expect(
-        find.textContaining('The garment this was made from has been deleted'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Mark the'), findsNothing);
-    });
-
     testWidgets('is only offered once the listing has sold', (tester) async {
       final item = garment();
       await openEditor(
@@ -595,51 +469,6 @@ void main() {
       );
 
       expect(find.textContaining('Mark the'), findsNothing);
-    });
-  });
-
-  group('from posting to a garment that has gone', () {
-    testWidgets('posted, sold, and the garment marked as sold', (tester) async {
-      final item = garment();
-      final app = await openEditor(
-        tester,
-        listing: sampleListing(itemId: item.id, priceCents: 3000),
-        garments: [item],
-        size: tallScreen,
-      );
-
-      await tester.tap(find.text("I've posted it"));
-      await tester.pumpAndSettle();
-      expect(find.text('Listed today'), findsOneWidget);
-
-      await tester.tap(find.text('It sold'));
-      await tester.pumpAndSettle();
-      await tester.enterText(field('Sold for'), '28');
-      await tester.pump();
-      await tester.tap(find.text('Mark as sold'));
-      await tester.pumpAndSettle();
-      expect(find.text(r'Sold for $28.00'), findsOneWidget);
-
-      await tester.tap(find.text('Mark the Grey crewneck as sold'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Mark as sold'));
-      await tester.pumpAndSettle();
-
-      final listing = (await app.stored('draft-1'))!;
-      expect(listing.status, ListingStatus.sold);
-      expect(listing.soldPriceCents, 2800);
-      expect(
-        (await app.wardrobe.byId(item.id))!.lifecycle,
-        LifecycleState.sold,
-      );
-      expect(
-        (await app.events.all()).whereType<LifecycleChanged>().map((e) => e.to),
-        [LifecycleState.sold],
-      );
-      expect(
-        find.text("Marked as sold — it's no longer in your wardrobe"),
-        findsOneWidget,
-      );
     });
   });
 }

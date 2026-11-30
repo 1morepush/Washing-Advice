@@ -235,12 +235,29 @@ class RedoCutoutsController extends StateNotifier<RedoCutoutsState> {
 
       final name = cutoutNameFor(item.id, photo);
       final uri = await store.save(cutout, name: name);
-      await discardSupersededCutout(store, photo.cutoutUri, uri);
 
       // Saved against the *current* row, not the one read before the upload:
       // the garment may have been edited while the server was working.
       final repository = _ref.read(wardrobeRepositoryProvider);
-      final latest = await repository.byId(item.id) ?? item;
+      final latest = await repository.byId(item.id);
+      // The person may have hand-edited this cutout, or changed the photo,
+      // while the server was working. Their change wins: the new cutout is
+      // dropped rather than written over it.
+      final now = latest?.photos.displayPhoto;
+      if (latest == null ||
+          skipReason(latest) != null ||
+          now?.uri != photo.uri ||
+          now?.cutoutUri != photo.cutoutUri) {
+        if (uri != photo.cutoutUri) {
+          try {
+            await store.delete(uri);
+          } on Exception {
+            // An orphaned file costs space, not a garment.
+          }
+        }
+        return false;
+      }
+      await discardSupersededCutout(store, photo.cutoutUri, uri);
       await repository.save(
         latest.copyWith(
           photos: latest.photos.withCutout(photo.uri, uri),

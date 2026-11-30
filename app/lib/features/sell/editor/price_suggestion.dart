@@ -30,25 +30,12 @@ import 'edit_session.dart';
 import 'fields.dart';
 import 'net_sentence.dart';
 
-/// What the garment cost, in cents, when it was bought in US dollars; else
-/// null.
-///
-/// Only dollars. A price paid in euros is not a figure that can be put beside
-/// a Depop price without an exchange rate, and the core's rule is to carry
-/// none rather than invent one.
-int? paidCentsOf(WardrobeItem? garment) {
-  final purchase = garment?.purchase;
-  if (purchase == null) return null;
-  if (purchase.currencyCode.toUpperCase() != 'USD') return null;
-  return purchase.priceMinorUnits > 0 ? purchase.priceMinorUnits : null;
-}
-
 /// The core's suggestion for [listing], from everything it has to go on.
 ///
 /// What a search found counts only if it found: a search that did not answer
 /// has no comparables, and passing its empty lists would say the same as
 /// passing nothing.
-PriceSuggestion suggestionFor(Listing listing, {int? paidCents}) {
+PriceSuggestion suggestionFor(Listing listing) {
   final search = listing.priceSearch;
   final found = search != null && search.status == PriceSearchStatus.ok;
 
@@ -58,7 +45,6 @@ PriceSuggestion suggestionFor(Listing listing, {int? paidCents}) {
     typedComparableCents: listing.typedComparableCents,
     typedComparablesSold: listing.typedComparablesSold,
     condition: listing.condition,
-    paidCents: paidCents,
     shippingDiscountCents: listing.shippingDiscountCents,
   );
 }

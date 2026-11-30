@@ -66,8 +66,18 @@ on screen.
 
 **Listings live on the phone.** A draft, its status (draft, listed, sold) and
 its last price search are stored locally beside the wardrobe and are not
-synced. A garment sold from the wardrobe can be marked sold there, which is a
-lifecycle state the wardrobe already had.
+synced.
+
+**Amended in 0.41.0: Sell stands apart from the wardrobe.** It was first built
+to start a listing from a garment ("Sell this", "Choose from my wardrobe"), to
+suggest a condition from wear history and a garment unworn for a year, and to
+mark the garment sold. The owner asked for it to be its own section instead.
+A listing now starts only from photographs taken for it and holds its own
+files; `Listing.itemId` is kept only so that a listing an earlier version made
+from a garment can be found at launch and given copies of its photographs
+(`ListingController.detachFromWardrobe`). The server still accepts the
+describe `context` those versions send, as the compatibility window requires;
+this version sends none.
 
 ## Consequences
 

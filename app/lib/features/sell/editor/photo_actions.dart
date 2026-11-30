@@ -85,14 +85,11 @@ Future<bool> confirmAndRemovePhoto(
   if (index < 0 || index >= photos.length) return false;
 
   final photo = photos[index];
-  final garments = await session.garmentHoldsPhoto(index);
-  if (!context.mounted) return false;
 
   final sure = await showDialog<bool>(
     context: context,
     builder: (_) => _ConfirmRemove(
       photo: photo,
-      garments: garments,
       becomesCover: index == 0 && photos.length > 1,
       last: photos.length == 1,
     ),
@@ -106,26 +103,20 @@ Future<bool> confirmAndRemovePhoto(
 class _ConfirmRemove extends StatelessWidget {
   const _ConfirmRemove({
     required this.photo,
-    required this.garments,
     required this.becomesCover,
     required this.last,
   });
 
   final ListingPhoto photo;
-
-  /// Whether a garment also holds the picture, so only the listing lets go.
-  final bool garments;
   final bool becomesCover;
   final bool last;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final what = garments
-        ? 'It comes off this listing. The picture stays with the garment in '
-              'your wardrobe.'
-        : 'It comes off this listing and the picture is deleted from this '
-              "phone. This can't be undone.";
+    const what =
+        'It comes off this listing and the picture is deleted from this '
+        "phone. This can't be undone.";
     final then = becomesCover
         ? ' The next photo becomes the cover.'
         : last

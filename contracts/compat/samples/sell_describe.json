@@ -9,8 +9,8 @@
   },
   "result": {
     "brand": {
-      "confidence": 1.0,
-      "source": "userEdited",
+      "confidence": 0.9,
+      "source": "aiInference",
       "value": "Nike"
     },
     "colors": [

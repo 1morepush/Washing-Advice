@@ -32,15 +32,6 @@ class DriftListingRepository implements ListingRepository {
   }
 
   @override
-  Future<List<Listing>> forItem(ItemId id) async {
-    // A listing with no garment has a null `item_id`, and `= 'x'` is never true
-    // of a null, so those never match, which is what the contract asks for.
-    final rows = await (_newestFirst()..where((t) => t.itemId.equals(id.value)))
-        .get();
-    return [for (final row in rows) _decode(row)];
-  }
-
-  @override
   Future<void> save(Listing listing) =>
       _db.into(_db.listings).insertOnConflictUpdate(listingRowFor(listing));
 

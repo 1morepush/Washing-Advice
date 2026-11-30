@@ -434,309 +434,6 @@ void main() {
     });
   });
 
-  group('a listing for a garment', () {
-    test('is made from the garment and what the photographs show', () async {
-      final item = await garment(photos: [(PhotoRole.front, 'F')]);
-
-      final made = await controller().openOrCreateForGarment(item.id);
-
-      expect(made.reused, isFalse);
-      expect(made.describeFailed, isFalse);
-      expect(made.listing.itemId, item.id);
-      expect(made.listing.status, ListingStatus.draft);
-      // The title is the reading's; the brand is the wardrobe's, since a brand
-      // somebody typed is not second-guessed from a photograph.
-      expect(made.listing.title, gateway.facts.title);
-      expect(made.listing.brand, 'Uniqlo');
-      expect(made.listing.facts, gateway.facts);
-      // Saved, and the one that came back.
-      expect(await listings.byId(made.listing.id), made.listing);
-      expect(listings.length, 1);
-    });
-
-    test('is made the way the core makes one from a garment', () async {
-      final item = await garment(photos: [(PhotoRole.front, 'F')]);
-
-      final made = await controller().openOrCreateForGarment(item.id);
-
-      final expected = Listing.fromGarment(
-        id: made.listing.id,
-        now: made.listing.createdAt,
-        item: item,
-        facts: gateway.facts,
-      );
-      expect(made.listing, expected);
-    });
-
-    test(
-      'reads the garment\'s own photographs, the most telling four',
-      () async {
-        final item = await garment(
-          photos: [
-            (PhotoRole.careTag, 'C'),
-            (PhotoRole.back, 'B'),
-            (PhotoRole.condition, 'W'),
-            (PhotoRole.brandTag, 'T'),
-            (PhotoRole.front, 'F'),
-            (PhotoRole.detail, 'D'),
-          ],
-        );
-
-        await controller().openOrCreateForGarment(item.id);
-
-        // The front is the cover, the brand label the brand tag, the condition
-        // shot a flaw, and then the back: the care label and the detail go
-        // unread.
-        expect(sent(), ['F', 'T', 'W', 'B']);
-      },
-    );
-
-    test('sends what the wardrobe knows with them', () async {
-      final item = await garment(photos: [(PhotoRole.front, 'F')]);
-
-      await controller().openOrCreateForGarment(item.id);
-
-      expect(
-        gateway.described.single.context,
-        describeContextForItem((await wardrobe.byId(item.id))!),
-      );
-      expect(gateway.described.single.context!['known'], contains('brand'));
-    });
-
-    test('sends the photograph and not its cutout', () async {
-      // A model reads a label from a photograph of it, not from a silhouette.
-      final item = await garment(
-        photos: [(PhotoRole.front, 'F')],
-        cutouts: true,
-      );
-
-      await controller().openOrCreateForGarment(item.id);
-
-      expect(sent(), ['F']);
-    });
-
-    test('passes over a photograph whose file is gone for the next', () async {
-      final item = await garment(
-        photos: [
-          (PhotoRole.front, 'F'),
-          (PhotoRole.brandTag, 'T'),
-          (PhotoRole.back, 'B'),
-        ],
-      );
-      await images.delete(item.photos.photos.first.uri);
-
-      await controller().openOrCreateForGarment(item.id);
-
-      expect(sent(), ['T', 'B']);
-    });
-
-    test('points the listing at the garment\'s photographs', () async {
-      final item = await garment(
-        photos: [(PhotoRole.front, 'F'), (PhotoRole.back, 'B')],
-      );
-
-      final made = await controller().openOrCreateForGarment(item.id);
-
-      expect(
-        [for (final p in made.listing.photos) p.uri],
-        [for (final p in item.photos.photos) p.uri],
-      );
-      expect(
-        [for (final p in made.listing.photos) p.shot],
-        [ListingShot.cover, ListingShot.back],
-      );
-      // Nothing was copied: the store holds what it held.
-      expect(images.length, 2);
-    });
-
-    test('takes its id from the app\'s generator', () async {
-      final item = await garment(photos: [(PhotoRole.front, 'F')]);
-
-      final made = await controller().openOrCreateForGarment(item.id);
-
-      expect(made.listing.id, const ListingId('listing-1'));
-    });
-
-    group('that already has one', () {
-      test('opens it and makes no other', () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-        final started = await saved(
-          Listing(
-            id: const ListingId('mine'),
-            itemId: item.id,
-            createdAt: DateTime.utc(2026, 10, 1),
-            updatedAt: DateTime.utc(2026, 10, 1),
-            title: 'Already started',
-          ),
-        );
-
-        final made = await controller().openOrCreateForGarment(item.id);
-
-        expect(made.reused, isTrue);
-        expect(made.describeFailed, isFalse);
-        expect(made.listing, started);
-        expect(listings.length, 1);
-        expect(gateway.described, isEmpty);
-      });
-
-      test('also when it is already up for sale', () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-        final up = Listing(
-          id: const ListingId('up'),
-          itemId: item.id,
-          createdAt: DateTime.utc(2026, 10, 1),
-          updatedAt: DateTime.utc(2026, 10, 1),
-          title: 'Up',
-        ).markListed(DateTime.utc(2026, 10, 2));
-        await listings.save(up);
-
-        final made = await controller().openOrCreateForGarment(item.id);
-
-        expect(made.reused, isTrue);
-        expect(made.listing, up);
-      });
-
-      test('even when the garment itself is gone', () async {
-        // A listing outlives the garment it was made from.
-        final forGone = Listing(
-          id: const ListingId('orphan'),
-          itemId: const ItemId('gone'),
-          createdAt: DateTime.utc(2026, 10, 1),
-          updatedAt: DateTime.utc(2026, 10, 1),
-          title: 'Gone',
-        );
-        await listings.save(forGone);
-
-        final made = await controller().openOrCreateForGarment(
-          const ItemId('gone'),
-        );
-
-        expect(made.reused, isTrue);
-        expect(made.listing, forGone);
-      });
-
-      test('but not one that has sold, which is finished', () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-        await listings.save(
-          Listing(
-            id: const ListingId('old'),
-            itemId: item.id,
-            createdAt: DateTime.utc(2026, 9, 1),
-            updatedAt: DateTime.utc(2026, 9, 1),
-            title: 'Sold last month',
-          ).markSold(DateTime.utc(2026, 9, 20), priceCents: 2800),
-        );
-
-        final made = await controller().openOrCreateForGarment(item.id);
-
-        expect(made.reused, isFalse);
-        expect(made.listing.id, isNot(const ListingId('old')));
-        expect(listings.length, 2);
-      });
-
-      test('and not another garment\'s', () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-        await listings.save(
-          Listing(
-            id: const ListingId('theirs'),
-            itemId: const ItemId('jeans'),
-            createdAt: DateTime.utc(2026, 10, 1),
-            updatedAt: DateTime.utc(2026, 10, 1),
-          ),
-        );
-
-        final made = await controller().openOrCreateForGarment(item.id);
-
-        expect(made.reused, isFalse);
-        expect(listings.length, 2);
-      });
-    });
-
-    group('when the photographs cannot be read', () {
-      test('is made from the wardrobe alone, and says so', () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-        gateway.describeError = const ScanFailure('The server is asleep.');
-
-        final made = await controller().openOrCreateForGarment(item.id);
-
-        expect(made.describeFailed, isTrue);
-        expect(made.reused, isFalse);
-        expect(made.listing.facts, isNull);
-        // Built from the brand, the type and the colour the wardrobe holds.
-        expect(made.listing.title, 'Uniqlo charcoal sweatshirt');
-        expect(made.listing.brand, 'Uniqlo');
-        expect(made.listing.itemId, item.id);
-        expect(await listings.byId(made.listing.id), made.listing);
-      });
-
-      test('whichever way it failed', () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-
-        for (final failure in <Exception>[
-          const ScanFailure('offline'),
-          const ScanFailure('no', isRetryable: false),
-          ScanContractError('no title'),
-          const FormatException('not JSON'),
-        ]) {
-          gateway.describeError = failure;
-
-          final made = await controller().openOrCreateForGarment(item.id);
-
-          expect(made.describeFailed, isTrue, reason: '$failure');
-          expect(made.listing.facts, isNull, reason: '$failure');
-          await listings.delete(made.listing.id);
-        }
-      });
-
-      test('a garment with no photographs is not sent anywhere', () async {
-        final item = await garment();
-
-        final made = await controller().openOrCreateForGarment(item.id);
-
-        expect(gateway.described, isEmpty);
-        expect(made.describeFailed, isTrue);
-        expect(made.listing.facts, isNull);
-        expect(made.listing.photos, isEmpty);
-        expect(await listings.byId(made.listing.id), made.listing);
-      });
-
-      test('nor one whose photographs have all gone from the store', () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-        await images.delete(item.photos.photos.single.uri);
-
-        final made = await controller().openOrCreateForGarment(item.id);
-
-        expect(gateway.described, isEmpty);
-        expect(made.describeFailed, isTrue);
-      });
-    });
-
-    group('that is not in the wardrobe', () {
-      test('is refused, and nothing is made', () async {
-        await expectLater(
-          controller().openOrCreateForGarment(const ItemId('nope')),
-          throwsA(isA<GarmentNotFound>()),
-        );
-
-        expect(listings.length, 0);
-        expect(gateway.described, isEmpty);
-      });
-
-      test('nor one that has been deleted', () async {
-        final item = await garment(
-          photos: [(PhotoRole.front, 'F')],
-          lifecycle: LifecycleState.removed,
-        );
-
-        await expectLater(
-          controller().openOrCreateForGarment(item.id),
-          throwsA(isA<GarmentNotFound>()),
-        );
-        expect(listings.length, 0);
-      });
-    });
-  });
-
   group('changing a listing', () {
     final started = DateTime.utc(2026, 10, 1, 9);
     Listing draft() => Listing(
@@ -1271,92 +968,97 @@ void main() {
     });
   });
 
-  group('selling the garment', () {
-    Listing forGarment(ItemId? id) => Listing(
-      id: const ListingId('l1'),
-      itemId: id,
-      createdAt: DateTime.utc(2026, 10, 1),
-      updatedAt: DateTime.utc(2026, 10, 1),
-      title: 'Nike crewneck',
+  group('letting go of the wardrobe', () {
+    // A listing an earlier version made with "Sell this": it points at the
+    // garment's own photographs and remembers the garment.
+    Future<Listing> oldListing(WardrobeItem item, {String id = 'old'}) => saved(
+      Listing(
+        id: ListingId(id),
+        itemId: item.id,
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+        title: 'Uniqlo grey crewneck',
+        photos: [
+          for (final photo in item.photos.photos)
+            ListingPhoto(
+              uri: photo.uri,
+              shot: ListingShot.fromPhotoRole(photo.role),
+            ),
+        ],
+      ),
     );
 
-    test('moves it out of the wardrobe, and says it did', () async {
-      final item = await garment();
-
-      final sold = await controller().markGarmentSold(forGarment(item.id));
-
-      expect(sold, isTrue);
-      expect((await wardrobe.byId(item.id))!.lifecycle, LifecycleState.sold);
-    });
-
-    test(
-      'through the path that records it in the garment\'s history',
-      () async {
-        final item = await garment();
-
-        await controller().markGarmentSold(forGarment(item.id));
-
-        final changes = (await events.forItem(
-          item.id,
-        )).whereType<LifecycleChanged>();
-        expect(changes.map((e) => e.to), [LifecycleState.sold]);
-      },
-    );
-
-    test('for a listing with no garment, does nothing and says so', () async {
-      await garment();
-
-      final sold = await controller().markGarmentSold(forGarment(null));
-
-      expect(sold, isFalse);
-      expect(await events.all(), isEmpty);
-    });
-
-    test('for a garment that is not there, says it did not', () async {
-      expect(
-        await controller().markGarmentSold(forGarment(const ItemId('gone'))),
-        isFalse,
+    test('gives a listing its own copies and forgets the garment', () async {
+      final item = await garment(
+        photos: [(PhotoRole.front, 'FRONT'), (PhotoRole.back, 'BACK')],
       );
+      await oldListing(item);
+
+      expect(await controller().detachFromWardrobe(), 1);
+
+      final after = (await listings.byId(const ListingId('old')))!;
+      expect(after.itemId, isNull);
+      expect(after.title, 'Uniqlo grey crewneck');
+      final garmentUris = {for (final p in item.photos.photos) p.uri};
+      expect(
+        after.photos.map((p) => p.uri).toSet().intersection(garmentUris),
+        isEmpty,
+      );
+      // The same pictures, in the same order, as files of its own.
+      expect(
+        [
+          for (final p in after.photos)
+            utf8.decode((await images.read(p.uri))!),
+        ],
+        ['FRONT', 'BACK'],
+      );
+      expect(after.photos.map((p) => p.shot), [
+        ListingShot.cover,
+        ListingShot.back,
+      ]);
     });
 
-    test('and for one that has been deleted', () async {
-      final item = await garment(lifecycle: LifecycleState.removed);
+    test('so deleting the garment\'s files leaves the listing whole', () async {
+      final item = await garment(photos: [(PhotoRole.front, 'FRONT')]);
+      await oldListing(item);
+      await controller().detachFromWardrobe();
 
-      final sold = await controller().markGarmentSold(forGarment(item.id));
+      for (final p in item.photos.photos) {
+        await images.delete(p.uri);
+      }
 
-      expect(sold, isFalse);
-      expect((await wardrobe.byId(item.id))!.lifecycle, LifecycleState.removed);
+      final after = (await listings.byId(const ListingId('old')))!;
+      expect(await images.read(after.photos.single.uri), isNotNull);
     });
 
-    test(
-      'and for one already given away, which cannot be sold from there',
-      () async {
-        final item = await garment(lifecycle: LifecycleState.donated);
+    test('does nothing the second time, or to a listing of its own', () async {
+      final item = await garment(photos: [(PhotoRole.front, 'FRONT')]);
+      await oldListing(item);
+      await saved(
+        Listing(
+          id: const ListingId('mine'),
+          createdAt: DateTime.utc(2026, 10, 2),
+          updatedAt: DateTime.utc(2026, 10, 2),
+        ),
+      );
 
-        final sold = await controller().markGarmentSold(forGarment(item.id));
-
-        expect(sold, isFalse);
-        expect(
-          (await wardrobe.byId(item.id))!.lifecycle,
-          LifecycleState.donated,
-        );
-        expect(await events.forItem(item.id), isEmpty);
-      },
-    );
-
-    test('one already sold is still sold', () async {
-      final item = await garment(lifecycle: LifecycleState.sold);
-
-      expect(await controller().markGarmentSold(forGarment(item.id)), isTrue);
+      expect(await controller().detachFromWardrobe(), 1);
+      final once = await listings.byId(const ListingId('old'));
+      expect(await controller().detachFromWardrobe(), 0);
+      expect(await listings.byId(const ListingId('old')), once);
     });
 
-    test('leaves the listing as it is', () async {
-      final item = await garment();
-      final listing = await saved(forGarment(item.id));
+    test('keeps pointing at a photograph whose file is gone', () async {
+      final item = await garment(photos: [(PhotoRole.front, 'FRONT')]);
+      await oldListing(item);
+      final gone = item.photos.photos.single.uri;
+      await images.delete(gone);
 
-      await controller().markGarmentSold(listing);
+      await controller().detachFromWardrobe();
 
-      expect(await listings.byId(listing.id), listing);
+      final after = (await listings.byId(const ListingId('old')))!;
+      expect(after.itemId, isNull);
+      expect(after.photos.single.uri, gone);
     });
   });
 
@@ -1392,101 +1094,6 @@ void main() {
       for (final p in photos) {
         expect(await images.read(p.uri), isNull);
       }
-    });
-
-    test('but not the garment\'s, which it only points at', () async {
-      final item = await garment(
-        photos: [(PhotoRole.front, 'F'), (PhotoRole.back, 'B')],
-      );
-      final made = await controller().openOrCreateForGarment(item.id);
-      expect(made.listing.photos, hasLength(2));
-
-      await controller().delete(made.listing);
-
-      expect(await listings.byId(made.listing.id), isNull);
-      for (final photo in item.photos.photos) {
-        expect(await images.read(photo.uri), isNotNull, reason: photo.uri);
-      }
-      expect(images.length, 2);
-    });
-
-    test('nor the garment\'s cutouts', () async {
-      final item = await garment(
-        photos: [(PhotoRole.front, 'F')],
-        cutouts: true,
-      );
-      final cutout = item.photos.photos.single.cutoutUri!;
-      // A listing that shows the cutout of the garment's photograph.
-      final listing = await saved(
-        Listing(
-          id: id,
-          itemId: item.id,
-          createdAt: DateTime.utc(2026, 10, 1),
-          updatedAt: DateTime.utc(2026, 10, 1),
-          photos: [ListingPhoto(uri: cutout, shot: ListingShot.cover)],
-        ),
-      );
-
-      await controller().delete(listing);
-
-      expect(await images.read(cutout), isNotNull);
-    });
-
-    test(
-      'keeps what the garment holds and deletes what is the listing\'s',
-      () async {
-        final item = await garment(photos: [(PhotoRole.front, 'F')]);
-        final own = await controller().storePhotos(id, [
-          (photo('X'), ListingShot.flaw),
-        ]);
-        final listing = await saved(
-          Listing(
-            id: id,
-            itemId: item.id,
-            createdAt: DateTime.utc(2026, 10, 1),
-            updatedAt: DateTime.utc(2026, 10, 1),
-            photos: [
-              ListingPhoto(
-                uri: item.photos.photos.single.uri,
-                shot: ListingShot.cover,
-              ),
-              ...own,
-            ],
-          ),
-        );
-
-        await controller().delete(listing);
-
-        expect(await images.read(item.photos.photos.single.uri), isNotNull);
-        expect(await images.read(own.single.uri), isNull);
-      },
-    );
-
-    test('a garment that is deleted still holds its photographs', () async {
-      // A deleted garment is a row that says so, and the row still lists its
-      // images. Nothing a wardrobe row names is deleted from here.
-      final item = await garment(
-        photos: [(PhotoRole.front, 'F')],
-        lifecycle: LifecycleState.removed,
-      );
-      final listing = await saved(
-        Listing(
-          id: id,
-          itemId: item.id,
-          createdAt: DateTime.utc(2026, 10, 1),
-          updatedAt: DateTime.utc(2026, 10, 1),
-          photos: [
-            ListingPhoto(
-              uri: item.photos.photos.single.uri,
-              shot: ListingShot.cover,
-            ),
-          ],
-        ),
-      );
-
-      await controller().delete(listing);
-
-      expect(await images.read(item.photos.photos.single.uri), isNotNull);
     });
 
     test(

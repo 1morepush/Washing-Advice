@@ -16,8 +16,6 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
-import 'support/fixtures.dart';
-
 /// Locates `contracts/` by walking up from the current directory.
 ///
 /// Checks for the schema file rather than merely for a directory of the right
@@ -675,52 +673,6 @@ void main() {
       );
       expect(built, fixture);
     });
-
-    test('the describe context builder writes exactly the fixture', () {
-      final fixture = loadFixture('listing/requests/describe_context.json');
-
-      final built = describeContextJson(
-        itemType: ItemType.sweatshirt,
-        brand: 'Nike',
-        colors: const ['Grey'],
-        material: '80% cotton, 20% polyester',
-        sizeLabel: 'M',
-        notes: 'Bought in 2019, worn a handful of times',
-      );
-
-      expect(built.keys.toSet(), fixture.keys.toSet());
-      expect(
-        (built['known']! as Map<String, Object?>).keys.toSet(),
-        (fixture['known']! as Map<String, Object?>).keys.toSet(),
-      );
-      expect(built, fixture);
-    });
-
-    test('the context for a garment has the same keys as the fixture', () {
-      final fixture = loadFixture('listing/requests/describe_context.json');
-      final item = buildItem(
-        type: ItemType.sweatshirt,
-        brand: 'Nike',
-        sizeLabel: 'M',
-        colors: [Colors.grey],
-        composition: const {Fiber.cotton: 80, Fiber.polyester: 20},
-        usage: const UsageStats.none(),
-      ).copyWith(notes: 'Bought in 2019, worn a handful of times');
-
-      final built = describeContextForItem(item);
-
-      expect(built.keys.toSet(), fixture.keys.toSet());
-      expect(
-        (built['known']! as Map<String, Object?>).keys.toSet(),
-        (fixture['known']! as Map<String, Object?>).keys.toSet(),
-      );
-      // The garment's notes are sent as the person typed them.
-      expect(built['notes'], fixture['notes']);
-      expect(
-        (built['known']! as Map<String, Object?>)['itemType'],
-        (fixture['known']! as Map<String, Object?>)['itemType'],
-      );
-    });
   });
 
   group('listing schema agreement', () {
@@ -797,48 +749,6 @@ void main() {
         child(child(request, 'colors'), 'items')['maxLength'],
       );
     });
-
-    test('the describe context is cut to the schema\'s lengths', () {
-      final context = child(defs, 'describeContext');
-      final known = child(child(context, 'properties'), 'known');
-      final knownProperties = child(known, 'properties');
-      final built = describeContextJson(
-        itemType: ItemType.hoodie,
-        brand: 'b' * 999,
-        colors: ['c' * 999, 'c' * 999, 'c' * 999, 'c' * 999],
-        material: 'm' * 999,
-        sizeLabel: 's' * 999,
-        notes: 'n' * 999,
-      );
-      final builtKnown = built['known']! as Map<String, Object?>;
-      final colours = builtKnown['colors']! as List<Object?>;
-
-      expect(
-        (builtKnown['brand']! as String).length,
-        child(knownProperties, 'brand')['maxLength'],
-      );
-      expect(
-        (builtKnown['material']! as String).length,
-        child(knownProperties, 'material')['maxLength'],
-      );
-      expect(
-        (builtKnown['sizeLabel']! as String).length,
-        child(knownProperties, 'sizeLabel')['maxLength'],
-      );
-      expect(
-        colours,
-        hasLength(child(knownProperties, 'colors')['maxItems']! as int),
-      );
-      expect(
-        (colours.first! as String).length,
-        child(child(knownProperties, 'colors'), 'items')['maxLength'],
-      );
-      expect(
-        (built['notes']! as String).length,
-        child(child(context, 'properties'), 'notes')['maxLength'],
-      );
-    });
-
     test('a listing\'s facts are written in the schema\'s shape', () {
       // The keys of ListingFacts.toJson are the listingFacts properties, so
       // what is stored on the phone is what the server sends.

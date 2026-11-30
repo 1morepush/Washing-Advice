@@ -774,30 +774,23 @@ for an ordinary app to post to, and this one does not drive Depop's website to
 pretend there is: you fill in Depop's form yourself, with every field already
 worked out and one tap to copy each.
 
-**Two ways to start.** Photograph it, or choose it from the wardrobe.
+**Sell stands on its own.** It is a section of the app apart from the
+wardrobe: a listing starts from photographs you take for it, keeps its own
+copies of them, and nothing you do in Sell changes the wardrobe, or the other
+way round. Deleting a garment never takes a listing's pictures with it.
 
-- *Photographs* follow the checklist a buyer looks for: the cover, the back, the
-  brand tag and the size label, each with a line on why, then any flaws and
-  anything else, up to the eight Depop takes. Nothing is sent until you tap
-  **Write the listing**. The server then reads up to four of them, the cover and
-  the labels before the rest, and drafts a title, the brand, colours, material
-  and size where a label shows them, style words and the flaws it can see.
-- *A garment you own*, from **Sell this** on its page or **Choose from my
-  wardrobe**, which lists what you own *least worn first* because that is what
-  people sell. The listing starts from what the app already knows: its
-  photographs, the brand you typed, the size on its label, the fabric off its
-  care label, its colours. What the wardrobe knows wins over a fresh reading of
-  a photograph, so a brand you typed is not second-guessed from a logo. The
-  condition is only *suggested*, from its wear history, and says why: *Used -
-  Excellent: worn 4 times, no wear reported*. A garment that already has a draft
-  or a listing up opens that one instead of starting a second.
+**Starting a listing.** The photographs follow the checklist a buyer looks for:
+the cover, the back, the brand tag and the size label, each with a line on why,
+then any flaws and anything else, up to the eight Depop takes. Nothing is sent
+until you tap **Write the listing**. The server then reads up to four of them,
+the cover and the labels before the rest, and drafts a title, the brand,
+colours, material and size where a label shows them, style words and the flaws
+it can see.
 
 **A server that cannot read the photographs does not stop the listing.** They
 are stored on the phone before they are sent. If the reading fails you are
 offered *Try again*, with the same photographs and not a second set, and *Write
-it myself*, which opens a blank draft with them already in it. A garment from the
-wardrobe opens either way, filled in from what the wardrobe knows, with a note
-that its photographs could not be read.
+it myself*, which opens a blank draft with them already in it.
 
 **The listing is laid out like Depop's form.** The **description** is ready to
 paste, built from fields you can edit, with the same *N / 1,000* and *N / 5
@@ -849,29 +842,15 @@ prices you find yourself can be typed in and join the suggestion.
 every card shows the price and what is left of it after fees. **I've posted it**
 marks one as up. One that has sat for **two weeks** says so on its card, with the
 two things that help: drop the price a little, or relist it so it shows as new.
-**It sold** asks what it sold for, since offers are common, and **Mark the
-garment as sold** takes it out of the wardrobe in one tap while its history keeps
-it. Sold carries a running total of what the sales left after fees.
-
-**A quiet suggestion.** Anything owned that has not been worn for more than a
-year, or never since it was added more than a year ago, is offered on its own
-screen: a card in Insights and a line on the Sell tab ("6 things you haven't
-worn in a year") lead there, longest unworn first, each with the date it was
-last worn. **Sell this** starts its listing. **Keep** hides that garment from the
-suggestion for six months (remembered on the phone, so it survives a restart),
-and **Open** goes to the garment. It is a list of offers, not advice, and it
-sends no notifications. It leaves out what a long gap says nothing about:
-blazers, dresses, dress shoes, ties and swimwear (occasion and holiday pieces),
-underwear and socks, and household linen. Anything in the wash, away for repair,
-or already sold, donated or discarded is not offered. The rule is one function
-in the core, `letGoCandidates`, tested at the twelve-month edge.
+**It sold** asks what it sold for, since offers are common. Sold carries a
+running total of what the sales left after fees. A garment you sold is yours to
+take out of the wardrobe, from its own page, as with anything you part with.
 
 #### What leaves the phone
 
 The **photographs** go to Gemini through the server, exactly as every scan's do,
 on the free-tier terms [set out below](#the-free-tier-is-free-not-private). Up to
-four go for a draft, and a garment from the wardrobe sends what the wardrobe
-knows with them.
+four go for a draft, and nothing from the wardrobe goes with them.
 
 Photos added with *From a photo of me*, or used for *Worn today → From a photo*,
 **include you, not only your clothes**: your face, your room and anyone beside
@@ -1309,9 +1288,9 @@ A few decisions worth reading about:
 
 | # | Scope | Status |
 |---|---|---|
-| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1419 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1647 tests |
-| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2241 app tests |
+| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1286 core tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1664 tests |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2107 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
 | 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |

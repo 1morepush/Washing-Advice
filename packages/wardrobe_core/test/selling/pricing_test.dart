@@ -25,7 +25,6 @@ PriceSuggestion suggest({
   bool typedSold = false,
   List<RetailReference> retail = const [],
   DepopCondition? condition = DepopCondition.usedExcellent,
-  int? paid,
   DepopFees fees = DepopFees.us,
 }) =>
     suggestPrice(
@@ -34,7 +33,6 @@ PriceSuggestion suggest({
       typedComparablesSold: typedSold,
       retail: retail,
       condition: condition,
-      paidCents: paid,
       fees: fees,
     );
 
@@ -732,13 +730,6 @@ void main() {
         'No prices found yet — check the links to Depop and eBay.',
       ]);
     });
-
-    test('still notes what was paid', () {
-      expect(suggest(paid: 4000).reasons, [
-        'No prices found yet — check the links to Depop and eBay.',
-        'You paid \$40.00.',
-      ]);
-    });
   });
 
   group('never more than it costs new', () {
@@ -966,51 +957,13 @@ void main() {
       final result = suggest(
         comparables: [found(900), found(900)],
         retail: [shop(500)],
-        paid: 2000,
       );
 
       // Capped to \$5.00, which leaves \$4.38.
-      expect(result.reasons.last, 'You paid \$20.00.');
       final capped = result.reasons.indexWhere((r) => r.startsWith('Capped'));
       final bundling = result.reasons.indexWhere((r) => r.contains('bundling'));
       expect(capped, greaterThan(0));
       expect(bundling, greaterThan(capped));
-    });
-  });
-
-  group('what the seller paid', () {
-    final comparables = [found(3200, sold: true), found(2800, sold: true)];
-
-    test('never changes the price', () {
-      final without = suggest(comparables: comparables);
-
-      for (final paid in [1, 500, 4000, 100000]) {
-        final withPaid = suggest(comparables: comparables, paid: paid);
-
-        expect(withPaid.listPriceCents, without.listPriceCents,
-            reason: '$paid');
-        expect(withPaid.netCents, without.netCents);
-        expect(withPaid.basis, without.basis);
-        expect(withPaid.belowWorthwhileNet, without.belowWorthwhileNet);
-      }
-    });
-
-    test('is noted last', () {
-      final result = suggest(comparables: comparables, paid: 4000);
-
-      expect(result.reasons.last, 'You paid \$40.00.');
-    });
-
-    test('is not mentioned when it is not given', () {
-      final result = suggest(comparables: comparables);
-
-      expect(result.reasons.where((r) => r.startsWith('You paid')), isEmpty);
-    });
-
-    test('is not mentioned when it was nothing, as with a gift', () {
-      final result = suggest(comparables: comparables, paid: 0);
-
-      expect(result.reasons.where((r) => r.startsWith('You paid')), isEmpty);
     });
   });
 

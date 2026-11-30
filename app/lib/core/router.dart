@@ -15,7 +15,6 @@ import '../features/insights/insights_screen.dart';
 import '../features/laundry/laundry_screen.dart';
 import '../features/laundry/worn_today_photo_screen.dart';
 import '../features/laundry/worn_today_screen.dart';
-import '../features/let_go/let_go_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/outfits/outfits_screen.dart';
 import '../features/packing/packing_screen.dart';
@@ -26,11 +25,9 @@ import '../features/scan/retake_screen.dart';
 import '../features/scan/scan_screen.dart';
 import '../features/scan/spread_screen.dart';
 import '../features/scan/worn_photo_screen.dart';
-import '../features/sell/list/new_listing_sheet.dart' show newFromWardrobeRoute;
 import '../features/sell/listing_editor_screen.dart';
 import '../features/sell/post/post_on_depop_screen.dart';
 import '../features/sell/new_listing_screen.dart';
-import '../features/sell/pick_garment_screen.dart';
 import '../features/sell/sell_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/stains/stain_screen.dart';
@@ -182,24 +179,14 @@ GoRouter _router(String initialLocation) => GoRouter(
       ),
     ),
     // Writing a listing is a task of its own, so these cover the bar like the
-    // garment page does, and Back returns to the Sell tab or the garment the
-    // person came from. The Sell tab itself is a place on the bar, above.
+    // garment page does, and Back returns to the Sell tab. The Sell tab itself is a place on the bar, above.
     GoRoute(path: '/sell/new', builder: (_, _) => const NewListingScreen()),
-    GoRoute(
-      path: '/sell/from-wardrobe',
-      builder: (_, _) => const PickGarmentScreen(),
-    ),
-    // What has not been worn in a year, offered for sale. A task of its own, so
-    // it covers the bar like the picker beside it.
-    GoRoute(path: '/sell/unworn', builder: (_, _) => const LetGoScreen()),
-    // An address from before listings were started from the screen that asked
-    // for them. It does no work: starting one is done behind a dialog, once, by
-    // the garment's page or the picker, and a route that did it on entry made
-    // the browser's Back go round in circles. The picker is where it leads.
-    GoRoute(
-      path: '/sell/from-wardrobe/:id',
-      redirect: (_, _) => newFromWardrobeRoute,
-    ),
+    // Addresses from when Sell could start from the wardrobe and suggest what
+    // had gone a year unworn. Sell stands apart from the wardrobe now, so an
+    // old link or bookmark lands on the Sell tab rather than on nothing.
+    GoRoute(path: '/sell/from-wardrobe', redirect: (_, _) => '/sell'),
+    GoRoute(path: '/sell/unworn', redirect: (_, _) => '/sell'),
+    GoRoute(path: '/sell/from-wardrobe/:id', redirect: (_, _) => '/sell'),
     GoRoute(
       path: '/listing/:id',
       builder: (_, state) =>

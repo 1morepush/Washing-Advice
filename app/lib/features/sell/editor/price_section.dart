@@ -28,7 +28,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
-import '../../../core/providers.dart';
 import '../../../data/api/ai_gateway.dart';
 import '../../../widgets/notice.dart';
 import 'edit_session.dart';
@@ -121,11 +120,7 @@ class _PriceSectionState extends ConsumerState<PriceSection> {
     final listing = widget.listing;
     final session = widget.session;
 
-    final itemId = listing.itemId;
-    final garment = itemId == null
-        ? null
-        : ref.watch(itemProvider(itemId)).valueOrNull;
-    final suggestion = suggestionFor(listing, paidCents: paidCentsOf(garment));
+    final suggestion = suggestionFor(listing);
 
     // What the boxes show is what is searched, so these are read off the same
     // value they are: the person's own phrases first, else the ones the

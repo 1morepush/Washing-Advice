@@ -28,6 +28,7 @@ import '../features/scan/spread_screen.dart';
 import '../features/scan/worn_photo_screen.dart';
 import '../features/sell/list/new_listing_sheet.dart' show newFromWardrobeRoute;
 import '../features/sell/listing_editor_screen.dart';
+import '../features/sell/post/post_on_depop_screen.dart';
 import '../features/sell/new_listing_screen.dart';
 import '../features/sell/pick_garment_screen.dart';
 import '../features/sell/sell_screen.dart';
@@ -203,6 +204,11 @@ GoRouter _router(String initialLocation) => GoRouter(
       path: '/listing/:id',
       builder: (_, state) =>
           ListingEditorScreen(id: ListingId(state.pathParameters['id']!)),
+    ),
+    GoRoute(
+      path: '/listing/:id/post',
+      builder: (_, state) =>
+          PostOnDepopScreen(id: ListingId(state.pathParameters['id']!)),
     ),
     // Ask was a place on the bar until Sell took its seat. Pushed from More
     // like Packing, and still reachable by its old address.

@@ -126,6 +126,8 @@ void main() {
       expect(find.text('Draft'), findsOneWidget);
       expect(find.text('Not on Depop yet.'), findsOneWidget);
 
+      await tester.tap(find.text('Post on Depop'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open Depop'));
       await tester.pump();
 

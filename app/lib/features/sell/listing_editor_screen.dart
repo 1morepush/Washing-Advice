@@ -4,8 +4,8 @@
 /// Depop's "Sell an item" form is, because they fill that form by copying from
 /// here: the photographs, the description with Depop's two counters, the
 /// details Depop asks for, the price, and where the listing has got to. Depop
-/// has no API, so nothing here posts anything. What it does is make the form
-/// quick to fill and the price something to argue with.
+/// takes no listings from other apps, so nothing here posts anything. What it
+/// does is make the form quick to fill and the price something to argue with.
 ///
 /// ## There is no Save button
 ///

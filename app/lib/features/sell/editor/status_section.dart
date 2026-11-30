@@ -1,8 +1,9 @@
 /// Where the listing has got to, and what to do next.
 ///
-/// Depop cannot be told anything: it has no API, so the app does not post a
-/// listing and does not learn that one sold. The person is the only one who
-/// knows, and these buttons are how they say so. Each is a step they have
+/// Depop cannot be told anything: it takes no listings from other apps and
+/// gives them no news of a sale, so the app does not post a listing and does
+/// not learn that one sold. The person is the only one who knows, and these
+/// buttons are how they say so. Each is a step they have
 /// really taken, in the order they take them — open Depop and post it, come
 /// back and say so, say when it sells and for how much, take the garment out
 /// of the wardrobe — and the app keeps count: how long it has been up, whether
@@ -14,17 +15,18 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../../widgets/notice.dart';
 import '../list/listing_money.dart';
 import '../list/listing_when.dart';
+import '../post/post_on_depop_screen.dart';
 import 'edit_session.dart';
 import 'editor_text.dart';
 import 'fields.dart';
 import 'garment_sale.dart';
 import 'net_sentence.dart';
-import 'price_links.dart';
 import 'sold_price_dialog.dart';
 
 /// Where Open Depop goes.
@@ -96,24 +98,40 @@ class _StatusSectionState extends ConsumerState<StatusSection> {
     );
   }
 
+  /// Opens Post on Depop, and records the listing as posted if it comes back
+  /// saying so. Recorded here, through the working copy, so the editor's next
+  /// save cannot put the draft back.
+  Future<void> _postOnDepop() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    // What was typed is stored first: the next screen reads the stored one.
+    await widget.session.flush();
+    if (!mounted) return;
+    final posted = await context.push<bool>(
+      postOnDepopRoute(widget.listing.id),
+    );
+    if (posted != true || !mounted) return;
+    await _change(widget.session.markListed);
+  }
+
   List<Widget> _draft() => [
     const _Stage('Draft', line: 'Not on Depop yet.'),
     const SizedBox(height: 4),
     const QuietText(
-      'Paste the description into Depop, add the photos, and post it. Then '
-      'come back and say so here.',
+      'Post on Depop saves the photos for Depop and sets out every box of '
+      "its form, ready to copy. Then come back and say it's up.",
     ),
     const SizedBox(height: 16),
     _wide(
-      OutlinedButton.icon(
-        onPressed: () => openLink(context, ref, depopHome),
-        icon: const Icon(Icons.open_in_new),
-        label: const Text('Open Depop'),
+      FilledButton.icon(
+        key: const ValueKey('post-on-depop'),
+        onPressed: _changing ? null : _postOnDepop,
+        icon: const Icon(Icons.storefront_outlined),
+        label: const Text('Post on Depop'),
       ),
     ),
     const SizedBox(height: 12),
     _wide(
-      FilledButton(
+      OutlinedButton(
         onPressed: _changing ? null : () => _change(widget.session.markListed),
         child: const Text("I've posted it"),
       ),

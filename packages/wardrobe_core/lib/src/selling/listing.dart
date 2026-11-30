@@ -1,6 +1,6 @@
 /// A garment being sold on Depop, from first draft to sold.
 ///
-/// Depop has no API, so the app cannot post a listing. What it can do is fill
+/// Depop takes no listings from other apps, so the app cannot post one. What it can do is fill
 /// everything in and keep track: a [Listing] is the person's working copy of a
 /// Depop listing — the description's ingredients, the photographs, a price they
 /// chose and the evidence behind it — plus where it has got to ([ListingStatus]).

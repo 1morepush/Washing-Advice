@@ -28,6 +28,7 @@ import 'package:washing_advice/data/images/memory_image_store.dart';
 import 'package:washing_advice/main.dart';
 
 import '../../support/recording_link_opener.dart';
+import '../../support/recording_photo_handover.dart';
 
 /// A phone-wide surface tall enough for the whole editor at once, so a test
 /// taps what it sees and not what it has scrolled to.
@@ -45,6 +46,7 @@ class EditorApp {
     required this.images,
     required this.gateway,
     required this.links,
+    required this.photos,
     required this.container,
   });
 
@@ -54,6 +56,9 @@ class EditorApp {
   final MemoryImageStore images;
   final FakePriceGateway gateway;
   final RecordingLinkOpener links;
+
+  /// Where saved photographs went, instead of a share sheet.
+  final RecordingPhotoHandover photos;
   final ProviderContainer container;
 
   /// The listing as it is stored now.
@@ -82,6 +87,7 @@ Future<EditorApp> openEditor(
   FakePriceGateway? gateway,
   AiGateway? server,
   Map<String, Uint8List> storedImages = const {},
+  RecordingPhotoHandover? photoHandover,
   GlobalKey? boundary,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -95,6 +101,7 @@ Future<EditorApp> openEditor(
     await images.save(value, name: key);
   }
   final links = RecordingLinkOpener();
+  final photos = photoHandover ?? RecordingPhotoHandover();
   final fake = gateway ?? FakePriceGateway();
 
   final container = ProviderContainer(
@@ -109,6 +116,7 @@ Future<EditorApp> openEditor(
       imageStoreProvider.overrideWithValue(images),
       aiGatewayProvider.overrideWithValue(server ?? fake),
       linkOpenerProvider.overrideWithValue(links),
+      photoHandoverProvider.overrideWithValue(photos),
       imageCaptureProvider.overrideWithValue(
         camera ?? FixedImageCaptureSource(const []),
       ),
@@ -145,6 +153,7 @@ Future<EditorApp> openEditor(
     images: images,
     gateway: fake,
     links: links,
+    photos: photos,
     container: container,
   );
 }

@@ -78,6 +78,7 @@ export 'src/outfits/weather_fit.dart';
 // Selling: listing a garment on Depop, and pricing it.
 export 'src/selling/condition_suggestion.dart';
 export 'src/selling/depop.dart';
+export 'src/selling/depop_form.dart';
 export 'src/selling/description.dart';
 export 'src/selling/listing.dart';
 export 'src/selling/listing_repository.dart';

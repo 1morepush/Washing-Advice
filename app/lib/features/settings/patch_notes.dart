@@ -102,6 +102,30 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.40.0',
+    name: 'Press and Post',
+    date: DateTime.utc(2026, 11, 30),
+    headline: 'Post on Depop: your listing set out box by box, ready to copy',
+    changes: [
+      'A draft listing has a Post on Depop button. Depop only takes listings '
+          'from its own app, so nothing can post for you, but this makes the '
+          'copying quick.',
+      'Save the photos to your phone in one tap, through the share sheet\'s '
+          'Save Images, so Depop\'s photo picker finds them. They are '
+          'numbered in the order to add them, cover first.',
+      'Below that is every box of Depop\'s form, top to bottom. The '
+          'description, brand, price and shipping discount each have their '
+          'own copy button, and the price is copied without the dollar sign '
+          'Depop already shows. Condition, size, colour and category show '
+          'the exact choice to pick from Depop\'s lists.',
+      'Each box you copy is ticked, so you can see where you were after '
+          'switching back from Depop. Anything Depop asks for that the '
+          'listing is still missing is named at the top.',
+      'I\'ve posted it at the bottom takes you back to the listing and marks '
+          'it as listed.',
+    ],
+  ),
+  Release(
     version: '0.39.0',
     name: 'Back Through the Wringer',
     date: DateTime.utc(2026, 11, 14),

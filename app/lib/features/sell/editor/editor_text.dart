@@ -21,16 +21,6 @@ String groupedCount(int count) {
   return count < 0 ? '-$digits' : digits;
 }
 
-/// [ounces] as a postal scale reads: `12 oz`, `1 lb`, `1 lb 2 oz`.
-///
-/// Whole ounces, as the core gives them, rounded up there on purpose.
-String weightPhrase(int ounces) {
-  final pounds = ounces ~/ 16;
-  final remainder = ounces % 16;
-  if (pounds == 0) return '$ounces oz';
-  return remainder == 0 ? '$pounds lb' : '$pounds lb $remainder oz';
-}
-
 /// How long ago [then] was, as of [now]: `just now`, `5 minutes ago`,
 /// `1 hour ago`, `3 days ago`.
 ///

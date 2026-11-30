@@ -17,6 +17,8 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../data/api/ai_gateway.dart';
 import '../data/backup/backup_files_port.dart';
 import '../data/backup/platform_backup_files.dart';
+import '../data/photos/photo_handover_port.dart';
+import '../data/photos/platform_photo_handover.dart';
 import '../data/capture/image_capture_source.dart';
 import '../data/drift/connection.dart';
 import '../data/drift/database.dart';
@@ -179,6 +181,13 @@ final imageStoreProvider = Provider<ImageStore>(
 /// to open. See `backup_files_port.dart`.
 final backupFilesProvider = Provider<BackupFiles>(
   (ref) => const PlatformBackupFiles(),
+);
+
+/// Where a listing's photographs go when they are saved for Depop.
+///
+/// Overridden with a fake in tests. See `photo_handover_port.dart`.
+final photoHandoverProvider = Provider<PhotoHandover>(
+  (ref) => const PlatformPhotoHandover(),
 );
 
 /// New identifiers. Overridden in tests so ids are predictable.

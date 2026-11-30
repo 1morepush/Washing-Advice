@@ -142,25 +142,6 @@ void main() {
     });
   });
 
-  group('a weight', () {
-    test('is ounces under a pound', () {
-      expect(weightPhrase(1), '1 oz');
-      expect(weightPhrase(12), '12 oz');
-      expect(weightPhrase(15), '15 oz');
-    });
-
-    test('is whole pounds on the pound', () {
-      expect(weightPhrase(16), '1 lb');
-      expect(weightPhrase(32), '2 lb');
-    });
-
-    test('is pounds and ounces between', () {
-      expect(weightPhrase(18), '1 lb 2 oz');
-      expect(weightPhrase(33), '2 lb 1 oz');
-      expect(weightPhrase(47), '2 lb 15 oz');
-    });
-  });
-
   group('how long ago', () {
     final now = DateTime.utc(2026, 10, 18, 12);
 

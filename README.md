@@ -768,10 +768,11 @@ out at the machine, and it links straight to the next label worth scanning.
 
 The **Sell** tab turns a garment into a Depop listing ready to paste, and keeps
 track of it afterwards. It writes down what a buyer needs to know and suggests a
-price to ask. It does not post anything. **Depop has no public API**, so there
-is nothing for an app to post to, and this one does not scrape Depop to make
-one: you copy the description and fill in Depop's form yourself, with every
-field already worked out.
+price to ask. It does not post anything. **Depop takes listings only from its
+own app and from partners it invites** onto its listing API, so there is nothing
+for an ordinary app to post to, and this one does not drive Depop's website to
+pretend there is: you fill in Depop's form yourself, with every field already
+worked out and one tap to copy each.
 
 **Two ways to start.** Photograph it, or choose it from the wardrobe.
 
@@ -806,6 +807,20 @@ promise it cannot make. The **details** are the ones Depop filters by:
 department, brand, size, one of Depop's five conditions, up to two colours,
 material, measurements and flaws. The **shipping** note estimates a packed
 weight for the label, with *weigh it to be sure*.
+
+**Post on Depop does the copying in Depop's order.** It is the first button
+under a draft's status. It saves the listing's photographs to the phone in one
+tap, through the share sheet's *Save Images*, so Depop's photo picker finds
+them, numbered in the order to add them, cover first. A browser that cannot
+share files, which is most desktop ones, downloads them instead. Below that is
+**Open Depop**, then every box of Depop's form from top to bottom: the
+description, category, brand, condition, size, colours, price and shipping. A
+box you type into has its own copy button, and the price is copied as `30`
+because Depop's box already shows the dollar sign. A box Depop has a list for
+shows the exact choice to make. Each copied box is ticked, so you can see where
+you are after switching back from Depop. Anything the listing is still missing
+that Depop asks for is named at the top. **I've posted it** at the bottom marks
+the listing as listed.
 
 **The price is looked up, then worked out.** *Look up prices* searches Depop and
 the shops that sell it new, and shows each match with its price, whether it
@@ -1294,9 +1309,9 @@ A few decisions worth reading about:
 
 | # | Scope | Status |
 |---|---|---|
-| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1405 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1630 tests |
-| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2231 app tests |
+| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1419 core tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1647 tests |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2241 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
 | 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |

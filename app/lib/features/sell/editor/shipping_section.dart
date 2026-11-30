@@ -19,7 +19,6 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../../widgets/notice.dart';
 import 'amount_input.dart';
 import 'edit_session.dart';
-import 'editor_text.dart';
 import 'fields.dart';
 
 class ShippingSection extends StatelessWidget {

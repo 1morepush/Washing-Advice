@@ -67,3 +67,14 @@ String _bandFor(double ounces) {
   if (ounces <= 48) return '2–3 lb';
   return 'over 3 lb';
 }
+
+/// [ounces] as a postal scale reads: `12 oz`, `1 lb`, `1 lb 2 oz`.
+///
+/// Whole ounces, as [ShippingEstimate.ounces] gives them, rounded up there on
+/// purpose.
+String weightPhrase(int ounces) {
+  final pounds = ounces ~/ 16;
+  final remainder = ounces % 16;
+  if (pounds == 0) return '$ounces oz';
+  return remainder == 0 ? '$pounds lb' : '$pounds lb $remainder oz';
+}

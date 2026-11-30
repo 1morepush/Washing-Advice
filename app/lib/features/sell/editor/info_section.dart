@@ -28,23 +28,6 @@ import 'word_lists.dart';
 /// Space between one field of the form and the next.
 const SizedBox _gap = SizedBox(height: 16);
 
-/// Where Depop would file this, as text to copy; null when it depends on a
-/// department that has not been chosen.
-///
-/// Most things are filed the same way for both departments. Blouses, bras and
-/// tights are not, and until Men or Women is chosen there is no one answer to
-/// give for those, so none is.
-String? categoryFor(Listing listing) {
-  final department = listing.department;
-  if (department != null) {
-    return depopCategoryFor(listing.itemType, department);
-  }
-
-  final men = depopCategoryFor(listing.itemType, DepopDepartment.men);
-  final women = depopCategoryFor(listing.itemType, DepopDepartment.women);
-  return men == women ? men : null;
-}
-
 class InfoSection extends ConsumerWidget {
   const InfoSection({required this.listing, required this.session, super.key});
 
@@ -221,7 +204,7 @@ class _CategoryBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final category = categoryFor(listing);
+    final category = depopCategoryForListing(listing);
     final theme = Theme.of(context);
 
     return Column(

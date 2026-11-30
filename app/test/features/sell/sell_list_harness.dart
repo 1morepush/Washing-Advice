@@ -130,41 +130,6 @@ class ScriptedCamera implements ImageCaptureSource {
   }
 }
 
-/// The listings, able to fail the lookup of a garment's listing when told to.
-///
-/// Stands between the screens and the in-memory repository, which stays the one
-/// a test reads: this answers as it does, except for the one call "Sell this"
-/// makes first.
-class _Listings implements ListingRepository {
-  _Listings(this._inner);
-
-  final InMemoryListingRepository _inner;
-
-  /// Thrown by [forItem] instead of answering, when set.
-  Object? lookupFailure;
-
-  @override
-  Future<List<Listing>> all() => _inner.all();
-
-  @override
-  Future<Listing?> byId(ListingId id) => _inner.byId(id);
-
-  @override
-  Future<List<Listing>> forItem(ItemId id) {
-    if (lookupFailure case final Object failure) return Future.error(failure);
-    return _inner.forItem(id);
-  }
-
-  @override
-  Future<void> save(Listing listing) => _inner.save(listing);
-
-  @override
-  Future<void> delete(ListingId id) => _inner.delete(id);
-
-  @override
-  Stream<List<Listing>> watchAll() => _inner.watchAll();
-}
-
 /// The app, built the way the test needs it.
 class SellHarness {
   SellHarness._(this._preferences, this.now);
@@ -182,7 +147,6 @@ class SellHarness {
   final SharedPreferences _preferences;
 
   final listings = InMemoryListingRepository();
-  late final _Listings _screensListings = _Listings(listings);
   final wardrobe = InMemoryWardrobeRepository();
   final images = MemoryImageStore();
   final gateway = FakeSellGateway();
@@ -191,11 +155,6 @@ class SellHarness {
 
   /// What the screens think the time is. Change it to move the clock.
   DateTime now;
-
-  /// Makes looking up a garment's listing fail with this, when set: the phone
-  /// unable to read its own storage.
-  set lookupFailure(Object? failure) =>
-      _screensListings.lookupFailure = failure;
 
   /// The providers, built on first use inside the test that wants them and
   /// torn down with it.
@@ -206,7 +165,7 @@ class SellHarness {
         wardrobeRepositoryProvider.overrideWithValue(wardrobe),
         outfitRepositoryProvider.overrideWithValue(InMemoryOutfitRepository()),
         eventLogProvider.overrideWithValue(InMemoryEventLog()),
-        listingRepositoryProvider.overrideWithValue(_screensListings),
+        listingRepositoryProvider.overrideWithValue(listings),
         imageStoreProvider.overrideWithValue(images),
         aiGatewayProvider.overrideWithValue(gateway),
         imageCaptureProvider.overrideWithValue(camera),

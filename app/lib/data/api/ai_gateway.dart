@@ -420,25 +420,18 @@ class AiGateway implements VisionPort {
   /// no view on it, only enforces the cap so that a caller with more is trimmed
   /// here and not rejected there.
   ///
-  /// [context] is what the wardrobe already knows of the garment, when it is
-  /// one the person owns (`describeContextForItem` in the core builds it). It
-  /// goes up as a JSON form field because it travels beside photographs in a
-  /// multipart body. What the app knows outranks a fresh reading, so a brand
-  /// somebody typed is not second-guessed from a photograph of a logo; leave it
-  /// null for photographs of something that was never in the wardrobe.
-  ///
   /// What comes back is a **proposal**, as everything the server reads is. It
-  /// is not a listing and decides nothing about one: `Listing.fromFacts` and
-  /// `Listing.fromGarment` in the core say which source wins, and the person
-  /// edits the rest.
+  /// is not a listing and decides nothing about one: `Listing.fromFacts` in
+  /// the core makes the draft, and the person edits the rest.
+  ///
+  /// The server also accepts a `context` of what is already known about the
+  /// garment. Versions that started listings from the wardrobe sent one; this
+  /// one never does, because a listing knows only its photographs.
   ///
   /// A response with no title cannot be a draft at all, and is a
   /// [ScanContractError] like any other the app cannot read. Everything else
   /// the photographs did not show is simply absent.
-  Future<ListingFacts> describeListing(
-    List<ScanImage> images, {
-    Map<String, Object?>? context,
-  }) async {
+  Future<ListingFacts> describeListing(List<ScanImage> images) async {
     if (images.isEmpty) {
       throw const ScanFailure(
         'No photograph was provided.',
@@ -448,7 +441,7 @@ class AiGateway implements VisionPort {
 
     final json = await _postForm(
       'sell/describe',
-      fields: {'context': ?(context == null ? null : jsonEncode(context))},
+      fields: const {},
       files: [
         for (final image in images.take(describePhotoLimit)) ('images', image),
       ],

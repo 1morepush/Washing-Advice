@@ -14,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/features/sell/listing_editor_screen.dart';
 import 'package:washing_advice/features/sell/new_listing_screen.dart';
-import 'package:washing_advice/features/sell/pick_garment_screen.dart';
 import 'package:washing_advice/features/sell/sell_screen.dart';
 
 import 'sell_list_harness.dart';
@@ -622,7 +621,7 @@ void main() {
       );
     });
 
-    testWidgets('offers photographing it or choosing from the wardrobe', (
+    testWidgets('New listing goes straight to the camera checklist', (
       tester,
     ) async {
       await have([draft('d', title: 'Nike crewneck', price: 3000)]);
@@ -631,50 +630,29 @@ void main() {
       await tester.tap(find.text('New listing'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Take photos'), findsOneWidget);
-      expect(find.text('Choose from my wardrobe'), findsOneWidget);
-    });
-
-    testWidgets('Take photos goes to the camera checklist', (tester) async {
-      await have([draft('d', title: 'Nike crewneck', price: 3000)]);
-      await h.open(tester);
-      await tester.tap(find.text('New listing'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Take photos'));
-      await tester.pumpAndSettle();
-
       expect(find.byType(NewListingScreen), findsOneWidget);
+      // Nothing about the wardrobe: Sell stands apart from it.
+      expect(find.text('Choose from my wardrobe'), findsNothing);
       // Over the bar, and Back is Sell.
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(SellScreen), findsOneWidget);
     });
+  });
 
-    testWidgets('Choose from my wardrobe goes to the picker', (tester) async {
-      await have([draft('d', title: 'Nike crewneck', price: 3000)]);
-      await h.open(tester);
-      await tester.tap(find.text('New listing'));
-      await tester.pumpAndSettle();
+  group('old addresses', () {
+    for (final address in [
+      '/sell/from-wardrobe',
+      '/sell/from-wardrobe/sweat',
+      '/sell/unworn',
+    ]) {
+      testWidgets('$address lands on Sell', (tester) async {
+        await h.open(tester, location: address);
 
-      await tester.tap(find.text('Choose from my wardrobe'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(PickGarmentScreen), findsOneWidget);
-    });
-
-    testWidgets('dismissing the choice goes nowhere', (tester) async {
-      await have([draft('d', title: 'Nike crewneck', price: 3000)]);
-      await h.open(tester);
-      await tester.tap(find.text('New listing'));
-      await tester.pumpAndSettle();
-
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Take photos'), findsNothing);
-      expect(find.byType(SellScreen), findsOneWidget);
-    });
+        expect(find.byType(SellScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('with nothing on it', () {
@@ -709,15 +687,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(NewListingScreen), findsOneWidget);
-    });
-
-    testWidgets('Choose from my wardrobe goes to the picker', (tester) async {
-      await h.open(tester);
-
-      await tester.tap(find.text('Choose from my wardrobe'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(PickGarmentScreen), findsOneWidget);
     });
 
     testWidgets('gives way to the list once there is a listing', (
@@ -817,7 +786,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(
-        find.text('Choose from my wardrobe'),
+        find.text('Photograph something to sell'),
         100,
         scrollable: find.byType(Scrollable).first,
       );
@@ -853,28 +822,9 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing);
       // And the last button is where it can be tapped.
       final button = tester.getRect(
-        find.widgetWithText(FilledButton, 'Choose from my wardrobe'),
+        find.widgetWithText(FilledButton, 'Photograph something to sell'),
       );
       expect(button.bottom, lessThanOrEqualTo(phone.height));
-    });
-
-    testWidgets('the two ways to start lay out', (tester) async {
-      await have([draft('d', title: 'Nike crewneck', price: 3000)]);
-      await h.open(tester, size: phone, textScale: scale);
-
-      await tester.tap(find.text('New listing'));
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(
-        find.text('Choose from my wardrobe'),
-        100,
-        scrollable: find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      expect(tester.takeException(), isNull);
     });
   });
 }

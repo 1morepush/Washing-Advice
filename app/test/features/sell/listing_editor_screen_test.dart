@@ -247,23 +247,5 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 1));
       expect(await app.stored('draft-1'), isNull);
     });
-
-    testWidgets('says the garment stays, for a listing made from one', (
-      tester,
-    ) async {
-      await openEditor(
-        tester,
-        listing: sampleListing(itemId: const ItemId('sweat')),
-        size: tallScreen,
-      );
-
-      await tester.tap(find.text('Delete listing'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.textContaining('The garment and its own photos stay'),
-        findsOneWidget,
-      );
-    });
   });
 }

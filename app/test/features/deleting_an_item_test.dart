@@ -120,6 +120,28 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('the garment menu has nothing about selling', (tester) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          routerConfig: buildRouter(initialLocation: '/item/tee'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    // Sell stands apart from the wardrobe.
+    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('Sell this'), findsNothing);
+  });
+
   testWidgets('deleting removes the item from the wardrobe', (tester) async {
     await deleteFromDetailScreen(tester);
 

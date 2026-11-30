@@ -20,8 +20,6 @@ import 'package:washing_advice/data/api/ai_gateway.dart';
 import 'package:washing_advice/data/api/scan_dto.dart';
 import 'package:washing_advice/data/api/stain_dto.dart';
 
-import '../support/fixtures.dart';
-
 void main() {
   _streamingStainAdvice();
 
@@ -948,58 +946,6 @@ void _describingAListing() {
       await gatewayReturning(_described).describeListing([photo('A')]);
 
       expect(parts().map((part) => part.name), ['images']);
-    });
-
-    test('sends what the wardrobe knows as a context field of JSON', () async {
-      final known = {
-        'known': {
-          'itemType': 'sweatshirt',
-          'brand': 'Nike',
-          'colors': ['Grey'],
-          'sizeLabel': 'M',
-        },
-        // Characters that a careless encoding would break.
-        'notes': 'Bought in "2019", worn twice. Béis bag, 100% — still good.',
-      };
-
-      await gatewayReturning(
-        _described,
-      ).describeListing([photo('A')], context: known);
-
-      final context = parts().singleWhere((part) => part.name == 'context');
-      expect(context.filename, isNull);
-      expect(jsonDecode(context.text), known);
-    });
-
-    test(
-      'the context the core writes for a garment goes up as it is',
-      () async {
-        final item = confidentItem(id: 'sweat', name: 'Grey crewneck').copyWith(
-          brand: Confident.fromUser('Nike'),
-          sizeLabel: 'M',
-          notes: 'Bought in 2019',
-        );
-        final context = describeContextForItem(item);
-
-        await gatewayReturning(
-          _described,
-        ).describeListing([photo('A')], context: context);
-
-        final sentContext = parts().singleWhere((p) => p.name == 'context');
-        expect(jsonDecode(sentContext.text), context);
-        expect((jsonDecode(sentContext.text) as Map)['known'], isNotEmpty);
-      },
-    );
-
-    test('a context with nothing in it is still valid JSON', () async {
-      // The contract allows `{}`: nothing is known, and that is not the same
-      // as not having been asked.
-      await gatewayReturning(
-        _described,
-      ).describeListing([photo('A')], context: const {});
-
-      final context = parts().singleWhere((part) => part.name == 'context');
-      expect(jsonDecode(context.text), <String, Object?>{});
     });
 
     test('with no photographs it fails without asking the server', () async {

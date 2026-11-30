@@ -102,6 +102,31 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.41.0',
+    name: 'Separate Cycles',
+    date: DateTime.utc(2026, 11, 30),
+    headline: 'Sell is its own section, apart from the wardrobe',
+    changes: [
+      'Sell no longer reaches into the wardrobe. A listing starts from '
+          'photos you take for it, and New listing goes straight to the '
+          'camera. Sell this on a garment\'s page, Choose from my wardrobe, '
+          'the reminder about clothes not worn in a year, and Mark the '
+          'garment as sold are gone.',
+      'Listings you started from a garment are kept. The first time this '
+          'version opens, each one gets its own copies of the garment\'s '
+          'photos, so editing or deleting the garment never touches the '
+          'listing.',
+      'A listing\'s price suggestion no longer mentions what you paid, and '
+          'its condition is yours to pick, with no suggestion from wear '
+          'history.',
+      'Post on Depop says when Men or Women has not been chosen, since '
+          'Depop\'s category picker starts there, and no longer offers a '
+          'description to paste before the listing has a title.',
+      'Redo cutouts no longer overwrites a cutout you tidy by hand while '
+          'it is running.',
+    ],
+  ),
+  Release(
     version: '0.40.0',
     name: 'Press and Post',
     date: DateTime.utc(2026, 11, 30),

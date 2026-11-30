@@ -194,17 +194,7 @@ final _endpoints = <_Endpoint>[
     ),
   ),
   // @endpoint sell_describe
-  _Endpoint(
-    'sell_describe',
-    _Kind.json,
-    (g) => g.describeListing(
-      [_photo],
-      context: const {
-        'known': {'itemType': 'sweatshirt', 'brand': 'Nike'},
-        'notes': 'Bought in 2019',
-      },
-    ),
-  ),
+  _Endpoint('sell_describe', _Kind.json, (g) => g.describeListing([_photo])),
   // @endpoint sell_prices
   _Endpoint(
     'sell_prices',

@@ -3,11 +3,10 @@
 /// Depop cannot be told anything: it takes no listings from other apps and
 /// gives them no news of a sale, so the app does not post a listing and does
 /// not learn that one sold. The person is the only one who knows, and these
-/// buttons are how they say so. Each is a step they have
-/// really taken, in the order they take them — open Depop and post it, come
-/// back and say so, say when it sells and for how much, take the garment out
-/// of the wardrobe — and the app keeps count: how long it has been up, whether
-/// it is time to refresh it, what was made.
+/// buttons are how they say so. Each is a step they have really taken, in the
+/// order they take them — post it on Depop and say so, say when it sells and
+/// for how much — and the app keeps count: how long it has been up, whether it
+/// is time to refresh it, what was made.
 ///
 /// **Draft** is the listing before it is on Depop. **Listed** is up for sale.
 /// **Sold** is finished, and shows what it fetched and what was left of that.
@@ -25,7 +24,6 @@ import '../post/post_on_depop_screen.dart';
 import 'edit_session.dart';
 import 'editor_text.dart';
 import 'fields.dart';
-import 'garment_sale.dart';
 import 'net_sentence.dart';
 import 'sold_price_dialog.dart';
 
@@ -222,7 +220,6 @@ class _StatusSectionState extends ConsumerState<StatusSection> {
           '${took == null ? '' : ' · listed for ${_days(took)}'}',
         ),
       ],
-      GarmentSale(listing: listing, session: widget.session),
       const SizedBox(height: 8),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -285,8 +282,7 @@ class _ConfirmBackToDraft extends StatelessWidget {
     scrollable: true,
     title: const Text('Back to draft?'),
     content: const Text(
-      'This forgets the sale and when the listing was posted. If you already '
-      'marked the garment as sold in your wardrobe, that stays as it is.',
+      'This forgets the sale and when the listing was posted.',
     ),
     actions: [
       TextButton(

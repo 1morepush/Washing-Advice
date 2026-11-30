@@ -16,7 +16,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
-import '../../../core/providers.dart';
 import '../../../widgets/rinse_kit.dart';
 import 'colour_picker.dart';
 import 'condition_picker.dart';
@@ -40,11 +39,6 @@ class InfoSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final itemId = listing.itemId;
-    final garment = itemId == null
-        ? null
-        : ref.watch(itemProvider(itemId)).valueOrNull;
-
     return EditorSection(
       title: 'Info',
       intro:
@@ -106,7 +100,6 @@ class InfoSection extends ConsumerWidget {
           key: const ValueKey('condition'),
           listing: listing,
           session: session,
-          garment: garment,
         ),
         _gap,
         ColourPicker(

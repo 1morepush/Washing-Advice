@@ -21,9 +21,7 @@ import '../shared/ids.dart';
 import '../wardrobe/model/item_attributes.dart';
 import '../wardrobe/model/photo.dart';
 import '../wardrobe/model/wardrobe_item.dart';
-import 'condition_suggestion.dart';
 import 'depop.dart';
-import 'garment_facts.dart';
 import 'lenient_json.dart';
 
 /// How long a listing can sit before it is worth refreshing.
@@ -876,91 +874,15 @@ final class Listing {
         photos: photos.take(depopPhotoLimit).toList(),
       );
 
-  /// A draft from a garment already owned.
-  ///
-  /// **What the wardrobe knows wins.** Its type, brand, size label, colours and
-  /// fabric are taken as they are; [facts], when there are some, only fill what
-  /// the wardrobe lacks, and supply what it never has — a title, style words,
-  /// an era, and flaws visible in the photographs. A brand somebody typed is
-  /// not second-guessed from a picture of a sweatshirt.
-  ///
-  /// Three parts of that are narrower than "the wardrobe's word is final":
-  ///
-  /// * The **brand** is used only when a tag was scanned or the person typed
-  ///   it, as the fabric is. One a model guessed from the garment's photographs
-  ///   is filled from the [facts] like the rest, which weigh it by confidence.
-  /// * The **fabric** is used only when a label or the person stated it. A
-  ///   composition that is only a model's guess from a photograph is not
-  ///   something to sell on, and it is left for the facts, which read it off a
-  ///   label or not at all.
-  /// * The **department** comes from the garment's cut when that says men's or
-  ///   women's, and is otherwise left for the person.
-  ///
-  /// The condition and the flaws come from [suggestCondition], with the facts'
-  /// visible flaws added to them without repeats. Both are suggestions for the
-  /// person to confirm.
-  ///
-  /// The photographs are the garment's own, display photo first, at most
-  /// [depopPhotoLimit] of them. Originals, not cutouts: a buyer should see the
-  /// garment, not a silhouette on transparency.
-  ///
-  /// Works when the description could not be fetched, with [facts] null: the
-  /// title is then built from the brand, the first colour and the type.
-  factory Listing.fromGarment({
-    required ListingId id,
-    required DateTime now,
-    required WardrobeItem item,
-    ListingFacts? facts,
-  }) {
-    final suggestion = suggestCondition(item);
-    final colourNames = colourNamesOf(item);
-    final type = item.type.value;
-    // Only a brand somebody read off a tag or typed is the wardrobe's word. One
-    // a model guessed from a picture is no better than the facts' own guess.
-    final stated = item.brand;
-    final statedBrand = stated != null &&
-            (stated.source == Provenance.tagScan ||
-                stated.source == Provenance.userEdited)
-        ? _tidy(stated.value)
-        : null;
-    final brand = statedBrand ?? facts?.brand?.value;
-
-    var colours = depopColoursFor(colourNames);
-    if (colours.isEmpty && facts != null) {
-      colours = depopColoursFor(facts.colors);
-    }
-
-    return Listing(
-      id: id,
-      itemId: item.id,
-      createdAt: now,
-      updatedAt: now,
-      department: departmentOf(item),
-      title: _tidy(facts?.title) ??
-          _titleFrom(brand: brand, type: type, colour: colourNames.firstOrNull),
-      itemType: type,
-      brand: brand,
-      sizeLabel: _tidy(item.sizeLabel) ?? facts?.sizeOnTag?.value,
-      condition: suggestion.condition,
-      colours: colours,
-      material: statedMaterial(item) ?? facts?.material,
-      flaws: _withoutRepeats([
-        ...suggestion.flaws,
-        ...?facts?.visibleFlaws,
-      ]),
-      styleWords: facts?.styleWords ?? const [],
-      era: facts?.era,
-      facts: facts,
-      photos: _photosOf(item),
-    );
-  }
-
   final ListingId id;
 
-  /// The wardrobe garment this came from, when it came from one.
+  /// The wardrobe garment this came from, in a listing an earlier version
+  /// started from the wardrobe.
   ///
-  /// How "Sell this" finds the listing already made for a garment instead of
-  /// making a second, and how marking a listing sold can mark the garment.
+  /// Sell stands apart from the wardrobe now and never sets this. It is still
+  /// read, from the database and from backups, so that such a listing can be
+  /// found and given its own copies of the garment's photographs
+  /// ([detachedFromGarment]), after which it is null for good.
   final ItemId? itemId;
 
   final ListingStatus status;
@@ -1176,6 +1098,47 @@ final class Listing {
   /// created do not change.
   ///
   /// [updatedAt] is not touched unless given: the caller owns the clock.
+  /// This listing with no garment behind it, showing [photos].
+  ///
+  /// A listing an earlier version started from the wardrobe pointed at the
+  /// garment's own photographs. Given copies of them ([photos], in the same
+  /// order), it stops depending on the garment: the garment can be edited or
+  /// deleted and the listing keeps its pictures.
+  Listing detachedFromGarment({
+    required List<ListingPhoto> photos,
+    required DateTime at,
+  }) =>
+      Listing(
+        id: id,
+        createdAt: createdAt,
+        updatedAt: at,
+        status: status,
+        listedAt: listedAt,
+        soldAt: soldAt,
+        soldPriceCents: soldPriceCents,
+        department: department,
+        title: title,
+        itemType: itemType,
+        brand: brand,
+        sizeLabel: sizeLabel,
+        condition: condition,
+        colours: colours,
+        material: material,
+        measurements: measurements,
+        flaws: flaws,
+        styleWords: styleWords,
+        era: era,
+        notes: notes,
+        priceCents: priceCents,
+        shippingDiscountCents: shippingDiscountCents,
+        priceSearch: priceSearch,
+        editedQueries: editedQueries,
+        facts: facts,
+        photos: photos,
+        typedComparableCents: typedComparableCents,
+        typedComparablesSold: typedComparablesSold,
+      );
+
   Listing copyWith({
     ListingStatus? status,
     DateTime? listedAt,
@@ -1509,24 +1472,6 @@ String _clip(String text) {
   return String.fromCharCodes(runes.take(SearchQueries.maxLength)).trimRight();
 }
 
-/// `Nike grey sweatshirt`: what a title is when nobody has read the photographs.
-///
-/// The brand first when there is one, then the colour, then the type, as a
-/// buyer says it. The type is left out when it is [ItemType.other] — "Nike grey
-/// other" is not a title.
-String _titleFrom({
-  required String? brand,
-  required ItemType type,
-  required String? colour,
-}) {
-  final words = [
-    if (brand != null) brand,
-    if (colour != null) colour.toLowerCase(),
-    if (type != ItemType.other) type.label.toLowerCase(),
-  ].join(' ');
-  return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
-}
-
 /// An entry that says there is nothing wrong: "None", "N/A", "No visible
 /// flaws", "Appears free of any damage — no defects".
 final RegExp _claimsNoFlaws = RegExp(
@@ -1539,29 +1484,3 @@ List<String> _realFlaws(List<String> flaws) => [
       for (final flaw in flaws)
         if (!_claimsNoFlaws.hasMatch(flaw.trim())) flaw,
     ];
-
-/// [lines] without any that repeat an earlier one, ignoring case and spacing.
-List<String> _withoutRepeats(List<String> lines) {
-  final seen = <String>{};
-  return [
-    for (final line in lines)
-      if (_tidy(line) case final String text)
-        if (seen.add(text.toLowerCase())) text,
-  ];
-}
-
-/// The garment's photographs as listing photographs, display photo first.
-List<ListingPhoto> _photosOf(WardrobeItem item) {
-  final shown = item.photos.displayPhoto;
-
-  final ordered = [
-    if (shown != null) shown,
-    for (final photo in item.photos.photos)
-      if (photo.uri != shown?.uri) photo,
-  ];
-
-  return [
-    for (final photo in ordered.take(depopPhotoLimit))
-      ListingPhoto(uri: photo.uri, shot: ListingShot.fromPhotoRole(photo.role)),
-  ];
-}

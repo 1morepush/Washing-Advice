@@ -618,9 +618,6 @@ class _SpyListings implements ListingRepository {
   Future<Listing?> byId(ListingId id) => _inner.byId(id);
 
   @override
-  Future<List<Listing>> forItem(ItemId id) => _inner.forItem(id);
-
-  @override
   Future<void> delete(ListingId id) => _inner.delete(id);
 
   @override

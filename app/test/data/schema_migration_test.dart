@@ -165,32 +165,6 @@ void main() {
       expect(_userVersion(raw), 5);
     });
 
-    test('a listing is found by its garment once upgraded', () async {
-      // The two tables meet at the garment's id, so the upgrade has to leave
-      // both usable together and not merely each on its own.
-      await asVersion4(confidentItem(id: 'jumper', name: 'Jumper'));
-      final upgraded = AppDatabase(
-        NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
-      );
-      addTearDown(upgraded.close);
-
-      final listings = DriftListingRepository(upgraded);
-      await listings.save(
-        Listing(
-          id: const ListingId('first'),
-          itemId: const ItemId('jumper'),
-          createdAt: DateTime.utc(2026, 10, 17, 9),
-          updatedAt: DateTime.utc(2026, 10, 17, 9),
-          title: 'Charcoal merino jumper',
-        ),
-      );
-
-      expect(
-        (await listings.unsoldFor(const ItemId('jumper')))!.id,
-        const ListingId('first'),
-      );
-    });
-
     test('a wardrobe from version 3 comes all the way up', () async {
       // The steps run in order, so a phone that skipped a release still ends
       // with every table and column the current build reads.

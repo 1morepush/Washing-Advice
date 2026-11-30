@@ -14,18 +14,18 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
-import '../let_go/let_go_cards.dart';
 import 'list/listing_card.dart';
 import 'list/listing_clock.dart';
 import 'list/listing_groups.dart';
 import 'list/listing_money.dart';
-import 'list/new_listing_sheet.dart';
 import 'list/sell_empty_state.dart';
+import 'new_listing_screen.dart' show newFromPhotosRoute;
 
 /// How far the list ends above the bottom edge, so that its last card can be
 /// scrolled clear of the floating button.
@@ -76,16 +76,15 @@ class _SellScreenState extends ConsumerState<SellScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Sell')),
-      // Only once there is a list to add to. The empty state offers the same
-      // two ways to start in its own buttons, and a floating one over them at
-      // 320 wide covers the second.
+      // Only once there is a list to add to. The empty state has its own
+      // button to start, and a floating one over it at 320 wide covers it.
       floatingActionButton: (listings.valueOrNull?.isNotEmpty ?? false)
           ? FloatingActionButton.extended(
               // Its own tag: the Wardrobe's button is on the screen next door,
               // and two heroes sharing a tag collide when a screen is pushed
               // over both.
               heroTag: 'new-listing',
-              onPressed: () => chooseHowToStartListing(context),
+              onPressed: () => context.push(newFromPhotosRoute),
               icon: const Icon(Icons.add),
               label: const Text('New listing'),
             )
@@ -121,7 +120,6 @@ class _Listings extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
     children: [
-      const LetGoSellLine(),
       if (groups.drafts.isNotEmpty) ..._section('Drafts', groups.drafts),
       if (groups.listed.isNotEmpty) ..._section('Listed', groups.listed),
       if (groups.sold.isNotEmpty)

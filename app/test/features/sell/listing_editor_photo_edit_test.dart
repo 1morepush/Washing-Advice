@@ -17,7 +17,6 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/theme.dart';
 import 'package:washing_advice/features/sell/editor/photo_views.dart';
 
-import '../../support/fixtures.dart';
 import '../../support/photos.dart';
 import 'listing_editor_harness.dart';
 
@@ -163,56 +162,6 @@ void main() {
 
       expect((await app.stored('draft-1'))!.photos, isEmpty);
       expect(find.text('No photos yet. Add the cover first.'), findsOneWidget);
-    });
-
-    testWidgets('keeps a picture the garment also holds', (tester) async {
-      final garment = confidentItem(id: 'sweat', name: 'Grey sweatshirt')
-          .copyWith(
-            photos: PhotoSet([
-              ItemPhoto(
-                uri: 'wa-memory:g-front',
-                role: PhotoRole.front,
-                capturedAt: DateTime.utc(2026, 1, 1),
-              ),
-            ]),
-          );
-      final app = await openEditor(
-        tester,
-        listing: sampleListing(
-          flaws: const [],
-          itemId: garment.id,
-          photos: [
-            photo('g-front', ListingShot.cover),
-            photo('own-back', ListingShot.back),
-          ],
-        ),
-        garments: [garment],
-        storedImages: await pictures(tester, ['g-front', 'own-back']),
-        size: tallScreen,
-      );
-
-      // The garment's: said so, and kept.
-      await tester.tap(options(0));
-      await tester.pumpAndSettle();
-      await choose(tester, 'Remove photo');
-      expect(find.textContaining('stays with the garment'), findsOneWidget);
-      expect(find.textContaining('deleted from this phone'), findsNothing);
-      await choose(tester, 'Remove');
-      await saved(tester);
-
-      expect(await storedOrder(app), ['own-back:cover']);
-      expect(await app.images.read('wa-memory:g-front'), isNotNull);
-
-      // The listing's own is deleted.
-      await tester.tap(options(0));
-      await tester.pumpAndSettle();
-      await choose(tester, 'Remove photo');
-      expect(find.textContaining('deleted from this phone'), findsOneWidget);
-      await choose(tester, 'Remove');
-      await saved(tester);
-
-      expect(await app.images.read('wa-memory:own-back'), isNull);
-      expect(await app.images.read('wa-memory:g-front'), isNotNull);
     });
   });
 

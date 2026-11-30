@@ -18,6 +18,33 @@ ListingPhoto photo(ListingShot shot) =>
     ListingPhoto(uri: 'store://${shot.name}.jpg', shot: shot);
 
 void main() {
+  group('detachedFromGarment', () {
+    test('keeps every field but the garment and the photographs', () {
+      final original = fullListing();
+      expect(original.itemId, isNotNull);
+      const copies = [
+        ListingPhoto(uri: 'store://copy-1.jpg', shot: ListingShot.cover),
+      ];
+      final at = DateTime.utc(2026, 11, 30, 12);
+
+      final detached = original.detachedFromGarment(photos: copies, at: at);
+
+      expect(detached.itemId, isNull);
+      expect(detached.photos, copies);
+      expect(detached.updatedAt, at);
+      // Everything else is as it was: the round trip of the rest through JSON
+      // matches once the three changed fields are put back.
+      final before = original.toJson()
+        ..remove('itemId')
+        ..remove('photos')
+        ..remove('updatedAt');
+      final after = detached.toJson()
+        ..remove('photos')
+        ..remove('updatedAt');
+      expect(after, before);
+    });
+  });
+
   group('a new listing', () {
     test('is a draft that has not been posted or sold', () {
       final listing = draft();

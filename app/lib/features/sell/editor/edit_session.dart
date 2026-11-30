@@ -209,9 +209,6 @@ class ListingEditSession extends ChangeNotifier {
     );
   }
 
-  /// Marks the garment this was made from as sold, and says whether it is.
-  Future<bool> markGarmentSold() => _controller.markGarmentSold(_listing);
-
   /// Stores [image] as a photograph of [shot] and puts it on the listing.
   ///
   /// A cover goes first and anything else last, so the first photograph is
@@ -248,16 +245,8 @@ class ListingEditSession extends ChangeNotifier {
     (listing) => listing.copyWith(photos: movePhoto(listing.photos, from, to)),
   );
 
-  /// Whether a garment also holds the photograph at [index], which decides
-  /// whether removing it deletes the picture or only takes it off the listing.
-  Future<bool> garmentHoldsPhoto(int index) {
-    final photos = _listing.photos;
-    if (index < 0 || index >= photos.length) return Future.value(false);
-    return _controller.garmentHolds(_listing, photos[index]);
-  }
-
   /// Takes the photograph at [index] off the listing, and deletes its stored
-  /// picture unless a garment also holds it (the controller decides).
+  /// picture.
   ///
   /// The listing is stored first, then the picture deleted, so an interruption
   /// between the two leaves a stray file and not a listing that points at
@@ -275,7 +264,7 @@ class ListingEditSession extends ChangeNotifier {
     if (_deleted) return;
     // Another photograph on this listing may hold the same picture.
     if (_listing.photos.any((photo) => photo.uri == gone.uri)) return;
-    await _controller.deletePhotoFiles(_listing, [gone]);
+    await _controller.deletePhotoFiles([gone]);
   }
 
   /// Deletes the listing, and the photographs that were its own.

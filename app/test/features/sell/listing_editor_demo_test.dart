@@ -106,34 +106,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    // The blouse is still in the wardrobe, so the sale offers to take it out.
-    expect(find.text('Mark the Cream silk blouse as sold'), findsOneWidget);
+    // Sell stands apart from the wardrobe: a sale offers nothing there.
+    expect(find.textContaining('as sold'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a garment in the demo wardrobe can be marked sold from its '
-      'listing', (tester) async {
-    final jumper = demo('demo-listing-1');
-    final app = await openEditor(
-      tester,
-      listing: jumper.markSold(DateTime.now().toUtc(), priceCents: 2800),
-      garments: wardrobe,
-      size: tallScreen,
-    );
-    final garment = wardrobe.singleWhere((item) => item.id == jumper.itemId);
-
-    await tester.tap(find.text('Mark the ${garment.displayName} as sold'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark as sold').last);
-    await tester.pumpAndSettle();
-
-    expect(
-      (await app.wardrobe.byId(garment.id))!.lifecycle,
-      LifecycleState.sold,
-    );
-    expect(
-      find.text("Marked as sold — it's no longer in your wardrobe"),
-      findsOneWidget,
-    );
   });
 }

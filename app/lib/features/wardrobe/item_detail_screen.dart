@@ -20,8 +20,6 @@ import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/status_message.dart';
-import '../sell/listing_controller.dart';
-import '../sell/start/start_listing.dart';
 import 'condition_sheet.dart';
 import 'item_details.dart';
 import 'report_wear_sheet.dart';
@@ -89,13 +87,6 @@ class ItemDetailScreen extends ConsumerWidget {
               onSelected: (choice) => switch (choice) {
                 'wear' => showReportWearSheet(context, value),
                 'check' => showConditionSheet(context, value),
-                'sell' => unawaited(
-                  startListingForGarment(
-                    context,
-                    ref.read(listingControllerProvider),
-                    value.id,
-                  ),
-                ),
                 _ => _confirmAndDelete(context, ref, value),
               },
               itemBuilder: (menuContext) => [
@@ -122,22 +113,6 @@ class ItemDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                // Only for a garment still owned: one that is sold, given away
-                // or thrown out is not something to put on Depop. It does no
-                // more than open the route; whether a listing exists already
-                // is for the screen it opens to find out, and this page reads
-                // nothing about listings.
-                if (value.lifecycle.isOwned)
-                  const PopupMenuItem(
-                    value: 'sell',
-                    child: Row(
-                      children: [
-                        Icon(Icons.sell_outlined),
-                        SizedBox(width: 12),
-                        Text('Sell this'),
-                      ],
-                    ),
-                  ),
                 PopupMenuItem(
                   value: 'delete',
                   child: Row(
@@ -227,14 +202,13 @@ Future<void> _confirmAndDelete(
   // and on a platform that already has a storage-quota problem, an orphaned
   // photo per deleted item is exactly the kind of thing that adds up.
   //
-  // Except a file something else still shows: the photo of a person is stored
-  // once for every garment found in it, and a Sell listing started from this
-  // garment shows the garment's own files rather than copies.
+  // Except a file another garment still shows: the photo of a person is stored
+  // once for every garment found in it. Sell listings hold their own copies.
   final images = ref.read(imageStoreProvider);
-  final shared = {
-    ...await urisHeldByOthers(ref.read(wardrobeRepositoryProvider), item),
-    ...await ref.read(listingControllerProvider).photoUrisInUse(),
-  };
+  final shared = await urisHeldByOthers(
+    ref.read(wardrobeRepositoryProvider),
+    item,
+  );
   for (final photo in item.photos.photos) {
     if (!shared.contains(photo.uri)) await images.delete(photo.uri);
     if (photo.cutoutUri case final String cutoutUri

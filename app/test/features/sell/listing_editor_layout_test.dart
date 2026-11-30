@@ -20,7 +20,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/theme.dart';
 
-import '../../support/fixtures.dart';
 import 'listing_editor_harness.dart';
 
 void main() {
@@ -206,18 +205,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a sale of a garment with a long name scrolls through', (
-    tester,
-  ) async {
-    final garment = confidentItem(
-      id: 'sweat',
-      name: 'Heather grey Nike vintage embroidered swoosh crewneck sweatshirt',
-      type: ItemType.sweatshirt,
-    );
+  testWidgets('a sale with a long title scrolls through', (tester) async {
     await openEditor(
       tester,
-      listing: wordy(status: ListingStatus.sold, itemId: garment.id),
-      garments: [garment],
+      listing: wordy(status: ListingStatus.sold),
       size: phone,
       textScale: largeText,
       appearance: Appearance.dark,
@@ -225,10 +216,6 @@ void main() {
 
     await scrollThrough(tester);
 
-    expect(
-      find.textContaining('Mark the Heather grey Nike vintage'),
-      findsOneWidget,
-    );
     expect(tester.takeException(), isNull);
   });
 

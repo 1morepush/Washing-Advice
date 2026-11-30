@@ -1027,28 +1027,6 @@ void main() {
       );
     });
 
-    testWidgets('says what the garment cost when it was bought in dollars', (
-      tester,
-    ) async {
-      final garment = confidentItem(
-        id: 'sweat',
-        name: 'Grey crewneck',
-        type: ItemType.sweatshirt,
-        purchase: const PurchaseInfo(
-          priceMinorUnits: 4000,
-          currencyCode: 'USD',
-        ),
-      );
-      await openEditor(
-        tester,
-        listing: sampleListing(itemId: garment.id, priceSearch: sampleSearch()),
-        garments: [garment],
-        size: tallScreen,
-      );
-
-      expect(find.text(r'You paid $40.00.'), findsOneWidget);
-    });
-
     testWidgets('says nothing of what it cost in another currency', (
       tester,
     ) async {
@@ -1081,23 +1059,6 @@ void main() {
       );
 
       expect(find.textContaining('You paid'), findsNothing);
-    });
-  });
-
-  group('the paid price', () {
-    test('is only counted in US dollars', () {
-      WardrobeItem bought(String currency, int minor) => confidentItem(
-        id: 'x',
-        name: 'x',
-        purchase: PurchaseInfo(priceMinorUnits: minor, currencyCode: currency),
-      );
-
-      expect(paidCentsOf(bought('USD', 4000)), 4000);
-      expect(paidCentsOf(bought('usd', 4000)), 4000);
-      expect(paidCentsOf(bought('EUR', 4000)), isNull);
-      expect(paidCentsOf(bought('USD', 0)), isNull);
-      expect(paidCentsOf(confidentItem(id: 'x', name: 'x')), isNull);
-      expect(paidCentsOf(null), isNull);
     });
   });
 

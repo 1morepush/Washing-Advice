@@ -223,6 +223,9 @@ class _PostStepsState extends ConsumerState<_PostSteps> {
     final listing = widget.listing;
     final fields = depopFormFields(listing);
     final gaps = [
+      // Depop's category picker starts with Men or Women, so a category that
+      // reads the same for both still leaves that choice to make.
+      if (listing.department == null) 'Men or Women',
       for (final field in fields)
         if (!field.hasValue && _required.contains(field.key)) field.label,
     ];
@@ -247,7 +250,7 @@ class _PostStepsState extends ConsumerState<_PostSteps> {
                 warning: true,
                 text:
                     'Still missing: ${gaps.join(', ')}. Depop asks for '
-                    '${gaps.length == 1 ? 'it' : 'them'}, so fill '
+                    '${gaps.length == 1 ? 'it' : 'them'}, so add '
                     '${gaps.length == 1 ? 'it' : 'them'} in the listing first.',
               ),
             ),

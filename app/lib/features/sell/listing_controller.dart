@@ -315,6 +315,17 @@ class ListingController {
 
   /// Deletes [listing], and the photographs that were its own.
   ///
+  /// Every stored image some listing shows.
+  ///
+  /// A listing made from a garment points at the garment's own files, so a
+  /// garment being deleted must leave these where they are: the listing, a
+  /// draft still to post or a record of a sale, would otherwise lose its
+  /// photographs.
+  Future<Set<String>> photoUrisInUse() async => {
+    for (final listing in await _listings.all())
+      for (final photo in listing.photos) photo.uri,
+  };
+
   /// **Never a garment's.** A listing made from a garment points at the
   /// garment's stored images instead of copying them, so deleting the listing
   /// leaves every image the garment holds, cutouts included. Only photographs

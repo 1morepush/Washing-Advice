@@ -227,13 +227,14 @@ Future<void> _confirmAndDelete(
   // and on a platform that already has a storage-quota problem, an orphaned
   // photo per deleted item is exactly the kind of thing that adds up.
   //
-  // Except a file another garment still shows: the photo of a person is stored
-  // once for every garment found in it.
+  // Except a file something else still shows: the photo of a person is stored
+  // once for every garment found in it, and a Sell listing started from this
+  // garment shows the garment's own files rather than copies.
   final images = ref.read(imageStoreProvider);
-  final shared = await urisHeldByOthers(
-    ref.read(wardrobeRepositoryProvider),
-    item,
-  );
+  final shared = {
+    ...await urisHeldByOthers(ref.read(wardrobeRepositoryProvider), item),
+    ...await ref.read(listingControllerProvider).photoUrisInUse(),
+  };
   for (final photo in item.photos.photos) {
     if (!shared.contains(photo.uri)) await images.delete(photo.uri);
     if (photo.cutoutUri case final String cutoutUri

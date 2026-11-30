@@ -99,13 +99,20 @@ class _StatusSectionState extends ConsumerState<StatusSection> {
   /// saying so. Recorded here, through the working copy, so the editor's next
   /// save cannot put the draft back.
   Future<void> _postOnDepop() async {
+    // A second tap while the first is still on its way would open the screen
+    // twice.
+    if (_changing) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    // What was typed is stored first: the next screen reads the stored one.
-    await widget.session.flush();
-    if (!mounted) return;
-    final posted = await context.push<bool>(
-      postOnDepopRoute(widget.listing.id),
-    );
+    setState(() => _changing = true);
+    bool? posted;
+    try {
+      // What was typed is stored first: the next screen reads the stored one.
+      await widget.session.flush();
+      if (!mounted) return;
+      posted = await context.push<bool>(postOnDepopRoute(widget.listing.id));
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
     if (posted != true || !mounted) return;
     await _change(widget.session.markListed);
   }

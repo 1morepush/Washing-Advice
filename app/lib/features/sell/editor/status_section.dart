@@ -29,9 +29,6 @@ import 'garment_sale.dart';
 import 'net_sentence.dart';
 import 'sold_price_dialog.dart';
 
-/// Where Open Depop goes.
-final Uri depopHome = Uri.parse('https://www.depop.com/');
-
 class StatusSection extends ConsumerStatefulWidget {
   const StatusSection({
     required this.listing,

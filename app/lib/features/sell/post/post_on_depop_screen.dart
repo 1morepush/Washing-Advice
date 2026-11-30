@@ -26,8 +26,8 @@ import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../../core/providers.dart';
-import '../../../data/photos/photo_handover_port.dart';
 import '../../../core/theme.dart';
+import '../../../data/photos/photo_handover_port.dart';
 import '../../../widgets/notice.dart';
 import '../../../widgets/rinse_kit.dart';
 import '../../../widgets/state_view.dart';
@@ -35,8 +35,12 @@ import '../../../widgets/stored_image.dart';
 import '../editor/fields.dart';
 import '../editor/photo_views.dart' show PhotoSilhouette;
 import '../editor/price_links.dart' show openLink;
-import '../editor/status_section.dart' show depopHome;
 import '../listing_controller.dart';
+
+/// Where Open Depop goes. Depop's own sell page is not a public address, so
+/// this is its home page, which an iPhone with the Depop app opens in the app;
+/// Sell is one tap from there.
+final Uri depopHome = Uri.parse('https://www.depop.com/');
 
 /// The address of the screen for listing [id].
 String postOnDepopRoute(ListingId id) => '/listing/${id.value}/post';
@@ -109,14 +113,26 @@ class _PostStepsState extends ConsumerState<_PostSteps> {
   @override
   void initState() {
     super.initState();
-    _readPhotos();
+    _startReading();
   }
 
   @override
   void didUpdateWidget(_PostSteps oldWidget) {
     super.didUpdateWidget(oldWidget);
     final uris = [for (final photo in widget.listing.photos) photo.uri];
-    if (!_sameUris(uris, _photoUris)) _readPhotos();
+    if (!_sameUris(uris, _photoUris)) {
+      // Different photographs: what was saved before is not these.
+      _photosSaved = false;
+      _startReading();
+    }
+  }
+
+  /// Starts reading the photographs. Called before a build, from [initState]
+  /// and [didUpdateWidget], so the "getting ready" state needs no setState:
+  /// the build that follows shows it.
+  void _startReading() {
+    _photos = null;
+    unawaited(_readPhotos());
   }
 
   static bool _sameUris(List<String> a, List<String> b) {
@@ -131,7 +147,6 @@ class _PostStepsState extends ConsumerState<_PostSteps> {
     final photos = widget.listing.photos;
     _photoUris = [for (final photo in photos) photo.uri];
     final asked = _photoUris;
-    setState(() => _photos = null);
 
     final store = ref.read(imageStoreProvider);
     final read = <HandedPhoto>[];
@@ -171,10 +186,7 @@ class _PostStepsState extends ConsumerState<_PostSteps> {
       if (result == PhotoHandoverResult.done) _photosSaved = true;
     });
     if (result == PhotoHandoverResult.failed) {
-      _say(
-        "The photos couldn't be saved from here. Save them from the "
-        "listing's photo viewer instead.",
-      );
+      _say("The photos couldn't be saved. Try again.");
     }
   }
 

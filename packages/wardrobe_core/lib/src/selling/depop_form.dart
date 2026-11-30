@@ -98,7 +98,10 @@ String plainUsdAmount(int cents) {
 /// for every listing and a gap shows as a gap rather than as a field that is
 /// not asked for.
 List<DepopFormField> depopFormFields(Listing listing) {
-  final description = composeDescription(listing);
+  // Depop has no title box, so the title is the description's first line and
+  // what buyers search. A description without one is not ready to paste.
+  final description =
+      listing.title.trim().isEmpty ? '' : composeDescription(listing);
   final department = listing.department;
   final category = depopCategoryForListing(listing);
   final brand = _present(listing.brand);
@@ -116,8 +119,9 @@ List<DepopFormField> depopFormFields(Listing listing) {
       entry: DepopEntry.typed,
       value: description.isEmpty ? null : description,
       copyText: description.isEmpty ? null : description,
-      missing: 'Give the listing a title first, and the description is '
-          'written from it.',
+      missing: 'Give the listing a title first. Depop has no title box, so '
+          'it becomes the first line of the description, which is what '
+          'buyers search.',
       note: 'Depop has no title box: the first line of the description is '
           'what buyers search.',
     ),
@@ -141,8 +145,8 @@ List<DepopFormField> depopFormFields(Listing listing) {
       entry: DepopEntry.typed,
       value: brand,
       copyText: brand,
-      missing: 'No brand on this listing. Leave it empty in Depop, or choose '
-          'Other.',
+      missing: 'No brand on this listing. Add one in the listing if the '
+          'label shows it; buyers filter by brand.',
       note: brand == null
           ? null
           : 'Paste it into the search, then tap the '

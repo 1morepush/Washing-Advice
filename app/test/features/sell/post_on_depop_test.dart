@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/data/photos/photo_handover_port.dart';
-import 'package:washing_advice/features/sell/editor/status_section.dart';
+import 'package:washing_advice/features/sell/post/post_on_depop_screen.dart';
 
 import '../../support/photos.dart';
 import '../../support/recording_photo_handover.dart';

@@ -110,15 +110,15 @@ void main() {
     });
 
     test('an untitled listing has no description to paste', () {
-      final field = _field(_listing(title: ''), 'description');
-      // A description can still carry other lines; what matters is that an
-      // empty one is never offered as something to paste.
-      if (composeDescription(_listing(title: '')).isEmpty) {
-        expect(field.hasValue, isFalse);
-        expect(field.copyText, isNull);
-      } else {
-        expect(field.copyText, field.value);
-      }
+      // The rest of the description would still compose, but without a title
+      // its first line is not what buyers search.
+      final listing = _listing(title: '  ');
+      expect(composeDescription(listing), isNotEmpty);
+
+      final field = _field(listing, 'description');
+      expect(field.hasValue, isFalse);
+      expect(field.copyText, isNull);
+      expect(field.missing, contains('title'));
     });
 
     test('two colours are named together', () {

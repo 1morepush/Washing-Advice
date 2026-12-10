@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
+import 'package:washing_advice/data/cutout/on_device_cutout.dart';
 import 'package:washing_advice/data/api/ai_gateway.dart';
 import 'package:washing_advice/data/api/scan_dto.dart';
 import 'package:washing_advice/data/api/stain_dto.dart';
@@ -199,6 +200,37 @@ void main() {
 
       expect(requested.path, '/v1/image/cutout');
       expect(method, 'POST');
+    });
+
+    test('a cutout made on the phone asks the server nothing', () async {
+      var asked = false;
+      final client = MockClient((request) async {
+        asked = true;
+        return http.Response.bytes([0x89, 0x50, 0x4E, 0x47], 200);
+      });
+      final gateway = AiGateway(
+        baseUrl: Uri.parse('https://washing-advice.onrender.com/'),
+        client: client,
+        onDevice: _FixedCutter(Uint8List.fromList([1, 2, 3])),
+      );
+
+      expect(await gateway.cutout(image()), [1, 2, 3]);
+      expect(asked, isFalse);
+    });
+
+    test('a cutout the phone cannot make goes to the server', () async {
+      final client = MockClient((request) async {
+        requested = request.url;
+        return http.Response.bytes([0x89, 0x50, 0x4E, 0x47], 200);
+      });
+      final gateway = AiGateway(
+        baseUrl: Uri.parse('https://washing-advice.onrender.com/'),
+        client: client,
+        onDevice: const _FixedCutter(null),
+      );
+
+      expect(await gateway.cutout(image()), [0x89, 0x50, 0x4E, 0x47]);
+      expect(requested.path, '/v1/image/cutout');
     });
 
     test(
@@ -1438,4 +1470,14 @@ List<_Part> _partsOf(http.Request request) {
     );
   }
   return parts;
+}
+
+/// An on-device cutter that always answers [result].
+class _FixedCutter implements OnDeviceCutter {
+  const _FixedCutter(this.result);
+
+  final Uint8List? result;
+
+  @override
+  Future<Uint8List?> cut(Uint8List imageBytes) async => result;
 }

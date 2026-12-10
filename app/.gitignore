@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Fetched or copied at build time by tool/prepare_web_cutout.sh
+/web/ort/
+/web/models/

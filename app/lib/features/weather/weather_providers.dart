@@ -132,6 +132,7 @@ class WeatherService {
         currentC: fetched.currentC,
         currentFeelsLikeC: fetched.currentFeelsLikeC,
         rainPeak: fetched.rainPeak,
+        days: fetched.days,
       );
       _memory = forecast;
       await store.setWeatherLastGoodJson(jsonEncode(forecast.toJson()));

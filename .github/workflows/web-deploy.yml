@@ -88,6 +88,11 @@ jobs:
       # decided when the site is laid out: an earlier version is the same files
       # with only the <base> tag rewritten, which is why one stored copy can
       # serve either as /v/<version>/ or, after a rollback, as the root.
+      # ONNX Runtime Web and the cutout model, for cutouts made on the phone.
+      # Pinned and checksummed; see the script.
+      - name: Prepare on-device cutouts
+        run: tool/prepare_web_cutout.sh
+
       - name: Build web (release)
         run: flutter build web --release --no-web-resources-cdn --base-href /${{ github.event.repository.name }}/
 

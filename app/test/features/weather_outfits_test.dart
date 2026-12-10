@@ -125,6 +125,18 @@ void main() {
   }
 
   group('the forecast cache', () {
+    test('keeps the week ahead, for planning a wash', () async {
+      final c = containerWith();
+      final f = await c.read(weatherServiceProvider).load(_london);
+      expect(f!.days, hasLength(7));
+
+      // And it survives the stored copy a cold start reads.
+      final again = await containerWith()
+          .read(weatherServiceProvider)
+          .load(_london);
+      expect(again!.days, hasLength(7));
+    });
+
     test('a second look within the hour does not fetch again', () async {
       final c = containerWith();
       final service = c.read(weatherServiceProvider);

@@ -102,6 +102,29 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.42.0',
+    name: 'Pegged Out',
+    date: DateTime.utc(2026, 12, 10),
+    headline: 'Cutouts made on your phone, and the best day to wash',
+    changes: [
+      'Cutouts are now made on your phone, with the same model the server '
+          'uses. They take about two seconds, need no waiting for the server '
+          'to wake, and the photo is not sent anywhere to be cut out. The '
+          'first one downloads about 19 MB, once. If your phone cannot do '
+          'it, the server still does.',
+      'With a city set for the weather, the Basket has a When to wash card: '
+          'the best day this week to dry washing outside and why, and each '
+          'day marked good, fair or indoors.',
+      'Once a week at most, when your wardrobe has changed since its last '
+          'backup, the Wardrobe offers to back it up in one tap. Later puts '
+          'it away for a week. On an iPhone the file goes to iCloud Drive → '
+          'Downloads unless you changed where Safari saves things.',
+      'The app now asks your browser to keep its data even when the phone is '
+          'short of space, and Settings → Backup says whether it agreed.',
+      'Cost per wear reads \$4.99 or £12.00 instead of 4.99 USD.',
+    ],
+  ),
+  Release(
     version: '0.41.0',
     name: 'Separate Cycles',
     date: DateTime.utc(2026, 11, 30),

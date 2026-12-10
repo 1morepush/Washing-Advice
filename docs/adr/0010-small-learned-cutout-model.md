@@ -154,3 +154,19 @@ hard cases, and photographs are still best taken filling the frame.
 
 Existing cutouts do not change by themselves. The app has a "Redo cutouts"
 action that re-cuts them from the stored originals, skipping hand-edited ones.
+
+## Amendment, 0.42.0: the same model on the phone
+
+The model is small enough to run in a browser, so the web app now makes
+cutouts itself and asks the server only when it cannot
+(`app/lib/data/cutout/`). ONNX Runtime Web runs `u2netp` single-threaded
+(GitHub Pages cannot send the headers a threaded build needs); the refinement,
+tidying and edge decontamination above are ported to Dart step for step
+(`mask_refine.dart`), and on a test photograph the two agree to an IoU of
+0.9997 with the same coverage. The runtime (onnxruntime-web 1.30.0, MIT, 14 MB
+of wasm) is fetched at build time by `app/tool/prepare_web_cutout.sh`, at a
+pinned version checked against npm's published checksum, not committed; the
+model is copied from the server's package, which stays its one home. Nothing
+is downloaded until the first cutout. The server's remover, its fallback and
+its limits are unchanged, and still serve older app versions, native builds
+and any browser that cannot run the model.

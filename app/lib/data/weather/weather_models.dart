@@ -101,6 +101,16 @@ enum DayPart {
   }
 }
 
+/// One day of the week ahead: its local date and its weather.
+final class ForecastDay {
+  const ForecastDay({required this.date, required this.weather});
+
+  /// Midnight of the day, in the place's own calendar, as a date with no zone
+  /// worth reading: only its year, month and day mean anything.
+  final DateTime date;
+  final Weather weather;
+}
+
 /// A forecast for [place], as fetched at [fetchedAt].
 final class WeatherForecast {
   const WeatherForecast({
@@ -113,6 +123,7 @@ final class WeatherForecast {
     this.currentC,
     this.currentFeelsLikeC,
     this.rainPeak,
+    this.days = const [],
   });
 
   final Place place;
@@ -134,6 +145,10 @@ final class WeatherForecast {
   /// When today's rain chance peaks, if the hourly data said.
   final DayPart? rainPeak;
 
+  /// The week ahead, today first, for planning a wash. Empty when the source
+  /// did not give dates, or in a forecast cached before it was asked for.
+  final List<ForecastDay> days;
+
   Map<String, Object?> toJson() => {
     'place': place.toJson(),
     'fetchedAt': fetchedAt.toUtc().toIso8601String(),
@@ -144,6 +159,11 @@ final class WeatherForecast {
     if (currentC != null) 'currentC': currentC,
     if (currentFeelsLikeC != null) 'currentFeelsLikeC': currentFeelsLikeC,
     if (rainPeak != null) 'rainPeak': rainPeak!.name,
+    if (days.isNotEmpty)
+      'days': [
+        for (final day in days)
+          {'date': _dateKey(day.date), 'weather': _weatherToJson(day.weather)},
+      ],
   };
 
   /// Null when the stored value is unreadable; the cache is only ever a
@@ -173,11 +193,40 @@ final class WeatherForecast {
         currentC: (json['currentC'] as num?)?.toDouble(),
         currentFeelsLikeC: (json['currentFeelsLikeC'] as num?)?.toDouble(),
         rainPeak: DayPart.values.asNameMap()[json['rainPeak']],
+        days: _daysFromJson(json['days']),
       );
     } on Object {
       return null;
     }
   }
+}
+
+/// `2026-12-10`.
+String _dateKey(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
+/// A date from `2026-12-10`, or null.
+DateTime? parseForecastDate(Object? text) {
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch('$text');
+  if (match == null) return null;
+  return DateTime(
+    int.parse(match.group(1)!),
+    int.parse(match.group(2)!),
+    int.parse(match.group(3)!),
+  );
+}
+
+List<ForecastDay> _daysFromJson(Object? json) {
+  if (json is! List) return const [];
+  return [
+    for (final entry in json)
+      if (entry is Map)
+        if (parseForecastDate(entry['date']) case final DateTime date)
+          if (_weatherFromJson(entry['weather']) case final Weather weather)
+            ForecastDay(date: date, weather: weather),
+  ];
 }
 
 Map<String, Object?> _weatherToJson(Weather w) => {

@@ -25,6 +25,7 @@ import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 import '../pile/widgets/load_card.dart';
+import 'drying_days_card.dart';
 import 'laundry_controller.dart';
 
 /// One tab, and the stage it shows.
@@ -219,6 +220,9 @@ class _PileView extends ConsumerWidget {
                   _WoreSomething(),
                   SizedBox(height: 12),
                   _PhotographPile(),
+                  SizedBox(height: 12),
+                  // Nothing at all unless the weather is on and has a week.
+                  DryingDaysCard(),
                 ],
                 if (data.isEmpty)
                   _Empty(pile: pile)

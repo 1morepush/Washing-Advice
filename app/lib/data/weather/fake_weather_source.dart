@@ -52,29 +52,95 @@ class FakeWeatherSource implements WeatherSource {
   }
 }
 
-/// A cool, wet day: 9 to 14 degrees, feeling 7 to 12, rain this afternoon.
-WeatherForecast cannedForecast(Place place, {DateTime? at}) => WeatherForecast(
-  place: place,
-  fetchedAt: at ?? DateTime.now().toUtc(),
-  lowC: 9,
-  highC: 14,
-  currentC: 10,
-  currentFeelsLikeC: 7,
-  rainPeak: DayPart.afternoon,
-  today: const Weather(
-    feelsLikeLowC: 7,
-    feelsLikeHighC: 12,
-    rainChancePercent: 80,
-    rainMm: 3.2,
-    windKph: 24,
+const _todayWeather = Weather(
+  feelsLikeLowC: 7,
+  feelsLikeHighC: 12,
+  rainChancePercent: 80,
+  rainMm: 3.2,
+  windKph: 24,
+  condition: WeatherCondition.rain,
+);
+
+const _tomorrowWeather = Weather(
+  feelsLikeLowC: 6,
+  feelsLikeHighC: 13,
+  rainChancePercent: 20,
+  rainMm: 0,
+  windKph: 15,
+  condition: WeatherCondition.partlyCloudy,
+);
+
+/// The rest of the week: a wet day, then a dry, mild, breezy one that is the
+/// day to wash, then a still one and two showery ones.
+const _laterWeather = [
+  Weather(
+    feelsLikeLowC: 5,
+    feelsLikeHighC: 11,
+    rainChancePercent: 70,
+    rainMm: 4,
+    windKph: 20,
     condition: WeatherCondition.rain,
   ),
-  tomorrow: const Weather(
-    feelsLikeLowC: 6,
-    feelsLikeHighC: 13,
-    rainChancePercent: 20,
+  Weather(
+    feelsLikeLowC: 8,
+    feelsLikeHighC: 16,
+    rainChancePercent: 10,
     rainMm: 0,
-    windKph: 15,
-    condition: WeatherCondition.partlyCloudy,
+    windKph: 18,
+    condition: WeatherCondition.clear,
   ),
-);
+  Weather(
+    feelsLikeLowC: 7,
+    feelsLikeHighC: 15,
+    rainChancePercent: 15,
+    rainMm: 0,
+    windKph: 5,
+    condition: WeatherCondition.cloudy,
+  ),
+  Weather(
+    feelsLikeLowC: 6,
+    feelsLikeHighC: 12,
+    rainChancePercent: 55,
+    rainMm: 2,
+    windKph: 22,
+    condition: WeatherCondition.drizzle,
+  ),
+  Weather(
+    feelsLikeLowC: 4,
+    feelsLikeHighC: 10,
+    rainChancePercent: 60,
+    rainMm: 3,
+    windKph: 30,
+    condition: WeatherCondition.rain,
+  ),
+];
+
+/// A cool, wet day: 9 to 14 degrees, feeling 7 to 12, rain this afternoon.
+/// The week ahead has one good drying day, three days on.
+WeatherForecast cannedForecast(Place place, {DateTime? at}) {
+  final fetched = at ?? DateTime.now().toUtc();
+  final local = fetched.toLocal();
+  final today = DateTime(local.year, local.month, local.day);
+  return WeatherForecast(
+    place: place,
+    fetchedAt: fetched,
+    lowC: 9,
+    highC: 14,
+    currentC: 10,
+    currentFeelsLikeC: 7,
+    rainPeak: DayPart.afternoon,
+    today: _todayWeather,
+    tomorrow: _tomorrowWeather,
+    days: [
+      for (final (index, weather) in [
+        _todayWeather,
+        _tomorrowWeather,
+        ..._laterWeather,
+      ].indexed)
+        ForecastDay(
+          date: DateTime(today.year, today.month, today.day + index),
+          weather: weather,
+        ),
+    ],
+  );
+}

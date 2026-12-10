@@ -90,7 +90,8 @@ class OpenMeteoWeatherSource implements WeatherSource {
         // Only used to say which part of the day the rain is expected in.
         'hourly': 'precipitation_probability',
         'timezone': 'auto',
-        'forecast_days': '2',
+        // A week, for planning a wash; today and tomorrow are the first two.
+        'forecast_days': '7',
       },
     );
     return parseForecast(await _get(uri), place: place, fetchedAt: _now());
@@ -196,6 +197,13 @@ class OpenMeteoWeatherSource implements WeatherSource {
       currentC: cur('temperature_2m'),
       currentFeelsLikeC: cur('apparent_temperature'),
       rainPeak: _rainPeak(json['hourly'], today),
+      days: [
+        if (daily['time'] case final List<Object?> dates)
+          for (final (index, text) in dates.indexed)
+            if (parseForecastDate(text) case final DateTime date)
+              if (dayWeather(index) case final Weather weather)
+                ForecastDay(date: date, weather: weather),
+      ],
     );
   }
 

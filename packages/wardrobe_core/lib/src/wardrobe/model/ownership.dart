@@ -11,6 +11,28 @@ library;
 /// Money is held in minor units (cents, pence) as an [int]. Storing currency as
 /// a double invites rounding drift in cost-per-wear once it is divided and
 /// summed across a wardrobe.
+/// [amount] in [currencyCode] as people write it: `$4.99`, `£12.00`,
+/// `€3.50`, and `4.99 CHF` for a currency with no symbol everyone reads the
+/// same way.
+///
+/// The symbol is used only where it is unambiguous to the reader of an app in
+/// English; anything else keeps its code, since a wrong symbol misstates what
+/// was paid.
+String formatMoney(double amount, String currencyCode) {
+  final code = currencyCode.trim().toUpperCase();
+  final figure = amount.toStringAsFixed(2);
+  final symbol = switch (code) {
+    'USD' => r'$',
+    'GBP' => '£',
+    'EUR' => '€',
+    'JPY' => '¥',
+    'INR' => '₹',
+    _ => null,
+  };
+  if (symbol == null) return code.isEmpty ? figure : '$figure $code';
+  return code == 'JPY' ? '$symbol${amount.round()}' : '$symbol$figure';
+}
+
 final class PurchaseInfo {
   const PurchaseInfo({
     required this.priceMinorUnits,

@@ -41,3 +41,36 @@ BackupNudge backupNudge({
   final grown = garmentsNow > (garmentsAtLastBackup ?? 0);
   return old && grown ? BackupNudge.outOfDate : BackupNudge.none;
 }
+
+/// How long after a backup the Wardrobe's card may offer another.
+const Duration backupCardAfter = Duration(days: 7);
+
+/// How long "Later" puts the card away for.
+const Duration backupCardSnooze = Duration(days: 7);
+
+/// Whether the Wardrobe shows its one-tap "Back up now" card.
+///
+/// A web app cannot save a file anywhere without a tap, so a backup cannot
+/// happen by itself; this is the nearest thing. It asks once a week at most,
+/// and only when there is something new to lose:
+///
+/// * never for a wardrobe of fewer than [minimumGarments], which a person
+///   could add again in a few minutes;
+/// * not while [snoozedUntil] is in the future ("Later");
+/// * always when there has never been a backup;
+/// * otherwise when the last backup is at least [backupCardAfter] old *and*
+///   the wardrobe has changed since ([changedSinceBackup]: a garment added,
+///   edited, worn or washed after it was made).
+bool offerBackupCard({
+  required DateTime? lastBackupAt,
+  required bool changedSinceBackup,
+  required int garmentsNow,
+  required DateTime now,
+  DateTime? snoozedUntil,
+  int minimumGarments = 3,
+}) {
+  if (garmentsNow < minimumGarments) return false;
+  if (snoozedUntil != null && now.isBefore(snoozedUntil)) return false;
+  if (lastBackupAt == null) return true;
+  return changedSinceBackup && now.difference(lastBackupAt) >= backupCardAfter;
+}

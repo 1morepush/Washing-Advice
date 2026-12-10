@@ -37,6 +37,7 @@ class SettingsStore {
   static const _appearanceKey = 'appearance';
   static const _lastBackupKey = 'lastBackupAt';
   static const _lastBackupGarmentsKey = 'garmentsAtLastBackup';
+  static const _backupCardSnoozedKey = 'backupCardSnoozedUntil';
 
   final SharedPreferences _prefs;
 
@@ -168,6 +169,12 @@ class SettingsStore {
     await _prefs.setString(_lastBackupKey, at.toUtc().toIso8601String());
     await _prefs.setInt(_lastBackupGarmentsKey, garments);
   }
+
+  /// Until when "Later" has put the Wardrobe's backup card away.
+  DateTime? get backupCardSnoozedUntil => _readTime(_backupCardSnoozedKey);
+
+  Future<void> setBackupCardSnoozedUntil(DateTime until) =>
+      _prefs.setString(_backupCardSnoozedKey, until.toUtc().toIso8601String());
 
   /// The preferences a backup carries to another phone, as plain JSON.
   ///

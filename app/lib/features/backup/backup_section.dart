@@ -7,6 +7,7 @@
 /// have — which is why it says so plainly, once, rather than burying it.
 library;
 
+import '../../core/storage_persistence.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
@@ -38,6 +39,12 @@ String backupAgo(DateTime now, DateTime at) {
   final d = elapsed.inDays;
   return d == 1 ? 'yesterday' : '$d days ago';
 }
+
+/// Whether the platform has promised to keep the app's data; null when it
+/// cannot be told. Overridden in tests.
+final storagePersistedProvider = FutureProvider<bool?>(
+  (ref) => isStoragePersisted(),
+);
 
 class BackupSection extends ConsumerWidget {
   const BackupSection({super.key});
@@ -80,6 +87,22 @@ class BackupSection extends ConsumerWidget {
             ),
           ],
         ),
+        if (ref.watch(storagePersistedProvider).valueOrNull
+            case final bool kept) ...[
+          const SizedBox(height: 8),
+          Text(
+            kept
+                ? "This phone has agreed to keep the app's data, even when it "
+                      'runs short of space. A backup still protects you if the '
+                      'phone is lost or the data is cleared by hand.'
+                : "This browser may clear the app's data if the phone runs "
+                      'short of space. Adding the app to your Home Screen '
+                      'helps, and a backup is the sure way to keep it.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         if (nudge != BackupNudge.none) ...[
           const SizedBox(height: 8),
           Text(

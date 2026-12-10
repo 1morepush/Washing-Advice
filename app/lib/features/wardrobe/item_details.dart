@@ -162,10 +162,7 @@ class ItemDetails extends StatelessWidget {
               // currency would silently misstate what they paid.
               _Fact(
                 label: 'Cost per wear',
-                value:
-                    '${cost.toStringAsFixed(2)} '
-                            '${item.purchase?.currencyCode ?? ''}'
-                        .trim(),
+                value: formatMoney(cost, item.purchase?.currencyCode ?? ''),
               ),
             _Fact(label: 'Status', value: item.lifecycle.label),
           ],

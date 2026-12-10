@@ -17,6 +17,7 @@ import 'core/licences.dart';
 import 'core/providers.dart';
 import 'core/router.dart';
 import 'core/settings.dart';
+import 'core/storage_persistence.dart';
 import 'core/version_switch.dart';
 import 'features/weather/weather_providers.dart';
 import 'core/theme.dart';
@@ -114,6 +115,11 @@ Future<void> main() async {
   // after the first launch that finds none. Not awaited: it is a few file
   // copies, and a failure is tried again next launch.
   unawaited(_detachListings(container));
+
+  // Asks the browser to keep the wardrobe's database and pictures when the
+  // phone runs short of space. Answered once and remembered by the browser;
+  // not awaited, since nothing on screen waits for it.
+  unawaited(requestPersistentStorage());
 
   runApp(
     UncontrolledProviderScope(

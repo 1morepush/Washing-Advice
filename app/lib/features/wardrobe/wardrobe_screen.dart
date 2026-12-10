@@ -1,6 +1,7 @@
 /// The wardrobe list — the app's home.
 library;
 
+import '../backup/backup_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -120,24 +121,35 @@ class WardrobeScreen extends ConsumerWidget {
         // a first-time user that this is where the wardrobe gets filled.
         label: const Text('Add'),
       ),
-      body: items.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Failures are shown, not swallowed. A wardrobe that silently renders
-        // as empty when the database cannot be opened is worse than one that
-        // says so, because the user's next move is to add everything again.
-        error: (error, _) => _Message(
-          icon: Icons.error_outline,
-          title: 'Could not load your wardrobe',
-          detail: '$error',
-        ),
-        // Whether filters are hiding things is answered by the wardrobe, not
-        // by inspecting the query: the default view is `.owned()`, which is a
-        // filter in shape but not in meaning, and reading it as one told a
-        // first-time user with nothing saved that "no items match the filters
-        // you have set".
-        data: (list) => list.isEmpty
-            ? _EmptyState(hasItems: (owned ?? 0) > 0, ref: ref)
-            : _ItemList(items: list),
+      body: Column(
+        children: [
+          // Nothing at all unless a backup is due; see `backup_card.dart`.
+          // Allowed to shrink and scroll, so on a short phone at a large text
+          // size it can never push the wardrobe off the screen.
+          const Flexible(child: SingleChildScrollView(child: BackupCard())),
+          Expanded(
+            child: items.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              // Failures are shown, not swallowed. A wardrobe that silently
+              // renders as empty when the database cannot be opened is worse
+              // than one that says so, because the user's next move is to add
+              // everything again.
+              error: (error, _) => _Message(
+                icon: Icons.error_outline,
+                title: 'Could not load your wardrobe',
+                detail: '$error',
+              ),
+              // Whether filters are hiding things is answered by the
+              // wardrobe, not by inspecting the query: the default view is
+              // `.owned()`, which is a filter in shape but not in meaning, and
+              // reading it as one told a first-time user with nothing saved
+              // that "no items match the filters you have set".
+              data: (list) => list.isEmpty
+                  ? _EmptyState(hasItems: (owned ?? 0) > 0, ref: ref)
+                  : _ItemList(items: list),
+            ),
+          ),
+        ],
       ),
     );
   }

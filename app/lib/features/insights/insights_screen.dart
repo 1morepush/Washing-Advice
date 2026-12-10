@@ -459,10 +459,8 @@ class _Value extends StatelessWidget {
     final best = summary.bestValue;
     if (best.isEmpty) return const SizedBox.shrink();
 
-    String perWear(RankedItem ranked) {
-      final currency = ranked.item.purchase?.currencyCode ?? '';
-      return '${ranked.value.toStringAsFixed(2)} $currency';
-    }
+    String perWear(RankedItem ranked) =>
+        formatMoney(ranked.value, ranked.item.purchase?.currencyCode ?? '');
 
     return Card(
       child: Padding(

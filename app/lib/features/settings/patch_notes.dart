@@ -104,7 +104,7 @@ final patchNotes = <Release>[
   Release(
     version: '0.42.0',
     name: 'Pegged Out',
-    date: DateTime.utc(2026, 12, 10),
+    date: DateTime.utc(2026, 12, 11),
     headline: 'Cutouts made on your phone, and the best day to wash',
     changes: [
       'Cutouts are now made on your phone, with the same model the server '

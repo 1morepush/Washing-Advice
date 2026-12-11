@@ -50,6 +50,7 @@ export 'src/events/projections.dart';
 export 'src/events/wardrobe_event.dart';
 export 'src/events/wear_calendar.dart';
 // Laundry: sorting a pile into loads, and recording what was run.
+export 'src/laundry/drying_weather.dart';
 export 'src/laundry/model/laundry_load.dart';
 export 'src/laundry/model/laundry_record.dart';
 export 'src/laundry/sorting/laundry_sorter.dart';

@@ -10,6 +10,7 @@
 /// update. That is the whole reason the pipeline is server-side.
 library;
 
+import '../cutout/on_device_cutout.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -53,8 +54,15 @@ class ScanFailure implements Exception {
 const wakingAfter = Duration(seconds: 8);
 
 class AiGateway implements VisionPort {
-  AiGateway({required this.baseUrl, http.Client? client})
-    : _client = client ?? http.Client();
+  AiGateway({
+    required this.baseUrl,
+    http.Client? client,
+    this.onDevice = const PlatformOnDeviceCutter(),
+  }) : _client = client ?? http.Client();
+
+  /// Makes cutouts on the phone where it can, before the server is asked.
+  /// See `on_device_cutout.dart`.
+  final OnDeviceCutter onDevice;
 
   /// Where the M2 server lives, e.g. `http://localhost:8000`.
   final Uri baseUrl;
@@ -496,9 +504,15 @@ class AiGateway implements VisionPort {
   /// A bulk caller needs the difference between "this garment cannot be cut
   /// out" and "you are going too fast": the first is final, the second is worth
   /// waiting out. `retryAfter` is set only from a 429.
+  ///
+  /// Made on the phone first ([onDevice]), which costs no request and so no
+  /// rate limit; the server is asked only when that cannot be done.
   Future<({Uint8List? bytes, Duration? retryAfter})> cutoutAttempt(
     ScanImage image,
   ) async {
+    final local = await onDevice.cut(Uint8List.fromList(image.bytes));
+    if (local != null) return (bytes: local, retryAfter: null);
+
     final request = http.MultipartRequest(
       'POST',
       baseUrl.resolve('v1/image/cutout'),

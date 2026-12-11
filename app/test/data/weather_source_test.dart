@@ -107,7 +107,7 @@ void main() {
   group('forecast', () {
     const london = demoPlace;
 
-    test('requests the daily and current fields for two days', () async {
+    test('requests the daily and current fields for a week', () async {
       final seen = <Uri>[];
       final source = sourceReplying(
         (_) => ok('forecast_london.json'),
@@ -121,7 +121,7 @@ void main() {
       expect(q['latitude'], '51.50853');
       expect(q['longitude'], '-0.12574');
       expect(q['timezone'], 'auto');
-      expect(q['forecast_days'], '2');
+      expect(q['forecast_days'], '7');
       expect(q['daily']!.split(','), [
         'temperature_2m_max',
         'temperature_2m_min',
@@ -255,6 +255,34 @@ void main() {
       expect(back.today.condition, WeatherCondition.rain);
       expect(back.rainPeak, DayPart.afternoon);
       expect(back.tomorrow!.windKph, 15);
+    });
+
+    test('the week ahead survives the cache, by date', () {
+      final f = cannedForecast(demoPlace, at: at);
+      final withWeek = WeatherForecast(
+        place: f.place,
+        fetchedAt: f.fetchedAt,
+        today: f.today,
+        lowC: f.lowC,
+        highC: f.highC,
+        days: [
+          ForecastDay(date: DateTime(2026, 12, 10), weather: f.today),
+          ForecastDay(date: DateTime(2026, 12, 11), weather: f.tomorrow!),
+        ],
+      );
+      final back = WeatherForecast.tryFromJson(
+        jsonDecode(jsonEncode(withWeek.toJson())),
+      )!;
+      expect(back.days.map((d) => d.date), [
+        DateTime(2026, 12, 10),
+        DateTime(2026, 12, 11),
+      ]);
+      expect(back.days.last.weather.windKph, 15);
+    });
+
+    test('a forecast cached before the week was kept has no days', () {
+      final json = cannedForecast(demoPlace, at: at).toJson()..remove('days');
+      expect(WeatherForecast.tryFromJson(json)!.days, isEmpty);
     });
 
     test('a stored value that is not a forecast reads as absent', () {

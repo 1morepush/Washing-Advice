@@ -198,10 +198,21 @@ Anything added before the feature existed, or whose background defeated the
 remover on the day, can have a cutout made from the photograph already stored —
 without re-photographing the garment.
 
+**Cutouts are made on the phone.** In the web app the same small model the
+server runs (`u2netp`) runs in the browser, through ONNX Runtime Web: about two
+seconds a garment, no waiting for a sleeping server, no rate limit, and the
+photograph is not sent anywhere to be cut out. The first cutout downloads the
+runtime and the model, about 19 MB, once; the browser keeps them after that.
+When it cannot be done on the phone (an old browser, no network for that first
+download, or a photograph the model cannot separate) the server is asked, as
+before. On-device and server cutouts are the same pipeline, step for step, and
+match to within a pixel or two on the outline.
+
 When the remover improves, **Redo cutouts** (in Settings) re-cuts the whole
 wardrobe from the stored originals, one garment at a time, with progress and a
 Cancel. It replaces a cutout only when the new one is plausible, carries on past
-a failure, waits out the server's rate limit, skips garments photographed worn,
+a failure, waits out the server's rate limit when it has to use the server,
+skips garments photographed worn,
 and **never touches a cutout you edited by hand**.
 
 When the remover gets it wrong, you fix it with a finger rather than arguing
@@ -543,6 +554,19 @@ missing one: a pair must recur before it counts at all, and the strength is a
 conditional rate — "when you wear the blazer, you wear those trousers" — shrunk
 toward zero when there is little evidence, so two observations out of two does
 not claim the same certainty as twenty out of twenty.
+
+### When to wash
+
+With a city set for the weather, the top of **Laundry → Basket** has a **When to
+wash** card: the best day this week to dry washing outside and why ("Saturday is
+the best day to dry outside: dry, mild, a breeze, up to 16°"), and the week as a
+row of days marked good, fair or indoors. The forecast is the same free
+Open-Meteo one, asked for seven days. The rule is `dryingOutlook` in the core,
+with every threshold named: rain likely at 40% chance or 1 mm, too cold below a
+5° feels-like high, too windy above 45 km/h; good when it is dry (under 20%),
+mild (14° or more) and breezy (8 km/h or more); fair otherwise. The earliest of
+the best days wins, since the nearer forecast is the surer one. Care labels
+still rule: the card says so, because some things should not dry in the sun.
 
 ### Dress for the weather
 
@@ -1208,6 +1232,20 @@ forgotten afterwards so the next sync re-sends what was restored. Settings shows
 when the last backup was made, with a quiet note if there has never been one, or
 it is over a month old and the wardrobe has grown.
 
+**A backup cannot make itself in a web app**, because a browser saves a file
+only when you tap. The nearest thing: at most once a week, when the wardrobe has
+changed since the last backup (or there has never been one, and you have at
+least three garments), a **Back up your wardrobe** card at the top of the
+Wardrobe makes one in a single tap. **Later** puts it away for a week. On an
+iPhone the file lands where Safari's downloads go, which is iCloud Drive →
+Downloads unless that was changed, so it is off the phone too. The rule is
+`offerBackupCard` in the core.
+
+The app also asks the browser to **keep its data** (`navigator.storage.persist()`)
+every time it opens, and Settings → Backup says whether it agreed. Without that
+promise a browser may clear a site's storage when the phone runs short of space;
+adding the app to the Home Screen helps, and a backup is the sure way.
+
 The archive is built in memory, so it is as large as your pictures; a few
 hundred garments is tens of megabytes.
 
@@ -1288,9 +1326,9 @@ A few decisions worth reading about:
 
 | # | Scope | Status |
 |---|---|---|
-| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1286 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1664 tests |
-| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2107 app tests |
+| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1300 core tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1681 tests |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2137 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
 | 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |

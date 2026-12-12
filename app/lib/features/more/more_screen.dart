@@ -46,6 +46,12 @@ class MoreScreen extends StatelessWidget {
               route: '/calendar',
             ),
             _Place(
+              icon: Icons.swap_vert,
+              title: 'Seasonal swap',
+              subtitle: 'Pack away what the season does not need',
+              route: '/swap',
+            ),
+            _Place(
               icon: Icons.insights_outlined,
               title: 'Insights',
               subtitle: 'What your wardrobe is made of and how it is used',

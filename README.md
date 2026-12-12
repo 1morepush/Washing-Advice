@@ -568,6 +568,19 @@ mild (14° or more) and breezy (8 km/h or more); fair otherwise. The earliest of
 the best days wins, since the nearer forecast is the surer one. Care labels
 still rule: the card says so, because some things should not dry in the sun.
 
+### When it will be dry
+
+The top of **Laundry → Drying** has a **Dry by** card: when what is hanging up
+should be dry on the line outside (only with the day's forecast, and not on a
+day for drying indoors), on a rack indoors and in the dryer (only what the
+labels allow), each naming the garment that takes longest. Each garment counts
+from when it moved to Drying. The hours are `dryingHours` in the core, rough by
+design: two for synthetics and silk, three for linen, four for everyday cotton,
+six for denim, hoodies, coats, towels and wool, eight for down; half as long again on a
+fair day and two and a half times indoors; an hour in the dryer, an hour and a
+half for heavy things. If the line would still be out after six, it says to
+bring it in and finish indoors.
+
 ### Dress for the weather
 
 Outfits → Ideas can take today's weather into account, for free. Choose a city
@@ -668,6 +681,29 @@ The part a packing app cannot do is the note underneath:
 
 And when the wardrobe cannot supply what the trip needs, it says so rather than
 handing over a short list that looks complete.
+
+### Swap the seasons
+
+**More → Seasonal swap** packs away what the season does not need and brings
+back what it does, in one go, with a tick beside every garment so one jumper
+can stay out. Which way starts from the week's forecast (an average feels-like
+high under 12° is colder, 18° or more is warmer) or else the time of year, and
+can be switched. A garment moves by the seasons recorded on it; with none,
+only the obvious ones do (shorts, sandals, vests and swimwear; coats, jumpers,
+scarves, gloves and boots), so jeans and tees stay put. Packed-away clothes
+leave the everyday Wardrobe, its counts and the outfit ideas, and wait under a
+**Packed away** chip on the Wardrobe; one garment can be packed or brought back
+from its page. When the weather turns and the swap would move something, the
+Wardrobe offers it; **Not now** puts that away for two weeks.
+
+### Make a picture of an outfit
+
+**Picture** on an outfit idea, or **Make a picture** on a saved one, lays the
+garments out flat (top above bottoms, shoes below, a jacket beside, small
+things down the side) on a plain light ground, using the cutouts, and saves it
+to Photos or sends it from the share sheet. A garment with no picture is drawn
+as a tile of its colour with its name. It is drawn on the phone at 1080×1350;
+nothing is uploaded. The arrangement is `flatLay` in the core.
 
 ### Know your exact machine, not just its brand
 

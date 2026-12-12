@@ -89,7 +89,7 @@ class WornTodayController extends StateNotifier<WornTodayState> {
     // spend the top of the list on answers that are already recorded.
     final items = await _ref
         .read(wardrobeRepositoryProvider)
-        .query(const WardrobeQuery.owned());
+        .query(const WardrobeQuery.everyday());
     _clean = [
       for (final item in items)
         if (item.lifecycle == LifecycleState.active) item,

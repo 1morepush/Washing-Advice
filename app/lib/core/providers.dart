@@ -53,7 +53,7 @@ final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
 /// booleans, so "what is the user looking at" is one value that can be logged,
 /// restored, or — later — produced by a natural-language parser.
 final wardrobeQueryProvider = StateProvider<WardrobeQuery>(
-  (ref) => const WardrobeQuery.owned(),
+  (ref) => const WardrobeQuery.everyday(),
 );
 
 /// How the wardrobe is laid out.
@@ -87,6 +87,24 @@ final wardrobeItemsProvider = StreamProvider<List<WardrobeItem>>((ref) {
 final ownedCountProvider = FutureProvider<int>(
   (ref) =>
       ref.watch(wardrobeRepositoryProvider).count(const WardrobeQuery.owned()),
+);
+
+/// How many garments are in the everyday wardrobe, packed-away ones aside:
+/// the Wardrobe tab's "All" count.
+///
+/// Counted from the live owned list, so packing something away or bringing
+/// it back moves the number at once.
+final everydayCountProvider = FutureProvider<int>(
+  (ref) async => (await ref.watch(
+    ownedItemsProvider.future,
+  )).where((item) => item.lifecycle != LifecycleState.stored).length,
+);
+
+/// How many garments are packed away for the season, counted the same way.
+final packedAwayCountProvider = FutureProvider<int>(
+  (ref) async => (await ref.watch(
+    ownedItemsProvider.future,
+  )).where((item) => item.lifecycle == LifecycleState.stored).length,
 );
 
 /// Brands present in the wardrobe, for the filter sheet.

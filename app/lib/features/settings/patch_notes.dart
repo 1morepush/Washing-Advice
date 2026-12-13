@@ -102,6 +102,27 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.43.0',
+    name: 'Out of Season, Out of Mind',
+    date: DateTime.utc(2026, 12, 13),
+    headline: 'Seasonal swap, outfit pictures and when the washing is dry',
+    changes: [
+      'Seasonal swap, in More: pack away what the season does not need and '
+          'bring back what it does, in one go. Packed-away clothes leave the '
+          'everyday Wardrobe and the outfit ideas, and wait under Packed away '
+          'on the Wardrobe. With a city set for the weather, the Wardrobe '
+          'offers the swap when the week turns warm or cold.',
+      'A single garment can be packed away or brought back from its page '
+          '(the ⋮ menu).',
+      'Outfits can be made into a picture: the garments laid out flat, top '
+          'above bottoms and shoes below, ready to save to Photos or send. '
+          'Picture on an outfit idea, or Make a picture on a saved outfit.',
+      'The Drying pile says when it should be dry: on the line (with the '
+          'day\'s weather), on a rack indoors and in the dryer, and which '
+          'garment takes longest.',
+    ],
+  ),
+  Release(
     version: '0.42.0',
     name: 'Pegged Out',
     date: DateTime.utc(2026, 12, 11),

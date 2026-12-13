@@ -214,7 +214,7 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
     // would offer a duplicate.
     final owned = await _ref
         .read(wardrobeRepositoryProvider)
-        .query(const WardrobeQuery.owned());
+        .query(const WardrobeQuery.everyday());
     final byId = {for (final item in owned) item.id: item};
     final decisions = resolveAgainst(
       scans: [for (final d in detections) d.scan],

@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../laundry/laundry_controller.dart';
 import 'filter_sheet.dart';
+import 'swap_card.dart';
 import 'widgets/item_card.dart';
 import 'widgets/item_tile.dart';
 
@@ -47,7 +48,7 @@ class WardrobeScreen extends ConsumerWidget {
   /// lifecycle filter is the baseline rather than something they applied.
   /// Clearing to a truly empty query would surface everything they have given
   /// away, which is not what "clear filters" means to anyone.
-  static const baseline = WardrobeQuery.owned();
+  static const baseline = WardrobeQuery.everyday();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -126,7 +127,11 @@ class WardrobeScreen extends ConsumerWidget {
           // Nothing at all unless a backup is due; see `backup_card.dart`.
           // Allowed to shrink and scroll, so on a short phone at a large text
           // size it can never push the wardrobe off the screen.
-          const Flexible(child: SingleChildScrollView(child: BackupCard())),
+          const Flexible(
+            child: SingleChildScrollView(
+              child: Column(children: [BackupCard(), SwapCard()]),
+            ),
+          ),
           Expanded(
             child: items.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -288,7 +293,7 @@ class _ItemList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final owned = ref.watch(ownedCountProvider).valueOrNull;
+    final owned = ref.watch(everydayCountProvider).valueOrNull;
     final theme = Theme.of(context);
 
     return Column(
@@ -346,10 +351,14 @@ class _QuickFilters extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final query = ref.watch(wardrobeQueryProvider);
-    final owned = ref.watch(ownedCountProvider).valueOrNull;
+    final owned = ref.watch(everydayCountProvider).valueOrNull;
     final notifier = ref.read(wardrobeQueryProvider.notifier);
 
     final allOn = query.categories.isEmpty && !query.needsCareTagScan;
+    final packed = ref.watch(packedAwayCountProvider).valueOrNull ?? 0;
+    final packedAway =
+        query.lifecycleStates.length == 1 &&
+        query.lifecycleStates.contains(LifecycleState.stored);
 
     return SizedBox(
       height: 48,
@@ -359,9 +368,13 @@ class _QuickFilters extends ConsumerWidget {
         children: [
           ChoiceChip(
             label: Text(owned == null ? 'All' : 'All $owned'),
-            selected: allOn,
+            selected: allOn && !packedAway,
             onSelected: (_) => notifier.update(
-              (q) => q.copyWith(categories: {}, needsCareTagScan: false),
+              (q) => q.copyWith(
+                categories: {},
+                needsCareTagScan: false,
+                lifecycleStates: WardrobeScreen.baseline.lifecycleStates,
+              ),
             ),
           ),
           for (final category in _categories) ...[
@@ -383,6 +396,23 @@ class _QuickFilters extends ConsumerWidget {
             onSelected: (on) =>
                 notifier.update((q) => q.copyWith(needsCareTagScan: on)),
           ),
+          // Only once something has been packed away for the season: until
+          // then it would be a chip for nothing.
+          if (packed > 0 || packedAway) ...[
+            const SizedBox(width: 8),
+            ChoiceChip(
+              avatar: const Icon(Icons.inventory_2_outlined, size: 18),
+              label: Text('Packed away $packed'),
+              selected: packedAway,
+              onSelected: (on) => notifier.update(
+                (q) => q.copyWith(
+                  lifecycleStates: on
+                      ? const WardrobeQuery.packedAway().lifecycleStates
+                      : WardrobeScreen.baseline.lifecycleStates,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

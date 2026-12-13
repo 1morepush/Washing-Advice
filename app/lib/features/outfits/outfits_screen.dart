@@ -19,6 +19,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import 'outfit_controller.dart';
+import 'outfit_picture.dart';
 import 'outfit_pieces.dart';
 import 'outfit_source.dart';
 import 'saved_outfits.dart';
@@ -260,6 +261,12 @@ class _SuggestionCard extends ConsumerWidget {
                 // "I like this, keep it" is not "I am wearing it today", and
                 // collapsing them would make the wear count on a saved outfit
                 // mean nothing.
+                TextButton.icon(
+                  onPressed: () =>
+                      showOutfitPicture(context, items: suggestion.items),
+                  icon: const Icon(Icons.image_outlined, size: 18),
+                  label: const Text('Picture'),
+                ),
                 FilledButton.tonalIcon(
                   onPressed: () async {
                     final name = await askForOutfitName(

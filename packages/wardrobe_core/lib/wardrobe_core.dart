@@ -50,6 +50,7 @@ export 'src/events/projections.dart';
 export 'src/events/wardrobe_event.dart';
 export 'src/events/wear_calendar.dart';
 // Laundry: sorting a pile into loads, and recording what was run.
+export 'src/laundry/drying_time.dart';
 export 'src/laundry/drying_weather.dart';
 export 'src/laundry/model/laundry_load.dart';
 export 'src/laundry/model/laundry_record.dart';
@@ -67,6 +68,7 @@ export 'src/matching/fingerprint.dart';
 export 'src/matching/matcher.dart';
 // Outfits: styling, saved combinations and packing.
 export 'src/outfits/color_harmony.dart';
+export 'src/outfits/flat_lay.dart';
 export 'src/outfits/model/occasion.dart';
 export 'src/outfits/model/outfit.dart';
 export 'src/outfits/outfit_builder.dart';
@@ -115,3 +117,4 @@ export 'src/wardrobe/model/relationship.dart';
 export 'src/wardrobe/model/wardrobe_item.dart';
 export 'src/wardrobe/query.dart';
 export 'src/wardrobe/repository.dart';
+export 'src/wardrobe/seasonal_swap.dart';

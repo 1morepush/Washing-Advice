@@ -18,6 +18,7 @@ import '../../widgets/photo_viewer.dart';
 import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import 'outfit_controller.dart';
+import 'outfit_picture.dart';
 
 class SavedOutfitsTab extends ConsumerWidget {
   const SavedOutfitsTab({super.key});
@@ -86,6 +87,16 @@ class _SavedCard extends ConsumerWidget {
                 ),
                 PopupMenuButton<String>(
                   onSelected: (choice) async {
+                    if (choice == 'picture') {
+                      final list = items.valueOrNull;
+                      if (list == null || list.isEmpty) return;
+                      await showOutfitPicture(
+                        context,
+                        items: list,
+                        title: outfit.name,
+                      );
+                      return;
+                    }
                     if (choice == 'delete') {
                       await controller.delete(outfit.id);
                       return;
@@ -99,6 +110,10 @@ class _SavedCard extends ConsumerWidget {
                     if (name != null) await controller.rename(outfit, name);
                   },
                   itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'picture',
+                      child: Text('Make a picture'),
+                    ),
                     PopupMenuItem(value: 'rename', child: Text('Rename')),
                     PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],

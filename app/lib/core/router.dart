@@ -31,6 +31,7 @@ import '../features/sell/new_listing_screen.dart';
 import '../features/sell/sell_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/stains/stain_screen.dart';
+import '../features/wardrobe/seasonal_swap_screen.dart';
 import '../features/wardrobe/edit_item_screen.dart';
 import '../features/wardrobe/item_detail_screen.dart';
 import '../features/wardrobe/mask_editor_screen.dart';
@@ -216,6 +217,7 @@ GoRouter _router(String initialLocation) => GoRouter(
       ],
     ),
     GoRoute(path: '/insights', builder: (_, _) => const InsightsScreen()),
+    GoRoute(path: '/swap', builder: (_, _) => const SeasonalSwapScreen()),
     GoRoute(path: '/scan', builder: (_, _) => const ScanScreen()),
     GoRoute(path: '/scan/bulk', builder: (_, _) => const BulkScanScreen()),
     GoRoute(path: '/scan/spread', builder: (_, _) => const SpreadScanScreen()),

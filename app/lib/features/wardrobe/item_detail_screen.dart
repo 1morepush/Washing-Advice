@@ -20,6 +20,7 @@ import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/status_message.dart';
+import '../laundry/laundry_controller.dart';
 import 'condition_sheet.dart';
 import 'item_details.dart';
 import 'report_wear_sheet.dart';
@@ -87,6 +88,18 @@ class ItemDetailScreen extends ConsumerWidget {
               onSelected: (choice) => switch (choice) {
                 'wear' => showReportWearSheet(context, value),
                 'check' => showConditionSheet(context, value),
+                'pack' => _moveSeasonally(
+                  context,
+                  ref,
+                  value,
+                  LifecycleState.stored,
+                ),
+                'unpack' => _moveSeasonally(
+                  context,
+                  ref,
+                  value,
+                  LifecycleState.active,
+                ),
                 _ => _confirmAndDelete(context, ref, value),
               },
               itemBuilder: (menuContext) => [
@@ -113,6 +126,32 @@ class ItemDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                // Out of the everyday wardrobe and the outfit ideas until the
+                // season comes round, without being deleted. Only from the
+                // wardrobe itself: something in the wash is not to hand to
+                // pack.
+                if (value.lifecycle == LifecycleState.active)
+                  const PopupMenuItem(
+                    value: 'pack',
+                    child: Row(
+                      children: [
+                        Icon(Icons.inventory_2_outlined),
+                        SizedBox(width: 12),
+                        Flexible(child: Text('Pack away')),
+                      ],
+                    ),
+                  ),
+                if (value.lifecycle == LifecycleState.stored)
+                  const PopupMenuItem(
+                    value: 'unpack',
+                    child: Row(
+                      children: [
+                        Icon(Icons.unarchive_outlined),
+                        SizedBox(width: 12),
+                        Text('Bring back'),
+                      ],
+                    ),
+                  ),
                 PopupMenuItem(
                   value: 'delete',
                   child: Row(
@@ -258,4 +297,28 @@ Future<void> _confirmAndDelete(
 
   if (!context.mounted) return;
   context.go('/');
+}
+
+/// Packs [item] away for the season, or brings it back, through the same
+/// recorded move every other change of state uses, and says which.
+Future<void> _moveSeasonally(
+  BuildContext context,
+  WidgetRef ref,
+  WardrobeItem item,
+  LifecycleState to,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  await ref.read(laundryControllerProvider).move([item.id], to);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          to == LifecycleState.stored
+              ? '${item.name} is packed away. It is under Packed away on '
+                    'the Wardrobe.'
+              : '${item.name} is back in the wardrobe.',
+        ),
+      ),
+    );
 }

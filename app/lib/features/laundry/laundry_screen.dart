@@ -25,6 +25,7 @@ import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 import '../pile/widgets/load_card.dart';
+import 'dry_by_card.dart';
 import 'drying_days_card.dart';
 import 'laundry_controller.dart';
 
@@ -228,6 +229,7 @@ class _PileView extends ConsumerWidget {
                   _Empty(pile: pile)
                 else ...[
                   if (pile == _Pile.basket) const _Plan(),
+                  if (pile == _Pile.drying) DryByCard(items: data),
                   _Items(items: data, pile: pile),
                 ],
               ],

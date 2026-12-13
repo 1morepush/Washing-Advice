@@ -83,6 +83,22 @@ final class WardrobeQuery {
           LifecycleState.beingRepaired,
         });
 
+  /// Everything owned that is not packed away for the season: the Wardrobe
+  /// tab's everyday view, and what Worn Today offers. A packed-away garment is
+  /// still [owned]; it is one tap away, under "Packed away".
+  const WardrobeQuery.everyday()
+      : this(lifecycleStates: const {
+          LifecycleState.active,
+          LifecycleState.inLaundry,
+          LifecycleState.beingWashed,
+          LifecycleState.beingDried,
+          LifecycleState.beingRepaired,
+        });
+
+  /// What is packed away for the season.
+  const WardrobeQuery.packedAway()
+      : this(lifecycleStates: const {LifecycleState.stored});
+
   /// Items available to put in a laundry plan.
   const WardrobeQuery.launderable()
       : this(lifecycleStates: const {

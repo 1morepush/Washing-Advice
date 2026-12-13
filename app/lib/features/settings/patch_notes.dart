@@ -104,7 +104,7 @@ final patchNotes = <Release>[
   Release(
     version: '0.43.0',
     name: 'Out of Season, Out of Mind',
-    date: DateTime.utc(2026, 12, 12),
+    date: DateTime.utc(2026, 12, 13),
     headline: 'Seasonal swap, outfit pictures and when the washing is dry',
     changes: [
       'Seasonal swap, in More: pack away what the season does not need and '

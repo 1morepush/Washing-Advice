@@ -102,6 +102,18 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.43.1',
+    name: 'Fully Unfolded',
+    date: DateTime.utc(2026, 12, 16),
+    headline: 'The Wardrobe uses the whole screen again',
+    changes: [
+      'The Wardrobe stopped halfway down the screen, with empty space below '
+          'the garments, since the backup card arrived in 0.42.0. It now fills '
+          'the screen, and the backup and seasonal swap cards still fit above '
+          'it when they show.',
+    ],
+  ),
+  Release(
     version: '0.43.0',
     name: 'Out of Season, Out of Mind',
     date: DateTime.utc(2026, 12, 13),

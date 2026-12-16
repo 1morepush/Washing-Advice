@@ -124,11 +124,18 @@ class WardrobeScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          // Nothing at all unless a backup is due; see `backup_card.dart`.
-          // Allowed to shrink and scroll, so on a short phone at a large text
-          // size it can never push the wardrobe off the screen.
-          const Flexible(
-            child: SingleChildScrollView(
+          // Nothing at all unless a backup is due or the season has turned;
+          // see `backup_card.dart` and `swap_card.dart`. Capped and scrolling,
+          // so on a short phone at a large text size the cards can never push
+          // the wardrobe off the screen. A cap rather than a `Flexible`: a
+          // `Flexible` beside the `Expanded` below is given half the column
+          // whatever it holds, which left the bottom half of the wardrobe
+          // empty even with no card showing.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+            ),
+            child: const SingleChildScrollView(
               child: Column(children: [BackupCard(), SwapCard()]),
             ),
           ),

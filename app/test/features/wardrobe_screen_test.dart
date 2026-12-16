@@ -8,6 +8,8 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/features/wardrobe/wardrobe_screen.dart';
 
+import '../support/fixtures.dart';
+
 void main() {
   late InMemoryWardrobeRepository repository;
 
@@ -22,6 +24,26 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the garments fill the screen when no card is showing', (
+    tester,
+  ) async {
+    // A Flexible above the list for the backup and swap cards was given half
+    // the screen whatever it held, so on a phone the wardrobe stopped halfway
+    // down with black below it.
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (var i = 0; i < 12; i++) {
+      await repository.save(confidentItem(id: 'tee$i', name: 'Tee $i'));
+    }
+    await pump(tester);
+
+    final scroller = find.byType(GridView);
+    final body = tester.getRect(find.byType(Scaffold).first);
+    expect(tester.getRect(scroller).bottom, closeTo(body.bottom, 1));
+    expect(tester.getRect(scroller).height, greaterThan(body.height * 0.6));
+  });
 
   group('adding garments', () {
     testWidgets('there is one add button, not a stack of mystery circles', (

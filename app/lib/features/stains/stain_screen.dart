@@ -300,7 +300,10 @@ class _Advice extends ConsumerWidget {
               // is not ready.
               if (!state.isComplete) ...[
                 const SizedBox(height: 16),
-                const _StillWriting(),
+                if (state.stoppedEarly)
+                  _StoppedEarly(onAgain: controller.reset)
+                else
+                  const _StillWriting(),
               ],
             ],
           ),
@@ -416,6 +419,33 @@ class _Done extends ConsumerWidget {
         ],
       ),
     ),
+  );
+}
+
+/// That the advice broke off before the end.
+///
+/// The step most often missing is the last one, which is about checking the
+/// mark before heat sets it, so that is said here in its place.
+class _StoppedEarly extends StatelessWidget {
+  const _StoppedEarly({required this.onAgain});
+
+  final VoidCallback onAgain;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Notice(
+        icon: Icons.warning_amber_rounded,
+        warning: true,
+        text:
+            'The advice stopped partway, so this is not all of it. The steps '
+            'here are safe to follow. Keep it away from the dryer and the '
+            'iron until the mark is gone.',
+      ),
+      const SizedBox(height: 8),
+      TextButton(onPressed: onAgain, child: const Text('Ask again')),
+    ],
   );
 }
 

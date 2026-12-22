@@ -22,6 +22,7 @@ class OutfitPieces extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       for (final item in items)
         Expanded(
@@ -60,7 +61,9 @@ class _Piece extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             item.displayName,
-            maxLines: 1,
+            // Two, because four across a phone leave each about nine letters:
+            // one line made "Cream si…" of the cream silk blouse.
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w700,

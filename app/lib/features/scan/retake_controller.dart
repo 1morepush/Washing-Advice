@@ -44,6 +44,7 @@ final class RetakeReviewing extends RetakeState {
     required this.before,
     required this.after,
     required this.image,
+    required this.result,
   });
 
   /// The item as it stands, for showing what the re-scan would change.
@@ -55,6 +56,9 @@ final class RetakeReviewing extends RetakeState {
   /// The photograph itself, attached to the item only on save — a review the
   /// user abandons must leave nothing behind.
   final ScanImage image;
+
+  /// What was read, to be laid over the garment again when it is saved.
+  final GarmentScanResult result;
 
   /// The fields the re-scan would actually change, as `(label, was, now)`.
   ///
@@ -146,28 +150,51 @@ class RetakeController extends StateNotifier<RetakeState> {
       return;
     }
 
-    final merged = item.mergeScan(result, at: DateTime.now());
-
     state = RetakeReviewing(
       before: item,
       // Care is re-derived through `forItem`, which carries the scanned care
       // label. Deriving it from the fabric alone would throw away the
       // manufacturer's instruction whenever a re-scan revised the composition
       // — which is exactly when the derived answer matters most.
-      after: merged.copyWith(
-        care: _ref.read(careResolverProvider).forItem(merged).profile,
-      ),
+      after: _merged(item, result),
       image: image,
+      result: result,
+    );
+  }
+
+  /// [item] with what [result] read laid over it, and its care worked out
+  /// again. Through `forItem`, which carries the scanned care label: deriving
+  /// care from the fabric alone would throw the manufacturer's instruction
+  /// away whenever a re-scan revised the composition.
+  WardrobeItem _merged(WardrobeItem item, GarmentScanResult result) {
+    final merged = item.mergeScan(result, at: DateTime.now());
+    return merged.copyWith(
+      care: _ref.read(careResolverProvider).forItem(merged).profile,
     );
   }
 
   /// Files the new photograph and writes the merged item.
   Future<void> save() async {
     if (state case final RetakeReviewing reviewing) {
-      final withPhoto = await _withRetakenPhoto(
+      final photographed = await _withRetakenPhoto(
         reviewing.after,
         reviewing.image,
       );
+      // Onto the garment as it is now, read after the slow part: the cutout
+      // takes seconds and the reading before it longer, and a wash or a rename
+      // made meanwhile must not be undone.
+      final now = await _ref.read(wardrobeRepositoryProvider).liveById(itemId);
+      if (now == null) {
+        state = const RetakeFailed(
+          'That item is no longer in your wardrobe.',
+          isRetryable: false,
+        );
+        return;
+      }
+      final withPhoto = _merged(
+        now,
+        reviewing.result,
+      ).copyWith(photos: photographed.photos);
 
       await _ref.read(wardrobeRepositoryProvider).save(withPhoto);
       // The detail screen reads the item through a cached future, so without

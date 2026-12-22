@@ -209,7 +209,7 @@ class _Silhouette extends StatelessWidget {
       edge: context.rinse.garmentEdge,
     );
     if (size == null) return Center(child: glyph);
-    return GarmentWell(
+    final well = GarmentWell(
       size: size!.isFinite ? size : null,
       // 74% as in the design: the silhouette fills the tile without touching
       // its rounded corners.
@@ -219,6 +219,10 @@ class _Silhouette extends StatelessWidget {
         child: glyph,
       ),
     );
+    // Told to fill its cell, it has to be made to: under loose constraints the
+    // well shrinks to the glyph, and a drawn garment came out three quarters
+    // the size of a photographed one beside it.
+    return size!.isFinite ? well : SizedBox.expand(child: well);
   }
 
   /// The dominant stored colour, or a neutral when none was recorded.

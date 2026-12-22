@@ -41,7 +41,7 @@ void main() {
     }
     await pump(tester);
 
-    final scroller = find.byType(GridView);
+    final scroller = find.byType(CustomScrollView);
     final body = tester.getRect(find.byType(Scaffold).first);
     expect(tester.getRect(scroller).bottom, closeTo(body.bottom, 1));
     expect(tester.getRect(scroller).height, greaterThan(body.height * 0.6));

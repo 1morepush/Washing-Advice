@@ -45,6 +45,17 @@ abstract interface class EventLog {
   });
 }
 
+/// What a log says once undone things are left out.
+extension EffectiveHistory on EventLog {
+  /// Every wear that still counts, oldest first.
+  ///
+  /// Reads the moves too, because an undo is recorded on one, and nothing
+  /// else: a wardrobe's washes and condition reports stay unread.
+  Future<List<ItemWorn>> wears() async => withoutRetracted(
+        await all(types: {wornEventType, lifecycleChangedEventType}),
+      ).whereType<ItemWorn>().toList();
+}
+
 /// An in-memory log, for tests and for the offline-first path before a database
 /// is wired up.
 final class InMemoryEventLog implements EventLog {

@@ -14,6 +14,7 @@ import '../../widgets/rinse_kit.dart';
 import '../wardrobe/care_text.dart';
 import 'care_tag_controller.dart';
 import 'scan_parts.dart';
+import 'save_button.dart';
 
 class CareTagReview extends StatelessWidget {
   const CareTagReview({
@@ -186,9 +187,9 @@ class CareTagReview extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
-                    onPressed: controller.save,
-                    child: const Text('Use these instructions'),
+                  child: SaveButton(
+                    onSave: (_) => controller.save(),
+                    label: 'Use these instructions',
                   ),
                 ),
               ],

@@ -14,6 +14,7 @@ import '../../widgets/rinse_kit.dart';
 import 'bulk_controller.dart';
 import 'scan_controller.dart' show ScanShot;
 import 'scan_parts.dart';
+import 'save_button.dart';
 
 class BulkReviewList extends StatelessWidget {
   const BulkReviewList({
@@ -134,12 +135,16 @@ class BulkReviewList extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: accepted == 0 ? null : controller.saveAccepted,
-                icon: const Icon(Icons.check),
-                label: Text(
-                  accepted == 1 ? 'Save 1 garment' : 'Save $accepted garments',
-                ),
+              child: SaveButton(
+                icon: Icons.check,
+                total: accepted,
+                onSave: accepted == 0
+                    ? null
+                    : (progress) =>
+                          controller.saveAccepted(onProgress: progress),
+                label: accepted == 1
+                    ? 'Save 1 garment'
+                    : 'Save $accepted garments',
               ),
             ),
           ),

@@ -117,6 +117,20 @@ class OutfitController {
     _ref.invalidate(savedOutfitsProvider);
   }
 
+  /// Puts [outfit]'s own counters back to what they were before [wear], for
+  /// Undo. Only the counters: a rename made since is kept, and an outfit
+  /// deleted since stays deleted.
+  Future<void> unwear(Outfit outfit) async {
+    final repository = _ref.read(outfitRepositoryProvider);
+    for (final now in await repository.all()) {
+      if (now.id != outfit.id) continue;
+      await repository.save(
+        now.copyWith(usage: outfit.usage, updatedAt: DateTime.now()),
+      );
+    }
+    _ref.invalidate(savedOutfitsProvider);
+  }
+
   Future<void> delete(OutfitId id) async {
     await _ref.read(outfitRepositoryProvider).delete(id);
     _ref.invalidate(savedOutfitsProvider);

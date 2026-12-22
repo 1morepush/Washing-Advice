@@ -14,6 +14,7 @@ import '../laundry/laundry_controller.dart';
 import 'pile_controller.dart';
 import 'widgets/load_card.dart';
 import '../../widgets/rinse_kit.dart';
+import '../history/undo.dart';
 
 class PileScreen extends ConsumerWidget {
   const PileScreen({super.key});
@@ -438,9 +439,18 @@ class _AddToWashState extends ConsumerState<_AddToWash> {
       alignment: Alignment.centerLeft,
       child: FilledButton.tonalIcon(
         onPressed: () async {
-          await ref
-              .read(laundryControllerProvider)
-              .move(widget.ids, LifecycleState.inLaundry);
+          final laundry = ref.read(laundryControllerProvider);
+          await withUndo(
+            context,
+            ids: widget.ids,
+            action: () => laundry.move(widget.ids, LifecycleState.inLaundry),
+            alsoUndo: () async {
+              if (mounted) setState(() => _added = false);
+            },
+            message: count == 1
+                ? '1 garment put in the basket.'
+                : '$count garments put in the basket.',
+          );
           if (mounted) setState(() => _added = true);
         },
         icon: const Icon(Icons.local_laundry_service_outlined),

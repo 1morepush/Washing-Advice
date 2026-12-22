@@ -21,6 +21,9 @@ import '../wardrobe/model/ownership.dart';
 /// alone.
 const String wornEventType = 'worn';
 
+/// The [WardrobeEvent.typeName] of a [LifecycleChanged].
+const lifecycleChangedEventType = 'lifecycleChanged';
+
 /// Something that happened to one item.
 sealed class WardrobeEvent {
   const WardrobeEvent({
@@ -135,6 +138,10 @@ sealed class WardrobeEvent {
           recordedAt: recordedAt,
           to: LifecycleState.parse(json['to']! as String),
           note: json['note'] as String?,
+          retracts: {
+            for (final id in json['retracts'] as List<Object?>? ?? const [])
+              if (id is String) EventId(id),
+          },
         ),
       final unknown => throw FormatException('Unknown event type "$unknown"'),
     };
@@ -276,17 +283,53 @@ final class LifecycleChanged extends WardrobeEvent {
     super.recordedAt,
     required this.to,
     this.note,
+    this.retracts = const {},
   });
 
   final LifecycleState to;
   final String? note;
 
+  /// The events this one takes back: what "Undo" records.
+  ///
+  /// The log is append-only, so a mis-tapped "Wearing this" cannot be erased;
+  /// it is answered by an event that puts the garment back where it was and
+  /// names what no longer counts. See [withoutRetracted].
+  ///
+  /// Carried on a move rather than being an event type of its own because
+  /// every earlier version of the app can read a move. One of those, opened
+  /// on the same data, sees the garment go back and still counts the wear,
+  /// where a type it had never heard of would stop it reading the history.
+  final Set<EventId> retracts;
+
+  /// Whether this move is an undo rather than something that happened.
+  bool get isUndo => retracts.isNotEmpty;
+
   @override
-  String get typeName => 'lifecycleChanged';
+  String get typeName => lifecycleChangedEventType;
 
   @override
   Map<String, Object?> get payload => {
         'to': to.name,
         if (note != null) 'note': note,
+        if (retracts.isNotEmpty)
+          'retracts': [for (final id in retracts) id.value],
       };
+}
+
+/// [events] with everything an undo took back left out.
+///
+/// The undo itself stays: it is where the garment went. Whatever counts or
+/// displays history reads through this; sync and backups do not, because the
+/// other side needs the whole record to come to the same answer.
+List<WardrobeEvent> withoutRetracted(Iterable<WardrobeEvent> events) {
+  final all = events.toList();
+  final gone = {
+    for (final event in all)
+      if (event is LifecycleChanged) ...event.retracts,
+  };
+  if (gone.isEmpty) return all;
+  return [
+    for (final event in all)
+      if (!gone.contains(event.id)) event,
+  ];
 }

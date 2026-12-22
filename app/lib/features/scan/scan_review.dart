@@ -14,6 +14,7 @@ import '../../widgets/notice.dart';
 import '../../widgets/rinse_kit.dart';
 import 'scan_controller.dart';
 import 'scan_parts.dart';
+import 'save_button.dart';
 
 class ScanReview extends StatelessWidget {
   const ScanReview({required this.state, required this.controller, super.key});
@@ -99,11 +100,9 @@ class ScanReview extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      await controller.save();
-                    },
-                    child: const Text('Add to wardrobe'),
+                  child: SaveButton(
+                    onSave: (_) => controller.save(),
+                    label: 'Add to wardrobe',
                   ),
                 ),
               ],

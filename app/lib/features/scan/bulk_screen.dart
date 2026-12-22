@@ -52,13 +52,17 @@ class BulkScanScreen extends ConsumerWidget {
             skipped: skipped,
             controller: controller,
           ),
-          BulkFailed(:final message) => StatusMessage(
+          BulkFailed(:final message, :final collected) => StatusMessage(
             icon: Icons.error_outline,
             title: 'Could not take that photo',
             detail: message,
             action: FilledButton.tonal(
-              onPressed: controller.reset,
-              child: const Text('Start again'),
+              onPressed: controller.resume,
+              child: Text(
+                collected == null || collected.isEmpty
+                    ? 'Start again'
+                    : 'Back to your garments',
+              ),
             ),
           ),
         },

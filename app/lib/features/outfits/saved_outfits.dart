@@ -19,6 +19,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import 'outfit_controller.dart';
 import 'outfit_picture.dart';
+import '../history/undo.dart';
 
 class SavedOutfitsTab extends ConsumerWidget {
   const SavedOutfitsTab({super.key});
@@ -155,18 +156,15 @@ class _SavedCard extends ConsumerWidget {
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
-                onPressed: () async {
-                  await controller.wear(outfit);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Recorded ${outfit.name} as worn, and put it in the '
-                        'basket.',
-                      ),
-                    ),
-                  );
-                },
+                onPressed: () => withUndo(
+                  context,
+                  ids: outfit.itemIds,
+                  action: () => controller.wear(outfit),
+                  alsoUndo: () => controller.unwear(outfit),
+                  message:
+                      'Recorded ${outfit.name} as worn, and put it in the '
+                      'basket.',
+                ),
                 icon: const Icon(Icons.checkroom_outlined, size: 18),
                 label: const Text('Wearing this'),
               ),

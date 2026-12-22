@@ -53,7 +53,12 @@ final laundryPlanProvider = Provider<AsyncValue<LaundryPlan>>(
         (dirty) => ref
             .watch(laundrySorterProvider)
             .sort(
-              dirty,
+              // Garments washed before care was kept up to date still carry
+              // the advice of the day they were scanned.
+              [
+                for (final item in dirty)
+                  item.withCurrentCare(ref.watch(careResolverProvider)),
+              ],
               washer: ref.watch(washerProvider),
               dryer: ref.watch(dryerProvider),
             ),

@@ -50,6 +50,7 @@ final class CareTagReviewing extends CareTagState {
     required this.updated,
     required this.resolution,
     required this.previous,
+    this.replacesEarlier = false,
     this.images = const [],
     this.keptFromEarlier = const {},
     this.hadEarlierLabel = false,
@@ -57,6 +58,9 @@ final class CareTagReviewing extends CareTagState {
 
   /// What the label scan returned, including how much of it was legible.
   final CareTagScanResult reading;
+
+  /// Whether this reading stands alone rather than over the earlier label.
+  final bool replacesEarlier;
 
   /// The photographs the reading came from, kept so they can be filed against
   /// the item on save.
@@ -229,6 +233,7 @@ class CareTagController extends StateNotifier<CareTagState> {
       updated: labelled.item,
       resolution: labelled.resolution,
       previous: item.care.instructions,
+      replacesEarlier: replaceEarlier,
       images: images,
       keptFromEarlier: labelled.keptFromEarlier,
       hadEarlierLabel: item.careLabel != null,
@@ -304,9 +309,26 @@ class CareTagController extends StateNotifier<CareTagState> {
 
   Future<void> save() async {
     if (state case final CareTagReviewing reviewing) {
+      // Onto the garment as it is now. The one under review was read before
+      // the label was sent, and it may have been washed, moved or renamed in
+      // the minute since.
+      final now = await _ref.read(wardrobeRepositoryProvider).liveById(itemId);
+      if (now == null) {
+        state = const CareTagFailed(
+          'That item is no longer in your wardrobe.',
+          isRetryable: false,
+        );
+        return;
+      }
+      final updated = _review(
+        now,
+        reviewing.reading,
+        reviewing.images,
+        reviewing.replacesEarlier,
+      ).updated;
       final item = reviewing.images.isEmpty
-          ? reviewing.updated
-          : await _withLabelPhotos(reviewing.updated, reviewing.images);
+          ? updated
+          : await _withLabelPhotos(updated, reviewing.images);
 
       await _ref.read(wardrobeRepositoryProvider).save(item);
 

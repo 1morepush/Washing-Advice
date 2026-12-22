@@ -114,13 +114,22 @@ final class WardrobeRecorder {
     final item = await items.byId(event.itemId);
     if (item == null) return null;
 
-    final refreshed = item.copyWith(
+    var refreshed = item.copyWith(
       usage: UsageProjection.forItem(
         event.itemId,
         await events.forItem(event.itemId),
       ),
-      updatedAt: event.occurredAt,
+      // When it was written down, not when it happened: a wear logged today
+      // for last week is a change made today, and stamping it with last week
+      // would put the garment behind the sync cursor.
+      updatedAt: event.recordedAt.isAfter(item.updatedAt)
+          ? event.recordedAt
+          : item.updatedAt,
     );
+    // The number of washes is one of the things care is worked out from.
+    if (refreshed.usage.timesWashed != item.usage.timesWashed) {
+      refreshed = refreshed.withCurrentCare();
+    }
     await items.save(refreshed);
     return refreshed;
   }

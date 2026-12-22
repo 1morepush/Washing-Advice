@@ -405,9 +405,19 @@ abstract final class AppTheme {
         checkmarkColor: p.onAccent,
         elevation: 0,
         pressElevation: 0,
+        // By state rather than one ink: only a ChoiceChip reads
+        // `secondaryLabelStyle`, so a chosen FilterChip (the filter sheet, the
+        // packing screen) wore the page's ink on the accent, which in Dark is
+        // pale on pale.
         labelStyle: TextStyle(
           fontFamily: rinseFontFamily,
-          color: p.ink,
+          color: WidgetStateColor.resolveWith(
+            (states) =>
+                states.contains(WidgetState.selected) &&
+                    !states.contains(WidgetState.disabled)
+                ? p.onAccent
+                : p.ink,
+          ),
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
@@ -503,18 +513,18 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerHighest,
-        border: OutlineInputBorder(
+        border: FilledFieldBorder(
           borderRadius: BorderRadius.circular(shape.tileRadius),
           borderSide: BorderSide.none,
         ),
         // True black has no lighter fill to lean on, so the field gets an edge.
-        enabledBorder: OutlineInputBorder(
+        enabledBorder: FilledFieldBorder(
           borderRadius: BorderRadius.circular(shape.tileRadius),
           borderSide: hairlineChips
               ? BorderSide(color: p.line)
               : BorderSide.none,
         ),
-        focusedBorder: OutlineInputBorder(
+        focusedBorder: FilledFieldBorder(
           borderRadius: BorderRadius.circular(shape.tileRadius),
           borderSide: BorderSide(color: p.accent, width: 2),
         ),
@@ -902,3 +912,60 @@ String confidenceLabel(ConfidenceBand band) => switch (band) {
   ConfidenceBand.medium => 'Please check',
   ConfidenceBand.low => 'Unsure',
 };
+
+/// The edge of a filled field: rounded like an outlined one, with its label
+/// kept inside.
+///
+/// An [OutlineInputBorder] sits its label *on* the top line, in a gap cut for
+/// it. These fields have a fill and no line, so the label straddled the edge
+/// of the fill, half on the field and half on the page. Saying it is not an
+/// outline is what makes the decorator lay the label out inside.
+class FilledFieldBorder extends OutlineInputBorder {
+  const FilledFieldBorder({super.borderSide, super.borderRadius});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  FilledFieldBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => FilledFieldBorder(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
+  );
+
+  @override
+  FilledFieldBorder scale(double t) => FilledFieldBorder(
+    borderSide: borderSide.scale(t),
+    borderRadius: borderRadius * t,
+  );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is FilledFieldBorder
+      ? FilledFieldBorder(
+          borderSide: BorderSide.lerp(a.borderSide, borderSide, t),
+          borderRadius: BorderRadius.lerp(a.borderRadius, borderRadius, t)!,
+        )
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is FilledFieldBorder
+      ? FilledFieldBorder(
+          borderSide: BorderSide.lerp(borderSide, b.borderSide, t),
+          borderRadius: BorderRadius.lerp(borderRadius, b.borderRadius, t)!,
+        )
+      : super.lerpTo(b, t);
+
+  /// Without the gap: the label is not in the line, so nothing is cut out.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+}

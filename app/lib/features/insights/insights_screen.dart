@@ -240,7 +240,7 @@ class _Totals extends StatelessWidget {
               for (final (index, entry) in spend.entries.indexed) ...[
                 if (index > 0) const SizedBox(width: 12),
                 _Stat(
-                  value: '${(entry.value / 100).round()} ${entry.key}',
+                  value: formatMoney(entry.value / 100, entry.key),
                   label: 'spent',
                 ),
               ],

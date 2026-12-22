@@ -60,9 +60,17 @@ class WornTodayPhotoScreen extends ConsumerWidget {
               ? '1 garment in the basket'
               : '${state.saved} garments in the basket',
           detail: 'Logged as worn today, and ready for the next wash.',
-          action: FilledButton(
-            onPressed: () => context.go('/laundry'),
-            child: const Text('Done'),
+          action: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              TextButton(onPressed: controller.undo, child: const Text('Undo')),
+              FilledButton(
+                onPressed: () => context.go('/laundry'),
+                child: const Text('Done'),
+              ),
+            ],
           ),
         ),
       },

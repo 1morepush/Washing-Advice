@@ -102,6 +102,32 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.44.0',
+    name: 'Second Rinse',
+    date: DateTime.utc(2026, 12, 22),
+    headline: 'Undo, a tidier app, and red shirts that can join in',
+    changes: [
+      'Undo. Moving clothes through the laundry, logging what you wore, '
+          'packing away and the seasonal swap all offer it for a few seconds, '
+          'and Worn today has it on the last page. What is undone stops '
+          'counting: wears, washes and cost per wear go back.',
+      'New bright clothes are told to wash alone for their first few washes. '
+          'That advice never lifted. Now it does.',
+      'The Wardrobe shows one notice at a time, and it scrolls away with '
+          'your clothes instead of holding half the screen.',
+      'Laundry gets to your loads sooner: the two ways to fill the basket '
+          'sit side by side and the week fits on one line.',
+      'Worn today shows identical clothes once, with how many there are.',
+      'Chosen filters are readable in Dark, labels sit inside their boxes, '
+          'and outfit pieces are all one size with their names in full.',
+      'When a scan fails, Try again sends the photos you took instead of '
+          'throwing them away. A camera problem no longer loses a batch.',
+      'Saving scanned clothes shows how far it has got.',
+      'Clothes you sold or gave away are no longer recognised in a pile.',
+      'Stain advice that stops halfway keeps the steps you already have.',
+    ],
+  ),
+  Release(
     version: '0.43.2',
     name: 'Loose Threads',
     date: DateTime.utc(2026, 12, 22),

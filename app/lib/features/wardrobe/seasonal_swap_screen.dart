@@ -64,8 +64,21 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
         if (!_left.contains(item.id)) item.id,
     ];
     final laundry = ref.read(laundryControllerProvider);
-    await laundry.move(pack, LifecycleState.stored);
-    await laundry.move(back, LifecycleState.active);
+    try {
+      await laundry.move(pack, LifecycleState.stored);
+      await laundry.move(back, LifecycleState.active);
+    } on Object {
+      // Whatever did move has left the lists; the rest can be tried again.
+      if (mounted) setState(() => _moving = false);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text("The swap couldn't be finished. Try again."),
+          ),
+        );
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _moving = false;

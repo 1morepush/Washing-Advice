@@ -8,6 +8,8 @@ discovers as missing data.
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -200,3 +202,26 @@ class TestDurability:
         store.push(ACCOUNT, items=[item("tee")], events=[])
         assert len(store.pull(ACCOUNT, since=None).items) == 1
         store.close()
+
+
+class TestTheStampIsTakenUnderTheLock:
+    def test_a_push_that_waited_for_a_pull_is_newer_than_that_pull(self, store: SyncStore) -> None:
+        # A push that began before a pull but was stored after it. Stamped when
+        # it began, it would sit behind the cursor that pull handed out and the
+        # other device would never be sent it.
+        lock = store._lock  # type: ignore[attr-defined]
+        done = threading.Event()
+
+        def push() -> None:
+            store.push(ACCOUNT, items=[item("late")], events=[])
+            done.set()
+
+        with lock:
+            thread = threading.Thread(target=push)
+            thread.start()
+            time.sleep(0.05)  # Long enough for the push to reach the lock.
+            cursor = datetime.now(UTC)
+        assert done.wait(5)
+        thread.join()
+
+        assert [i["id"] for i in store.pull(ACCOUNT, since=cursor).items] == ["late"]

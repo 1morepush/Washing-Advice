@@ -29,6 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../core/settings.dart';
 import '../../data/images/image_store.dart';
 import '../../widgets/stored_image.dart';
 import 'cutout_controller.dart';
@@ -183,6 +184,10 @@ class RedoCutoutsController extends StateNotifier<RedoCutoutsState> {
       }
 
       if (!mounted) return;
+      // Only a run that got somewhere answers the Wardrobe's offer. One that
+      // was stopped, or that could reach nothing, leaves it standing.
+      if (!_cancelled && redone > 0) await closeRecutOffer(_ref.read);
+      if (!mounted) return;
       state = RedoFinished(
         redone: redone,
         kept: kept,
@@ -297,6 +302,25 @@ class RedoCutoutsController extends StateNotifier<RedoCutoutsState> {
         cancelling: _cancelled,
       );
     }
+  }
+}
+
+/// Whether the Wardrobe's offer to re-cut old pictures has been answered;
+/// seeded from the settings.
+final recutOfferClosedProvider = StateProvider<bool>(
+  (ref) => ref.watch(settingsStoreProvider).recutOfferClosed,
+);
+
+/// Records the answer. Takes a `read` because both a widget and the
+/// controller give one.
+Future<void> closeRecutOffer(
+  T Function<T>(ProviderListenable<T> provider) read,
+) async {
+  try {
+    read(recutOfferClosedProvider.notifier).state = true;
+    await read(settingsStoreProvider).setRecutOfferClosed();
+  } on StateError {
+    // No settings to remember it in, as in a test of the job alone.
   }
 }
 

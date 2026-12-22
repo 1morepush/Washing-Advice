@@ -54,6 +54,77 @@ void main() {
         updatedAt: updatedAt,
       );
 
+  group('nothing a garment knows is lost by syncing it', () {
+    WardrobeItem stated(DateTime at, {CareConstraint? own}) =>
+        jumper(updatedAt: at).copyWith(
+          countryOfOrigin: Confident.fromUser('Portugal'),
+          ownCare: own ?? const CareConstraint(tumbleDryAllowed: false),
+        );
+
+    test('every stored field survives a merge with itself', () {
+      // Compared against the stored form, so a field added to the garment and
+      // forgotten in the merge fails here rather than vanishing from
+      // somebody's wardrobe on their next sync.
+      final full = stated(monday).copyWith(
+        brand: Confident.fromUser('Toast'),
+        sizeLabel: 'M',
+        notes: 'Snags on zips',
+        distinguishingText: 'FAIR ISLE',
+        seasons: {Season.winter},
+        tags: {'work'},
+        careLabel: Confident(
+          const CareConstraint(maxTempC: 30),
+          confidence: 0.9,
+          source: Provenance.tagScan,
+        ),
+      );
+      final back = WardrobeItem.fromJson(full.toJson());
+
+      final result = full.mergedWith(back);
+
+      expect(result.item.toJson(), full.toJson());
+      expect(result.decisions, isNot(contains('ownCare')));
+    });
+
+    test('where it was made is kept when only one side knows', () {
+      final knows = stated(monday);
+      final edited = jumper(updatedAt: tuesday, name: 'Best jumper');
+
+      for (final merged in [
+        knows.mergedWith(edited).item,
+        edited.mergedWith(knows).item,
+      ]) {
+        expect(merged.countryOfOrigin?.value, 'Portugal');
+        expect(merged.name, 'Best jumper');
+      }
+    });
+
+    test('the later care correction wins, and the advice follows it', () {
+      final never = stated(monday);
+      final allowed =
+          stated(tuesday, own: const CareConstraint(tumbleDryAllowed: true));
+
+      for (final merged in [
+        never.mergedWith(allowed).item,
+        allowed.mergedWith(never).item,
+      ]) {
+        expect(merged.ownCare?.tumbleDryAllowed, isTrue);
+        expect(
+          merged.care.instructions,
+          const CareResolver().forItem(merged).profile.instructions,
+        );
+      }
+    });
+
+    test('a correction taken back stays taken back', () {
+      final before = stated(monday);
+      final after = before.copyWith(clearOwnCare: true, updatedAt: tuesday);
+
+      expect(after.mergedWith(before).item.ownCare, isNull);
+      expect(before.mergedWith(after).item.ownCare, isNull);
+    });
+  });
+
   group('provenance beats the clock', () {
     test('a scanned label survives a later photo guess', () {
       // The case that makes last-writer-wins unacceptable. Monday's phone read

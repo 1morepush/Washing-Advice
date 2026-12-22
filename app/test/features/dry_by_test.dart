@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
+import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/features/laundry/dry_by_card.dart';
+import 'package:washing_advice/features/laundry/laundry_controller.dart';
 
 import '../support/fixtures.dart';
 
@@ -26,6 +28,7 @@ void main() {
     List<WardrobeItem> items, {
     required DateTime now,
     DryingOutlook? outlook,
+    Map<ItemId, DateTime> since = const {},
   }) async {
     tester.view.physicalSize = const Size(500, 1000);
     tester.view.devicePixelRatio = 1;
@@ -35,6 +38,7 @@ void main() {
         overrides: [
           dryByClockProvider.overrideWithValue(() => now),
           todaysDryingOutlookProvider.overrideWithValue(outlook),
+          dryingSinceProvider.overrideWith((ref) => since),
         ],
         child: MaterialApp(
           home: Scaffold(
@@ -97,5 +101,52 @@ void main() {
       find.textContaining('Indoors on a rack: tomorrow about'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('counts from when it was hung up, not from its last edit', (
+    tester,
+  ) async {
+    // Renamed at noon the next day: still dry since the evening before.
+    final tee = hung('tee', 'Tee', ItemType.tShirt, {
+      Fiber.cotton: 100,
+    }).copyWith(updatedAt: DateTime(2026, 12, 10, 12));
+    await pump(
+      tester,
+      [tee],
+      now: DateTime(2026, 12, 10, 12),
+      since: {tee.id: hungAt},
+    );
+    await tester.pump();
+
+    expect(find.text('Indoors on a rack: should be dry now'), findsOneWidget);
+  });
+
+  test('when it was hung up comes from the history', () async {
+    final repository = InMemoryWardrobeRepository();
+    final container = ProviderContainer(
+      overrides: [
+        wardrobeRepositoryProvider.overrideWithValue(repository),
+        eventLogProvider.overrideWithValue(InMemoryEventLog()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final tee = confidentItem(
+      id: 'tee',
+      name: 'Tee',
+      lifecycle: LifecycleState.beingWashed,
+    );
+    await repository.save(tee);
+    container.listen(ownedItemsProvider, (_, _) {});
+    await container.read(laundryControllerProvider).move([
+      tee.id,
+    ], LifecycleState.beingDried);
+    final moved = (await repository.byId(tee.id))!;
+    await repository.save(
+      moved.copyWith(updatedAt: moved.updatedAt.add(const Duration(days: 1))),
+    );
+    await pumpEventQueue();
+
+    final since = await container.read(dryingSinceProvider.future);
+    expect(since[tee.id], moved.updatedAt);
   });
 }

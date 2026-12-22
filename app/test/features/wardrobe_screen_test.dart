@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
+import 'package:washing_advice/features/backup/backup_card.dart';
+import 'package:washing_advice/features/backup/backup_controller.dart';
 import 'package:washing_advice/features/wardrobe/wardrobe_screen.dart';
 
 import '../support/fixtures.dart';
@@ -43,6 +45,52 @@ void main() {
     final body = tester.getRect(find.byType(Scaffold).first);
     expect(tester.getRect(scroller).bottom, closeTo(body.bottom, 1));
     expect(tester.getRect(scroller).height, greaterThan(body.height * 0.6));
+  });
+
+  testWidgets('a card and the keyboard fit a small phone together', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    // Searching: the keyboard takes most of what the card's cap was measured
+    // against when that was the whole screen.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    addTearDown(tester.view.reset);
+    await repository.save(confidentItem(id: 'tee', name: 'Tee'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          wardrobeRepositoryProvider.overrideWithValue(repository),
+          showBackupCardProvider.overrideWithValue(true),
+          lastBackupAtProvider.overrideWith((ref) => null),
+        ],
+        child: const MaterialApp(home: WardrobeScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Back up your wardrobe'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with everything packed away it says so, and shows it', (
+    tester,
+  ) async {
+    await repository.save(
+      confidentItem(
+        id: 'coat',
+        name: 'Wool coat',
+        lifecycle: LifecycleState.stored,
+      ),
+    );
+    await pump(tester);
+
+    expect(find.text('Everything is packed away'), findsOneWidget);
+    expect(find.text('Nothing matches'), findsNothing);
+    await tester.tap(find.text('Show packed away'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 item'), findsOneWidget);
   });
 
   group('adding garments', () {

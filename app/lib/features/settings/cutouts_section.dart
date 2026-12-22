@@ -13,7 +13,7 @@ import '../wardrobe/redo_cutouts_controller.dart';
 /// The explanation behind the Cutouts group's info button.
 const cutoutsInfo =
     'Each garment\'s picture is its photograph with the background taken away. '
-    'When the server gets better at that, this re-cuts them all from the '
+    'When the app gets better at that, this re-cuts them all from the '
     'photographs already on this device — nothing needs re-photographing.\n\n'
     'It goes one garment at a time and you can stop it whenever you like. A '
     'cutout is only replaced when the new one looks right, and any cutout you '
@@ -30,12 +30,14 @@ String redoSummary(RedoFinished done) {
       '${done.redone} cutouts redone.',
     if (done.kept > 0)
       done.kept == 1
-          ? '1 kept as it was — the server could not do better.'
-          : '${done.kept} kept as they were — the server could not do better.',
+          ? '1 kept as it was — nothing better could be made.'
+          : '${done.kept} kept as they were — nothing better could be made.',
     if (done.skippedHandEdited > 0)
       done.skippedHandEdited == 1
-          ? '1 you edited by hand was left alone.'
-          : '${done.skippedHandEdited} you edited by hand were left alone.',
+          ? '1 you edited by hand was left alone; Cut out again on its page '
+                'replaces it.'
+          : '${done.skippedHandEdited} you edited by hand were left alone; '
+                'Cut out again on a garment\'s page replaces one.',
     if (done.skippedWorn > 0)
       done.skippedWorn == 1
           ? '1 worn photo was skipped.'
@@ -66,7 +68,10 @@ class CutoutsSection extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         switch (state) {
-          RedoRunning() => _Running(state: state, onCancel: controller.cancel),
+          RedoRunning() => RedoProgress(
+            state: state,
+            onCancel: controller.cancel,
+          ),
           _ => OutlinedButton.icon(
             onPressed: controller.run,
             icon: const Icon(Icons.auto_fix_high_outlined),
@@ -85,8 +90,10 @@ class CutoutsSection extends ConsumerWidget {
   }
 }
 
-class _Running extends StatelessWidget {
-  const _Running({required this.state, required this.onCancel});
+/// The progress line, bar and Cancel of a running job. Shared with the
+/// Wardrobe's offer (`recut_card.dart`).
+class RedoProgress extends StatelessWidget {
+  const RedoProgress({required this.state, required this.onCancel, super.key});
 
   final RedoRunning state;
   final VoidCallback onCancel;

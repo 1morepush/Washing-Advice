@@ -116,7 +116,6 @@ class FilterSheet extends ConsumerWidget {
               ),
               _BrandSection(query: query, update: update),
               _OriginSection(query: query, update: update),
-              _OriginSection(query: query, update: update),
               _Section(
                 title: 'Show only',
                 child: Wrap(

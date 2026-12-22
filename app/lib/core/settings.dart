@@ -39,6 +39,7 @@ class SettingsStore {
   static const _lastBackupGarmentsKey = 'garmentsAtLastBackup';
   static const _backupCardSnoozedKey = 'backupCardSnoozedUntil';
   static const _swapCardSnoozedKey = 'swapCardSnoozedUntil';
+  static const _recutOfferClosedKey = 'recutOfferClosed';
 
   final SharedPreferences _prefs;
 
@@ -182,6 +183,13 @@ class SettingsStore {
 
   Future<void> setSwapCardSnoozedUntil(DateTime until) =>
       _prefs.setString(_swapCardSnoozedKey, until.toUtc().toIso8601String());
+
+  /// Whether the Wardrobe's offer to re-cut old pictures has been answered,
+  /// by doing it or by "No thanks".
+  bool get recutOfferClosed => _prefs.getBool(_recutOfferClosedKey) ?? false;
+
+  Future<void> setRecutOfferClosed() =>
+      _prefs.setBool(_recutOfferClosedKey, true);
 
   /// The preferences a backup carries to another phone, as plain JSON.
   ///

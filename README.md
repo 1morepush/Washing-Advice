@@ -208,12 +208,14 @@ download, or a photograph the model cannot separate) the server is asked, as
 before. On-device and server cutouts are the same pipeline, step for step, and
 match to within a pixel or two on the outline.
 
-When the remover improves, **Redo cutouts** (in Settings) re-cuts the whole
+When the remover improves, **Redo cutouts** (offered on the Wardrobe while it
+still shows cutouts from before 0.42.0, and always in Settings) re-cuts the whole
 wardrobe from the stored originals, one garment at a time, with progress and a
 Cancel. It replaces a cutout only when the new one is plausible, carries on past
 a failure, waits out the server's rate limit when it has to use the server,
 skips garments photographed worn,
-and **never touches a cutout you edited by hand**.
+and **never touches a cutout you edited by hand**; **Cut out again** on a
+garment's page does replace one, after asking.
 
 When the remover gets it wrong, you fix it with a finger rather than arguing
 with it. **Remove** rubs out what it left behind; **Restore** paints back what

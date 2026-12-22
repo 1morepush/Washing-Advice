@@ -17,8 +17,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../widgets/rinse_kit.dart';
+import '../../core/providers.dart';
 import '../weather/weather_providers.dart';
 import 'drying_days_card.dart';
+import 'laundry_controller.dart';
 
 /// The clock the card reads. Overridden in tests.
 final dryByClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -38,6 +40,24 @@ final todaysDryingOutlookProvider = Provider<DryingOutlook?>((ref) {
   return null;
 });
 
+/// When each garment on the Drying pile was put there, from the history.
+///
+/// Not `updatedAt`, which moves with every edit: renaming a wet jumper, or
+/// giving it a new cutout, would hang it up again.
+final dryingSinceProvider = FutureProvider<Map<ItemId, DateTime>>((ref) async {
+  final pile = ref.watch(pileProvider(LifecycleState.beingDried));
+  final log = ref.watch(eventLogProvider);
+  final since = <ItemId, DateTime>{};
+  for (final item in pile.valueOrNull ?? const <WardrobeItem>[]) {
+    for (final event in await log.forItem(item.id)) {
+      if (event case LifecycleChanged(to: LifecycleState.beingDried)) {
+        since[item.id] = event.occurredAt;
+      }
+    }
+  }
+  return since;
+});
+
 /// When outside drying stops being worth it: the evening damp comes in.
 const _lineComesInHour = 18;
 
@@ -53,7 +73,11 @@ class DryByCard extends ConsumerWidget {
     final outlook = ref.watch(todaysDryingOutlookProvider);
     final theme = Theme.of(context);
 
-    DateTime started(WardrobeItem item) => item.updatedAt.toLocal();
+    final since = ref.watch(dryingSinceProvider).valueOrNull ?? const {};
+    // A garment with no such move on record was put there by a version that
+    // kept none; its last change is the nearest there is.
+    DateTime started(WardrobeItem item) =>
+        (since[item.id] ?? item.updatedAt).toLocal();
 
     final lines = <Widget>[];
     for (final place in DryingPlace.values) {

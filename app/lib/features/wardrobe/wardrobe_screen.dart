@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../laundry/laundry_controller.dart';
 import 'filter_sheet.dart';
+import 'recut_card.dart';
 import 'swap_card.dart';
 import 'widgets/item_card.dart';
 import 'widgets/item_tile.dart';
@@ -55,6 +56,9 @@ class WardrobeScreen extends ConsumerWidget {
     final items = ref.watch(wardrobeItemsProvider);
     final owned = ref.watch(ownedCountProvider).valueOrNull;
     final selection = ref.watch(wardrobeSelectionProvider);
+    final allPackedAway =
+        ref.watch(wardrobeQueryProvider) == baseline &&
+        (ref.watch(packedAwayCountProvider).valueOrNull ?? 0) > 0;
 
     // A contextual scaffold rather than extra buttons on the usual one. While
     // you are picking clothes out, search and filters and the two floating
@@ -122,46 +126,54 @@ class WardrobeScreen extends ConsumerWidget {
         // a first-time user that this is where the wardrobe gets filled.
         label: const Text('Add'),
       ),
-      body: Column(
-        children: [
-          // Nothing at all unless a backup is due or the season has turned;
-          // see `backup_card.dart` and `swap_card.dart`. Capped and scrolling,
-          // so on a short phone at a large text size the cards can never push
-          // the wardrobe off the screen. A cap rather than a `Flexible`: a
-          // `Flexible` beside the `Expanded` below is given half the column
-          // whatever it holds, which left the bottom half of the wardrobe
-          // empty even with no card showing.
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-            ),
-            child: const SingleChildScrollView(
-              child: Column(children: [BackupCard(), SwapCard()]),
-            ),
-          ),
-          Expanded(
-            child: items.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              // Failures are shown, not swallowed. A wardrobe that silently
-              // renders as empty when the database cannot be opened is worse
-              // than one that says so, because the user's next move is to add
-              // everything again.
-              error: (error, _) => _Message(
-                icon: Icons.error_outline,
-                title: 'Could not load your wardrobe',
-                detail: '$error',
+      // Measured from the space the body has, which shrinks when the keyboard
+      // is up for a search, rather than from the screen, which does not.
+      body: LayoutBuilder(
+        builder: (context, body) => Column(
+          children: [
+            // Nothing at all unless a backup is due, old cutouts can be redone
+            // or the season has turned; see each card. Capped and scrolling, so
+            // on a short phone at a large text size the cards can never push the
+            // wardrobe off the screen. A cap rather than a `Flexible`: a
+            // `Flexible` beside the `Expanded` below is given half the column
+            // whatever it holds, which left the bottom half of the wardrobe
+            // empty even with no card showing.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: body.maxHeight * 0.45),
+              child: const SingleChildScrollView(
+                child: Column(
+                  children: [BackupCard(), RecutCard(), SwapCard()],
+                ),
               ),
-              // Whether filters are hiding things is answered by the
-              // wardrobe, not by inspecting the query: the default view is
-              // `.owned()`, which is a filter in shape but not in meaning, and
-              // reading it as one told a first-time user with nothing saved
-              // that "no items match the filters you have set".
-              data: (list) => list.isEmpty
-                  ? _EmptyState(hasItems: (owned ?? 0) > 0, ref: ref)
-                  : _ItemList(items: list),
             ),
-          ),
-        ],
+            Expanded(
+              child: items.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                // Failures are shown, not swallowed. A wardrobe that silently
+                // renders as empty when the database cannot be opened is worse
+                // than one that says so, because the user's next move is to add
+                // everything again.
+                error: (error, _) => _Message(
+                  icon: Icons.error_outline,
+                  title: 'Could not load your wardrobe',
+                  detail: '$error',
+                ),
+                // Whether filters are hiding things is answered by the
+                // wardrobe, not by inspecting the query: the default view is
+                // `.owned()`, which is a filter in shape but not in meaning, and
+                // reading it as one told a first-time user with nothing saved
+                // that "no items match the filters you have set".
+                data: (list) => list.isEmpty
+                    ? _EmptyState(
+                        hasItems: (owned ?? 0) > 0,
+                        allPackedAway: allPackedAway,
+                        ref: ref,
+                      )
+                    : _ItemList(items: list),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -300,7 +312,14 @@ class _ItemList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final owned = ref.watch(everydayCountProvider).valueOrNull;
+    // Counted against the view being looked at: "3 of 13" over what is packed
+    // away would be three of the thirteen that are not.
+    final packed =
+        ref.watch(wardrobeQueryProvider).lifecycleStates.singleOrNull ==
+        LifecycleState.stored;
+    final owned = ref
+        .watch(packed ? packedAwayCountProvider : everydayCountProvider)
+        .valueOrNull;
     final theme = Theme.of(context);
 
     return Column(
@@ -728,7 +747,11 @@ class _SearchFieldState extends State<_SearchField> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.hasItems, required this.ref});
+  const _EmptyState({
+    required this.hasItems,
+    required this.allPackedAway,
+    required this.ref,
+  });
 
   /// Whether the user owns anything at all. If they do and the list is still
   /// empty, filters are the reason.
@@ -736,8 +759,24 @@ class _EmptyState extends StatelessWidget {
 
   final WidgetRef ref;
 
+  /// Whether nothing is filtered out and every garment is in storage. "Clear
+  /// filters" would do nothing then, and the chip that shows them is not on
+  /// this screen.
+  final bool allPackedAway;
+
   @override
-  Widget build(BuildContext context) => hasItems
+  Widget build(BuildContext context) => allPackedAway
+      ? _Message(
+          icon: Icons.inventory_2_outlined,
+          title: 'Everything is packed away',
+          detail: 'Your clothes are put away for the season.',
+          action: TextButton(
+            onPressed: () => ref.read(wardrobeQueryProvider.notifier).state =
+                const WardrobeQuery.packedAway(),
+            child: const Text('Show packed away'),
+          ),
+        )
+      : hasItems
       ? _Message(
           icon: Icons.filter_alt_off_outlined,
           title: 'Nothing matches',

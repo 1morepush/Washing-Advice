@@ -35,7 +35,11 @@
 /// mistaken for one that is derived.
 library;
 
+import 'dart:convert';
+
+import '../care/care_resolver.dart';
 import '../care/model/care_instructions.dart';
+import '../care/rules/care_rule.dart';
 import '../shared/confidence.dart';
 import '../wardrobe/model/lifecycle.dart';
 import '../wardrobe/model/ownership.dart';
@@ -173,6 +177,24 @@ extension MergeItems on WardrobeItem {
       return believed(field, mine, theirs);
     }
 
+    /// [plain], for a correction the person made. Compared as stored, because
+    /// a constraint read back from the remote is a different object with the
+    /// same contents, and that is not a disagreement.
+    CareConstraint? corrected(
+      String field,
+      CareConstraint? mine,
+      CareConstraint? theirs,
+    ) {
+      final here = jsonEncode(mine?.toJson());
+      final there = jsonEncode(theirs?.toJson());
+      if (here == there) {
+        decisions[field] = MergeOutcome.identical;
+        return mine;
+      }
+      decisions[field] = MergeOutcome.byRecency;
+      return mineWins(here, there) ? mine : theirs;
+    }
+
     final merged = WardrobeItem(
       id: id,
       name: plain('name', name, other.name),
@@ -180,8 +202,14 @@ extension MergeItems on WardrobeItem {
       composition: believed('composition', composition, other.composition),
       colors: believed('colors', colors, other.colors),
       brand: optional('brand', brand, other.brand),
+      countryOfOrigin:
+          optional('countryOfOrigin', countryOfOrigin, other.countryOfOrigin),
       pattern: optional('pattern', pattern, other.pattern),
       careLabel: optional('careLabel', careLabel, other.careLabel),
+      // What the person said themselves, so the later saying wins, and taking
+      // it back counts as saying something. "Whichever side has one" would
+      // bring a withdrawn correction back on the next sync.
+      ownCare: corrected('ownCare', ownCare, other.ownCare),
       // The care profile follows its own provenance, exactly as it does when a
       // label meets a rule. A `tagScan` profile from one device beats a
       // `careRule` profile from another without consulting a clock.
@@ -221,9 +249,17 @@ extension MergeItems on WardrobeItem {
       updatedAt: newer.updatedAt,
     );
 
+    // The care profile is worked out from the label, the fabric and the
+    // person's own correction. When the two sides disagree about the last of
+    // those, picking a profile by provenance could keep the one built on the
+    // correction that just lost, so it is worked out again.
+    final settled = decisions['ownCare'] == MergeOutcome.identical
+        ? merged
+        : merged.copyWith(care: const CareResolver().forItem(merged).profile);
+
     // Fields that ended up identical are not conflicts worth reporting.
     decisions.removeWhere((_, outcome) => outcome == MergeOutcome.identical);
-    return MergeResult(item: merged, decisions: decisions);
+    return MergeResult(item: settled, decisions: decisions);
   }
 }
 

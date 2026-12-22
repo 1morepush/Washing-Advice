@@ -91,6 +91,18 @@ class CutoutController extends StateNotifier<CutoutStatus> {
         return;
       }
 
+      // Saved against the garment as it is now, not as it was before the
+      // cutting: that can take the better part of a minute, and an edit made
+      // meanwhile must not be undone by it.
+      final latest = await repository.liveById(itemId);
+      if (!mounted) return;
+      if (latest == null || latest.photos.displayPhoto?.uri != photo.uri) {
+        // Deleted, or given a new photo, while this one was being cut.
+        state = CutoutStatus.idle;
+        return;
+      }
+      final previous = latest.photos.displayPhoto!.cutoutUri;
+
       // The name is a pure function of the photo, and both stores key by name,
       // so re-cutting the same photograph overwrites the previous mask rather
       // than leaking a file per attempt.
@@ -98,11 +110,11 @@ class CutoutController extends StateNotifier<CutoutStatus> {
         cutout,
         name: cutoutNameFor(item.id, photo),
       );
-      await discardSupersededCutout(store, photo.cutoutUri, cutoutUri);
+      await discardSupersededCutout(store, previous, cutoutUri);
 
       await repository.save(
-        item.copyWith(
-          photos: item.photos.withCutout(photo.uri, cutoutUri),
+        latest.copyWith(
+          photos: latest.photos.withCutout(photo.uri, cutoutUri),
           updatedAt: DateTime.now(),
         ),
       );

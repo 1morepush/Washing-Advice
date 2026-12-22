@@ -137,8 +137,12 @@ class InMemorySyncStore:
         items: list[dict[str, Any]],
         events: list[dict[str, Any]],
     ) -> datetime:
-        now = datetime.now(UTC)
         with self._lock:
+            # Stamped once the lock is held, never before. A push that took its
+            # time and then waited here while a pull ran would be stored with a
+            # time *before* that pull's cursor, and the device that pulled
+            # would never be sent it.
+            now = datetime.now(UTC)
             bucket = self._rows.setdefault(account, {})
             for kind, payloads in _batches(items, events):
                 for payload in payloads:
@@ -235,10 +239,10 @@ class SqliteSyncStore:
         items: list[dict[str, Any]],
         events: list[dict[str, Any]],
     ) -> datetime:
-        now = datetime.now(UTC)
-        stamp = _to_text(now)
-
         with self._lock:
+            # See `InMemorySyncStore.push`: inside the lock, never before it.
+            now = datetime.now(UTC)
+            stamp = _to_text(now)
             for kind, payloads in _batches(items, events):
                 for payload in payloads:
                     record_id = _record_id(payload)

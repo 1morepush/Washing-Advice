@@ -17,7 +17,9 @@ import '../../widgets/photo_viewer.dart';
 import '../history/wear_recorder.dart';
 import '../laundry/laundry_controller.dart';
 import 'care_text.dart';
+import '../../data/images/image_store.dart';
 import 'cutout_controller.dart';
+import 'redo_cutouts_controller.dart';
 import 'own_care_sheet.dart';
 
 class ItemDetails extends StatelessWidget {
@@ -44,6 +46,9 @@ class ItemDetails extends StatelessWidget {
           _CutoutPrompt(
             id: item.id,
             hasCutout: item.photos.displayPhoto?.hasCutout ?? false,
+            handEdited: isHandEditedCutout(item.photos.displayPhoto?.cutoutUri),
+            canCutAgain:
+                RedoCutoutsController.skipReason(item) != RedoSkip.worn,
           ),
         if (item.needsCareTagScan) _ScanPrompt(item: item),
         _Section(
@@ -336,7 +341,12 @@ class _Actions extends ConsumerWidget {
 }
 
 class _CutoutPrompt extends ConsumerWidget {
-  const _CutoutPrompt({required this.id, required this.hasCutout});
+  const _CutoutPrompt({
+    required this.id,
+    required this.hasCutout,
+    required this.handEdited,
+    required this.canCutAgain,
+  });
 
   final ItemId id;
 
@@ -345,6 +355,41 @@ class _CutoutPrompt extends ConsumerWidget {
   /// outranks the untouched photograph everywhere, so "it looks wrong" needs
   /// somewhere to go.
   final bool hasCutout;
+
+  /// Whether that mask is somebody's own work, which is asked about before it
+  /// is replaced.
+  final bool handEdited;
+
+  /// False for a garment added from a photo of somebody wearing it: its
+  /// outline came from that scan, and the lay-flat remover would guess worse.
+  final bool canCutAgain;
+
+  Future<void> _cutAgain(BuildContext context, WidgetRef ref) async {
+    if (handEdited) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Replace your edited cutout?'),
+          content: const Text(
+            'You tidied this cutout by hand. Cutting it out again starts from '
+            'the photo and your changes are lost.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Keep mine'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true) return;
+    }
+    await ref.read(cutoutControllerProvider(id).notifier).generate();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -362,6 +407,10 @@ class _CutoutPrompt extends ConsumerWidget {
               CutoutStatus.failed =>
                 'The garment could not be told apart from its background. '
                     'You can still mark it out by hand.',
+              CutoutStatus.done => 'Cut out again from the photo.',
+              _ when hasCutout && canCutAgain =>
+                'Ragged edges, or background left in? Cut it out again, or '
+                    'tidy it by hand.',
               _ when hasCutout =>
                 'If the background removal took part of the garment with it, '
                     'tidy it by hand.',
@@ -387,19 +436,19 @@ class _CutoutPrompt extends ConsumerWidget {
                   ),
                 )
               else ...[
-                // Running the remover again is only worth offering when it has
-                // not run yet, or when it failed and might do better on a
-                // second attempt at a different moment. Once a mask exists,
-                // re-running is pointless — the remover is deterministic, so
-                // the same photograph gives the same wrong answer — and the
-                // only thing that changes the result is a finger.
-                if (!hasCutout)
+                // Offered for a garment that has a cutout too. The remover
+                // gives one photograph the same answer every time, but it is
+                // not the remover it was: a cutout from an older version is
+                // worth making again. Gone once this version has had its go.
+                if (!hasCutout || (canCutAgain && status != CutoutStatus.done))
                   TextButton(
-                    onPressed: () => ref
-                        .read(cutoutControllerProvider(id).notifier)
-                        .generate(),
+                    onPressed: () => _cutAgain(context, ref),
                     child: Text(
-                      status == CutoutStatus.failed ? 'Try again' : 'Clean up',
+                      status == CutoutStatus.failed
+                          ? 'Try again'
+                          : hasCutout
+                          ? 'Cut out again'
+                          : 'Clean up',
                     ),
                   ),
                 TextButton(

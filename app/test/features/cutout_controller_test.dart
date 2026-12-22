@@ -56,6 +56,25 @@ void main() {
     images = MemoryImageStore();
   });
 
+  test('an edit made while it was cutting is kept', () async {
+    late ItemId id;
+    final container = build(
+      gateway: _CuttingGateway(
+        meanwhile: () async {
+          final item = (await repository.byId(id))!;
+          await repository.save(item.copyWith(name: 'Renamed'));
+        },
+      ),
+    );
+    id = await photographedItem();
+
+    await container.read(cutoutControllerProvider(id).notifier).generate();
+
+    final item = (await repository.byId(id))!;
+    expect(item.name, 'Renamed');
+    expect(item.photos.displayPhoto!.hasCutout, isTrue);
+  });
+
   test('a cutout is made, stored and attached', () async {
     final container = build();
     final id = await photographedItem();
@@ -142,11 +161,17 @@ void main() {
 }
 
 class _CuttingGateway extends AiGateway {
-  _CuttingGateway() : super(baseUrl: Uri.parse('http://test.invalid/'));
+  _CuttingGateway({this.meanwhile})
+    : super(baseUrl: Uri.parse('http://test.invalid/'));
+
+  /// What happens elsewhere in the app while the cutout is being made.
+  final Future<void> Function()? meanwhile;
 
   @override
-  Future<Uint8List?> cutout(ScanImage image) async =>
-      Uint8List.fromList([9, 9, 9]);
+  Future<Uint8List?> cutout(ScanImage image) async {
+    await meanwhile?.call();
+    return Uint8List.fromList([9, 9, 9]);
+  }
 }
 
 /// The gateway's own answer when the remover could not separate anything —

@@ -102,6 +102,27 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.43.2',
+    name: 'Loose Threads',
+    date: DateTime.utc(2026, 12, 22),
+    headline: 'Old ragged cutouts can be redone, and syncing keeps everything',
+    changes: [
+      'Pictures cut out by an older version kept their ragged edges and bits '
+          'of background. The Wardrobe now offers to cut them all out again '
+          'from the photos you already took.',
+      'A garment that has a cutout can be cut out again from its own page, '
+          'including one you tidied by hand; it asks before replacing that.',
+      'Syncing no longer forgets where a garment was made or the care '
+          'instructions you corrected yourself.',
+      'Dry by counts from when a garment was hung up. Editing it while it '
+          'dried used to start the clock again.',
+      'With everything packed away, the Wardrobe says so and shows it to '
+          'you, instead of blaming your filters.',
+      'The filter sheet lists Made in once, and can clear it.',
+      'An edit made while a garment is being cut out is kept.',
+    ],
+  ),
+  Release(
     version: '0.43.1',
     name: 'Fully Unfolded',
     date: DateTime.utc(2026, 12, 16),

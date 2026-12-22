@@ -259,6 +259,7 @@ final class WardrobeQuery {
           _setEquals(other.types, types) &&
           _setEquals(other.colorClasses, colorClasses) &&
           _setEquals(other.brands, brands) &&
+          _setEquals(other.countries, countries) &&
           _setEquals(other.seasons, seasons) &&
           _setEquals(other.fibers, fibers) &&
           _setEquals(other.lifecycleStates, lifecycleStates) &&
@@ -281,6 +282,7 @@ final class WardrobeQuery {
         Object.hashAllUnordered(types),
         Object.hashAllUnordered(colorClasses),
         Object.hashAllUnordered(brands),
+        Object.hashAllUnordered(countries),
         Object.hashAllUnordered(seasons),
         Object.hashAllUnordered(fibers),
         Object.hashAllUnordered(lifecycleStates),

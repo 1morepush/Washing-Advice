@@ -139,14 +139,20 @@ void main() {
   WardrobeItem base({String name = 'Charcoal jumper', String id = 'a'}) =>
       confidentItem(id: id, name: name, type: ItemType.sweater);
 
+  // Only the viewer's own picture: the page it opened over stays drawn beneath
+  // it, thumbnail and all, so that pulling the picture away uncovers it.
+  final viewerImage = find.descendant(
+    of: find.byType(PhotoViewerScreen),
+    matching: find.byType(RawImage),
+  );
+
   double zoomOf(WidgetTester tester) => tester
       .widget<InteractiveViewer>(find.byType(InteractiveViewer))
       .transformationController!
       .value
       .getMaxScaleOnAxis();
 
-  Offset photoCentre(WidgetTester tester) =>
-      tester.getCenter(find.byType(RawImage));
+  Offset photoCentre(WidgetTester tester) => tester.getCenter(viewerImage);
 
   group('opening and closing', () {
     testWidgets('a tap opens the viewer on the garment; three ways close it', (
@@ -161,7 +167,7 @@ void main() {
       expect(find.text('Charcoal jumper'), findsOneWidget);
       // What it is, under the name, as the garment page words it.
       expect(find.text(garmentSubtitle(item)), findsOneWidget);
-      expect(find.byType(RawImage), findsOneWidget);
+      expect(viewerImage, findsOneWidget);
 
       // The close button.
       await tester.tap(find.byTooltip('Close'));
@@ -334,7 +340,7 @@ void main() {
       await host(tester, [item], location: '/photo/jumper?page=1');
       await settleImages(tester);
 
-      expect(find.byType(RawImage), findsOneWidget);
+      expect(viewerImage, findsOneWidget);
       expect(find.text('Back'), findsOneWidget);
       expect(find.text('Open garment'), findsOneWidget);
     });
@@ -389,8 +395,8 @@ void main() {
       await open(tester, item);
 
       // The fixture's original is 300px wide and its cutout 150.
-      expect(find.byType(RawImage), findsOneWidget);
-      expect(tester.widget<RawImage>(find.byType(RawImage)).image!.width, 300);
+      expect(viewerImage, findsOneWidget);
+      expect(tester.widget<RawImage>(viewerImage).image!.width, 300);
     });
 
     testWidgets('falls back to the cutout when the original is gone', (
@@ -401,8 +407,8 @@ void main() {
       await host(tester, [item]);
       await open(tester, item);
 
-      expect(find.byType(RawImage), findsOneWidget);
-      expect(tester.widget<RawImage>(find.byType(RawImage)).image!.width, 150);
+      expect(viewerImage, findsOneWidget);
+      expect(tester.widget<RawImage>(viewerImage).image!.width, 150);
       expect(find.text('Could not load this photo'), findsNothing);
     });
 
@@ -416,7 +422,7 @@ void main() {
 
       expect(find.text('Could not load this photo'), findsOneWidget);
       expect(find.byType(GarmentGlyph), findsWidgets);
-      expect(find.byType(RawImage), findsNothing);
+      expect(viewerImage, findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -432,7 +438,7 @@ void main() {
       await host(tester, [item]);
       await open(tester, item);
 
-      final image = tester.widget<RawImage>(find.byType(RawImage)).image!;
+      final image = tester.widget<RawImage>(viewerImage).image!;
       expect(image.width, 2048);
       // The shape is kept, not squared.
       expect(image.height, 1024);
@@ -503,6 +509,43 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('the address waits for the swipe to finish', (tester) async {
+      final item = await two(tester);
+      await host(tester, [item]);
+      await open(tester, item);
+      String page() => _addressOf(router);
+      final before = page();
+
+      final finger = await tester.startGesture(photoCentre(tester));
+      await finger.moveBy(const Offset(-60, 0));
+      await finger.moveBy(const Offset(-500, 0));
+      await tester.pump();
+      expect(find.text('Back'), findsOneWidget);
+      expect(page(), before);
+      await finger.up();
+      await settleImages(tester);
+      expect(find.text('Back'), findsOneWidget);
+      expect(page(), isNot(before));
+    });
+
+    testWidgets('a quick flick turns the page', (tester) async {
+      final item = await two(tester);
+      await host(tester, [item]);
+      await open(tester, item);
+
+      // Its very first movement is longer than the zoom needs to claim a pan.
+      final finger = await tester.startGesture(photoCentre(tester));
+      for (var i = 1; i <= 3; i++) {
+        await finger.moveBy(
+          const Offset(-45, 0),
+          timeStamp: Duration(milliseconds: 16 * i),
+        );
+      }
+      await finger.up(timeStamp: const Duration(milliseconds: 50));
+      await settleImages(tester);
+      expect(find.text('Back'), findsOneWidget);
+    });
+
     testWidgets('one photograph has no indicator', (tester) async {
       final item = await photographed(tester, store, base());
       await host(tester, [item]);
@@ -549,6 +592,49 @@ void main() {
       await open(tester, primary);
 
       expect(find.text('Back'), findsOneWidget);
+    });
+  });
+
+  group('pulling the picture away', () {
+    testWidgets('far enough down closes the viewer', (tester) async {
+      final item = await photographed(tester, store, base());
+      await host(tester, [item]);
+      await open(tester, item);
+
+      await tester.drag(find.byType(PageView), const Offset(0, 220));
+      await settleImages(tester);
+      expect(find.byTooltip('Close'), findsNothing);
+    });
+
+    testWidgets('a small pull springs back', (tester) async {
+      final item = await photographed(tester, store, base());
+      await host(tester, [item]);
+      await open(tester, item);
+      final before = photoCentre(tester);
+
+      final finger = await tester.startGesture(before);
+      await finger.moveBy(const Offset(0, 30));
+      await finger.moveBy(const Offset(0, 40));
+      await tester.pump();
+      expect(photoCentre(tester).dy, greaterThan(before.dy + 20));
+      await tester.pump(const Duration(milliseconds: 300));
+      await finger.up();
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Close'), findsOneWidget);
+      expect(photoCentre(tester).dy, closeTo(before.dy, 0.5));
+    });
+
+    testWidgets('zoomed in, a drag down pans instead', (tester) async {
+      final item = await photographed(tester, store, base());
+      await host(tester, [item]);
+      await open(tester, item);
+      await tester.tap(find.byTooltip('Zoom in'));
+      await tester.pump();
+
+      await tester.drag(find.byType(InteractiveViewer), const Offset(0, 250));
+      await settleImages(tester);
+      expect(find.byTooltip('Close'), findsOneWidget);
     });
   });
 

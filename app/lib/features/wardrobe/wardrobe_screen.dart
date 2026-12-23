@@ -8,8 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
+import '../../core/look.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../widgets/motion.dart';
 import '../laundry/laundry_controller.dart';
 import 'filter_sheet.dart';
 import 'wardrobe_notice.dart';
@@ -40,9 +42,6 @@ final expandedGroupsProvider = StateProvider<Set<String>>((ref) => {});
 /// wrongly needs a way to simply stop it, and "tap each group open every time"
 /// is not that.
 final groupDuplicatesProvider = StateProvider<bool>((ref) => true);
-
-/// The widest a tile in the grid gets before another column is added.
-const double _maxTile = 180;
 
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
@@ -152,7 +151,15 @@ class WardrobeScreen extends ConsumerWidget {
                 allPackedAway: allPackedAway,
                 ref: ref,
               )
-            : _ItemList(items: list),
+            : Arrive(
+                // What is being shown, not the clothes themselves: a garment
+                // saved or washed should not make the whole wardrobe blink.
+                trigger: (
+                  ref.watch(wardrobeQueryProvider),
+                  ref.watch(wardrobeViewProvider),
+                ),
+                child: _ItemList(items: list),
+              ),
       ),
     );
   }
@@ -500,6 +507,9 @@ class _Grid extends ConsumerWidget {
           ),
           sliver: SliverLayoutBuilder(
             builder: (context, box) {
+              final widest = ref.watch(
+                lookProvider.select((look) => look.pictures.widest),
+              );
               // Sized by extent rather than a fixed column count, so a tablet
               // gets six columns and neither it nor a phone is special-cased.
               // Worked out here because the cell is a square tile plus the
@@ -508,7 +518,7 @@ class _Grid extends ConsumerWidget {
               const gap = 12.0;
               final columns = math.max(
                 1,
-                (box.crossAxisExtent / (_maxTile + gap)).ceil(),
+                (box.crossAxisExtent / (widest + gap)).ceil(),
               );
               final tile =
                   (box.crossAxisExtent - gap * (columns - 1)) / columns;

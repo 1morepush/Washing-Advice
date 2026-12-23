@@ -7,6 +7,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../../core/theme.dart';
 import '../../../widgets/confidence_chip.dart';
 import '../../../widgets/item_thumbnail.dart';
+import '../../../widgets/motion.dart';
 
 class ItemTile extends StatelessWidget {
   const ItemTile({
@@ -52,7 +53,10 @@ class ItemTile extends StatelessWidget {
               backgroundColor: theme.colorScheme.primary,
               child: Icon(Icons.check, color: theme.colorScheme.onPrimary),
             )
-          : ItemThumbnail(item: item),
+          : GarmentHero(
+              id: item.id,
+              child: ItemThumbnail(item: item),
+            ),
       title: Text(
         item.displayName,
         maxLines: 1,

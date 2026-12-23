@@ -107,6 +107,8 @@ void main() {
           ),
         ),
       );
+      // The ring draws itself in and out.
+      await tester.pumpAndSettle();
       return find
           .descendant(
             of: find.byType(GarmentWell),

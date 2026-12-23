@@ -20,6 +20,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/photo_viewer.dart';
 import 'outfit_picture.dart';
 
@@ -139,13 +140,19 @@ class _Piece extends StatelessWidget {
   final WardrobeItem item;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: () => _open(context, item),
-    child: EnlargeOnTap(
-      item: item,
-      onLongPress: true,
-      // Bare on the shared ground, so the outfit reads as one picture.
-      child: ItemThumbnail(item: item, size: double.infinity, backdrop: false),
+  Widget build(BuildContext context) => Pressable(
+    child: GestureDetector(
+      onTap: () => _open(context, item),
+      child: EnlargeOnTap(
+        item: item,
+        onLongPress: true,
+        // Bare on the shared ground, so the outfit reads as one picture.
+        child: ItemThumbnail(
+          item: item,
+          size: double.infinity,
+          backdrop: false,
+        ),
+      ),
     ),
   );
 }

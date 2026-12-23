@@ -321,7 +321,9 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, initialLocation: '/settings');
-      await tester.ensureVisible(find.text('Reminders'));
+      // Tall enough that the list builds all three groups at once.
+      tester.view.physicalSize = const Size(1000, 5000);
+      await tester.pumpAndSettle();
 
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
 

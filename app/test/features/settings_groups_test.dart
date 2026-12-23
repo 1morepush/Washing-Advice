@@ -70,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('has eight groups, in the order a person reaches for them', (
+  testWidgets('has every group, in the order a person reaches for them', (
     tester,
   ) async {
     // Tall enough to lay every group out at once: the list builds lazily.
@@ -79,6 +79,7 @@ void main() {
     final groups = <String>[];
     for (final title in [
       'Appearance',
+      'Layout',
       'Washing and drying',
       'Reminders',
       'Weather',

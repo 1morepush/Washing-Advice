@@ -39,6 +39,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
+import '../widgets/motion.dart';
+import 'look.dart';
+
 /// The typeface, bundled under `assets/fonts` for every platform (nothing is
 /// fetched at run time). Weights 400, 600, 700 and 800 are shipped; anything
 /// else is drawn from the nearest.
@@ -78,7 +81,11 @@ class _Palette {
     required this.onErrorContainer,
     required this.cardShadow,
     required this.cardHairline,
+    this.hue = Accent.blue,
   });
+
+  /// Which accent these tokens are in.
+  final Accent hue;
 
   final Brightness brightness;
   final Color bg, card, surface2, well;
@@ -126,11 +133,61 @@ class _Palette {
     scrim: const Color(0xFF000000),
     inverseSurface: ink,
     onInverseSurface: bg,
+    // For words on a snackbar, whose ground is the other mode's.
     inversePrimary: brightness == Brightness.light
-        ? const Color(0xFF6CB6F5)
-        : const Color(0xFF1E73C8),
+        ? hue.onDark
+        : hue == Accent.blue
+        ? hue.onLight
+        : Color.lerp(hue.onLight, const Color(0xFF000000), 0.12)!,
     surfaceTint: Colors.transparent,
   );
+
+  /// These tokens with [accent] in place of the blue they were drawn in.
+  ///
+  /// Blue is the design as signed off and is returned untouched. The others are
+  /// worked out from their one fill, and `theme_test.dart` holds each of them,
+  /// in every mode, to the contrast the blue was chosen for.
+  _Palette dressed(Accent accent) {
+    if (accent == Accent.blue) return this;
+    Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+    const black = Color(0xFF000000), white = Color(0xFFFFFFFF);
+    final light = brightness == Brightness.light;
+    final fill = light ? accent.onLight : accent.onDark;
+    final onFill = light ? white : mix(fill, black, 0.85);
+    final soft = light ? mix(card, fill, 0.15) : mix(bg, fill, 0.2);
+    final icon = light ? mix(fill, black, 0.3) : mix(fill, white, 0.35);
+    return _Palette(
+      brightness: brightness,
+      bg: bg,
+      card: card,
+      surface2: surface2,
+      well: well,
+      ink: ink,
+      muted: muted,
+      line: line,
+      lineSoft: lineSoft,
+      accent: fill,
+      onAccent: onFill,
+      accentSoft: soft,
+      navIcon: icon,
+      basket: basket,
+      onBasket: onBasket,
+      wash: wash,
+      onWash: onWash,
+      dry: dry,
+      onDry: onDry,
+      warnBg: warnBg,
+      warnInk: warnInk,
+      garmentEdge: garmentEdge,
+      error: error,
+      onError: onError,
+      errorContainer: errorContainer,
+      onErrorContainer: onErrorContainer,
+      cardShadow: cardShadow,
+      cardHairline: cardHairline,
+      hue: accent,
+    );
+  }
 
   RinseShape get shape => RinseShape(
     cardRadius: 22,
@@ -149,8 +206,11 @@ class _Palette {
   /// accent take this deeper blue (5.3:1 on the ground, 5.8:1 on a card, 4.9:1
   /// on a tonal fill). Fills, rings and indicators keep [accent]; Dark and
   /// AMOLED are already above 6:1 and use it unchanged.
-  Color get textAccent =>
-      brightness == Brightness.light ? const Color(0xFF1A66B3) : accent;
+  Color get textAccent => brightness == Brightness.dark
+      ? accent
+      : hue == Accent.blue
+      ? const Color(0xFF1A66B3)
+      : Color.lerp(accent, const Color(0xFF000000), 0.12)!;
 
   LaundryStageColors get stages => LaundryStageColors(
     basket: basket,
@@ -290,8 +350,11 @@ enum Appearance {
   /// Not just `AppTheme.dark()` at each call site: [system] still needs the
   /// ordinary dark for a phone that is in dark mode, and only [amoled] swaps it.
   /// Two app roots that each remembered that would eventually disagree.
-  ThemeData get darkTheme =>
-      this == Appearance.amoled ? AppTheme.amoled() : AppTheme.dark();
+  ThemeData get darkTheme => darkThemeFor(const Look());
+
+  /// [darkTheme] in the person's own colour and corners.
+  ThemeData darkThemeFor(Look look) =>
+      this == Appearance.amoled ? AppTheme.amoled(look) : AppTheme.dark(look);
 
   /// The surface this choice lays under a phone in light mode and under a phone
   /// in dark mode: the same colour for both, unless the phone decides.
@@ -313,9 +376,11 @@ enum Appearance {
 }
 
 abstract final class AppTheme {
-  static ThemeData light() => _build(_lightPalette);
+  static ThemeData light([Look look = const Look()]) =>
+      _build(_lightPalette, look);
 
-  static ThemeData dark() => _build(_darkPalette);
+  static ThemeData dark([Look look = const Look()]) =>
+      _build(_darkPalette, look);
 
   /// Dark, on true black.
   ///
@@ -328,11 +393,16 @@ abstract final class AppTheme {
   /// hairline, a chip likewise. What does need a fill (an input, a segmented
   /// control) gets a near-black one. Text is a soft white, not `#FFFFFF`, which
   /// on black is glare without being easier to read.
-  static ThemeData amoled() => _build(_amoledPalette);
+  static ThemeData amoled([Look look = const Look()]) =>
+      _build(_amoledPalette, look);
 
-  static ThemeData _build(_Palette p) {
+  static ThemeData _build(_Palette drawn, Look look) {
+    final p = drawn.dressed(look.accent);
     final scheme = p.scheme;
-    final shape = p.shape;
+    final shape = p.shape.copyWith(
+      cardRadius: p.shape.cardRadius * look.corners.scale,
+      tileRadius: p.shape.tileRadius * look.corners.scale,
+    );
     const pill = StadiumBorder();
     final cardShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(shape.cardRadius),
@@ -364,6 +434,12 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: scheme.surface,
       canvasColor: scheme.surface,
       extensions: [shape, p.stages],
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          ...const PageTransitionsTheme().builders,
+          TargetPlatform.iOS: const CalmCupertinoTransitions(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,

@@ -15,6 +15,7 @@ import '../../../core/theme.dart';
 import '../../../widgets/garment_glyph.dart';
 import '../../../widgets/rinse_kit.dart';
 import '../../../widgets/stored_image.dart';
+import '../../../widgets/one_finger_drags.dart';
 import 'edit_session.dart';
 import 'photo_actions.dart';
 
@@ -138,6 +139,7 @@ class _ListingPhotoPagerState extends State<ListingPhotoPager> {
             key: ValueKey(photos[index].uri),
             photo: photos[index],
             type: widget.type,
+            pages: _pages,
           ),
         ),
         bottomNavigationBar: SafeArea(
@@ -172,9 +174,15 @@ class _ListingPhotoPagerState extends State<ListingPhotoPager> {
 /// a swipe to the next page, and an [InteractiveViewer] that always took drags
 /// would leave the pager unable to turn.
 class _ZoomablePhoto extends StatefulWidget {
-  const _ZoomablePhoto({required this.photo, required this.type, super.key});
+  const _ZoomablePhoto({
+    required this.photo,
+    required this.type,
+    required this.pages,
+    super.key,
+  });
 
   final ListingPhoto photo;
+  final PageController pages;
   final ItemType type;
 
   @override
@@ -205,12 +213,16 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
     transformationController: _transform,
     maxScale: 4,
     panEnabled: _zoomed,
-    child: SizedBox.expand(
-      child: StoredImage(
-        uri: widget.photo.uri,
-        fit: BoxFit.contain,
-        fallback: PhotoSilhouette(type: widget.type),
-        semanticLabel: '${widget.photo.shot.label} photo',
+    child: OneFingerDrags(
+      enabled: !_zoomed,
+      pages: widget.pages,
+      child: SizedBox.expand(
+        child: StoredImage(
+          uri: widget.photo.uri,
+          fit: BoxFit.contain,
+          fallback: PhotoSilhouette(type: widget.type),
+          semanticLabel: '${widget.photo.shot.label} photo',
+        ),
       ),
     ),
   );

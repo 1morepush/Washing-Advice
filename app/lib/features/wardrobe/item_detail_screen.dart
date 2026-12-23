@@ -52,7 +52,19 @@ class ItemDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final item = ref.watch(itemProvider(id));
+    final read = ref.watch(itemProvider(id));
+    // The page opens on what the wardrobe already holds while its own read is
+    // on the way, so it arrives as the garment and not as a spinner, and the
+    // picture has somewhere to travel to. A read that failed or found nothing
+    // still says so.
+    final known = read.isLoading && !read.hasValue
+        ? ref
+              .read(ownedItemsProvider)
+              .valueOrNull
+              ?.where((item) => item.id == id)
+              .firstOrNull
+        : null;
+    final item = known == null ? read : AsyncData<WardrobeItem?>(known);
 
     return Scaffold(
       appBar: AppBar(

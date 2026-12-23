@@ -28,6 +28,8 @@ import '../core/theme.dart';
 import '../data/images/image_store.dart';
 import 'back_navigation.dart';
 import 'garment_glyph.dart';
+import 'motion.dart';
+import 'one_finger_drags.dart';
 
 /// "Uniqlo · Sweater": what the garment is, built only from what is recorded,
 /// so a garment with no brand reads just "Sweater". Shared by the garment
@@ -162,7 +164,8 @@ Page<void> photoViewerPage(
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
-    opaque: true,
+    // See-through, so that pulling the picture away shows what is under it.
+    opaque: false,
     fullscreenDialog: true,
     transitionDuration: instant
         ? Duration.zero
@@ -170,8 +173,25 @@ Page<void> photoViewerPage(
     reverseTransitionDuration: instant
         ? Duration.zero
         : const Duration(milliseconds: 140),
-    transitionsBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
+    transitionsBuilder: (_, animation, _, child) {
+      // Already swiped away by the browser: nothing left to fade.
+      if (BrowserBack.instance.value &&
+          animation.status == AnimationStatus.reverse) {
+        return const SizedBox.shrink();
+      }
+      return FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: animation.drive(
+            Tween(
+              begin: 0.94,
+              end: 1.0,
+            ).chain(CurveTween(curve: Curves.easeOutCubic)),
+          ),
+          child: child,
+        ),
+      );
+    },
   );
 }
 
@@ -351,7 +371,8 @@ class _PhotoViewer extends ConsumerStatefulWidget {
   ConsumerState<_PhotoViewer> createState() => _PhotoViewerState();
 }
 
-class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
+class _PhotoViewerState extends ConsumerState<_PhotoViewer>
+    with SingleTickerProviderStateMixin {
   late final List<ItemPhoto> _photos = widget.item.photos.photos;
   late final PageController _pages;
   final Map<int, TransformationController> _controllers = {};
@@ -359,6 +380,12 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
   final Map<int, Size> _viewports = {};
   final GlobalKey _pageAreaKey = GlobalKey();
   Offset _doubleTapAt = Offset.zero;
+
+  /// How far the picture has been pulled up or down, in pixels.
+  late final AnimationController _pull = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
   late int _page;
   double _scale = 1;
 
@@ -372,6 +399,7 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
   @override
   void dispose() {
     _pages.dispose();
+    _pull.dispose();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -401,15 +429,46 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
       _page = index;
       _scale = 1;
     });
-    // The address follows the photograph, replacing rather than adding, so a
-    // reload lands on this one and Back still leaves the viewer in one step.
+  }
+
+  late int _addressed = widget.initialPage;
+
+  /// The address follows the photograph, replacing rather than adding, so a
+  /// reload lands on this one and Back still leaves the viewer in one step.
+  ///
+  /// Once the page has come to rest, not as it passes halfway: replacing the
+  /// route rebuilds the viewer, and doing that under a moving finger is a
+  /// stutter in the middle of every swipe.
+  bool _onPagesSettled(ScrollEndNotification notification) {
+    if (notification.depth != 0 || _page == _addressed) return false;
+    _addressed = _page;
     GoRouter.maybeOf(context)?.replace(
       photoViewerLocation(
         widget.item.id,
-        page: index,
+        page: _page,
         offerOpen: widget.offerOpen,
       ),
     );
+    return false;
+  }
+
+  /// Let go after a pull: far or fast enough closes, otherwise it springs back.
+  void _onPullEnd(double speed) {
+    final flungOn = speed.abs() > 700 && speed.sign == _pull.value.sign;
+    if (_pull.value.abs() > 120 || flungOn) return _close();
+    _letGo();
+  }
+
+  void _letGo() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pull.value = 0;
+    } else {
+      _pull.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _goTo(int index) {
@@ -499,6 +558,31 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
     _close();
   }
 
+  /// Moves [child] with the pull.
+  Widget _pulled(Widget child) => AnimatedBuilder(
+    animation: _pull,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, _pull.value),
+      child: Transform.scale(
+        scale: 1 - (_pull.value.abs() / 2000).clamp(0.0, 0.15),
+        child: child,
+      ),
+    ),
+    child: child,
+  );
+
+  /// One finger on a whole picture: sideways for the next one, up or down to
+  /// pull it off the screen.
+  Widget _fingers(Widget child) => OneFingerDrags(
+    enabled: !_zoomed,
+    pages: _photos.length > 1 ? _pages : null,
+    onPullStart: _pull.stop,
+    onPull: (by) => _pull.value += by,
+    onPullEnd: _onPullEnd,
+    onPullCancel: _letGo,
+    child: child,
+  );
+
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
@@ -517,9 +601,17 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
       },
       child: Focus(
         autofocus: true,
-        child: Scaffold(
-          backgroundColor: _ground,
-          body: GestureDetector(
+        child: AnimatedBuilder(
+          animation: _pull,
+          // The ground thins as the picture is pulled off it, which is what
+          // says that letting go here will close it.
+          builder: (context, child) => Scaffold(
+            backgroundColor: _ground.withValues(
+              alpha: 1 - (_pull.value.abs() / 500).clamp(0.0, 0.6),
+            ),
+            body: child,
+          ),
+          child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: _onTapUp,
             child: SafeArea(
@@ -561,42 +653,48 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
                   ),
                   Expanded(
                     child: hasPhotos
-                        ? GestureDetector(
-                            key: _pageAreaKey,
-                            // Tap and double-tap on one detector: a tap waits
-                            // out the double-tap window only here, where a
-                            // second tap is possible, and not on the buttons.
-                            onTapUp: _onTapUp,
-                            onDoubleTapDown: (details) =>
-                                _doubleTapAt = details.globalPosition,
-                            onDoubleTap: _onDoubleTap,
-                            child: ScrollConfiguration(
-                              // A mouse can drag between pictures too; the
-                              // default leaves that to touch.
-                              behavior: ScrollConfiguration.of(context)
-                                  .copyWith(
-                                    dragDevices: PointerDeviceKind.values
-                                        .toSet(),
+                        ? _pulled(
+                            GestureDetector(
+                              key: _pageAreaKey,
+                              // Tap and double-tap on one detector: a tap waits
+                              // out the double-tap window only here, where a
+                              // second tap is possible, and not on the buttons.
+                              onTapUp: _onTapUp,
+                              onDoubleTapDown: (details) =>
+                                  _doubleTapAt = details.globalPosition,
+                              onDoubleTap: _onDoubleTap,
+                              child: ScrollConfiguration(
+                                // A mouse can drag between pictures too; the
+                                // default leaves that to touch.
+                                behavior: ScrollConfiguration.of(context)
+                                    .copyWith(
+                                      dragDevices: PointerDeviceKind.values
+                                          .toSet(),
+                                    ),
+                                child: NotificationListener<ScrollEndNotification>(
+                                  onNotification: _onPagesSettled,
+                                  child: PageView.builder(
+                                    controller: _pages,
+                                    itemCount: _photos.length,
+                                    onPageChanged: _onPageChanged,
+                                    // Zoomed in, a drag pans the picture; paging
+                                    // waits until it is whole again.
+                                    physics: _zoomed
+                                        ? const NeverScrollableScrollPhysics()
+                                        : null,
+                                    itemBuilder: (_, index) => _PhotoPage(
+                                      item: item,
+                                      photo: _photos[index],
+                                      controller: _controllerFor(index),
+                                      fingers: _fingers,
+                                      imageKey: _imageKeys.putIfAbsent(
+                                        index,
+                                        GlobalKey.new,
+                                      ),
+                                      onViewport: (size) =>
+                                          _viewports[index] = size,
+                                    ),
                                   ),
-                              child: PageView.builder(
-                                controller: _pages,
-                                itemCount: _photos.length,
-                                onPageChanged: _onPageChanged,
-                                // Zoomed in, a drag pans the picture; paging
-                                // waits until it is whole again.
-                                physics: _zoomed
-                                    ? const NeverScrollableScrollPhysics()
-                                    : null,
-                                itemBuilder: (_, index) => _PhotoPage(
-                                  item: item,
-                                  photo: _photos[index],
-                                  controller: _controllerFor(index),
-                                  imageKey: _imageKeys.putIfAbsent(
-                                    index,
-                                    GlobalKey.new,
-                                  ),
-                                  onViewport: (size) =>
-                                      _viewports[index] = size,
                                 ),
                               ),
                             ),
@@ -733,12 +831,13 @@ class _PageDots extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < count; i++)
-            Container(
-              width: 8,
+            AnimatedContainer(
+              duration: motion(context, quick),
+              width: i == current ? 18 : 8,
               height: 8,
               margin: const EdgeInsets.symmetric(horizontal: 3),
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(4),
                 color: i == current ? _ink : const Color(0x55FFFFFF),
               ),
             ),
@@ -756,6 +855,7 @@ class _PhotoPage extends StatelessWidget {
     required this.controller,
     required this.imageKey,
     required this.onViewport,
+    required this.fingers,
   });
 
   final WardrobeItem item;
@@ -763,6 +863,9 @@ class _PhotoPage extends StatelessWidget {
   final TransformationController controller;
   final GlobalKey imageKey;
   final void Function(Size) onViewport;
+
+  /// Wraps what is inside the zoom with the one-finger gestures.
+  final Widget Function(Widget child) fingers;
 
   @override
   Widget build(BuildContext context) {
@@ -785,15 +888,17 @@ class _PhotoPage extends StatelessWidget {
             transformationController: controller,
             minScale: photoViewerMinScale,
             maxScale: photoViewerMaxScale,
-            child: SizedBox.fromSize(
-              size: viewport,
-              child: Center(
-                child: _PhotoSource(
-                  item: item,
-                  candidates: candidates,
-                  index: 0,
-                  viewport: viewport,
-                  imageKey: imageKey,
+            child: fingers(
+              SizedBox.fromSize(
+                size: viewport,
+                child: Center(
+                  child: _PhotoSource(
+                    item: item,
+                    candidates: candidates,
+                    index: 0,
+                    viewport: viewport,
+                    imageKey: imageKey,
+                  ),
                 ),
               ),
             ),
@@ -976,9 +1081,17 @@ class _Loading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Loading photo',
-    child: const SizedBox.square(
-      dimension: 32,
-      child: CircularProgressIndicator(strokeWidth: 3, color: _ink),
+    // Held back a moment: most photographs are here within a few frames, and a
+    // spinner that flashes past looks like a fault.
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: const Interval(0.6, 1),
+      builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+      child: const SizedBox.square(
+        dimension: 32,
+        child: CircularProgressIndicator(strokeWidth: 3, color: _ink),
+      ),
     ),
   );
 }

@@ -15,6 +15,7 @@ import '../../data/api/ai_gateway.dart';
 import '../backup/backup_section.dart';
 import '../sync/sync_section.dart';
 import 'appearance_section.dart';
+import 'look_section.dart';
 import 'cutouts_section.dart';
 import 'earlier_versions_section.dart';
 import 'machine_section.dart';
@@ -110,8 +111,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: 'Appearance',
             value: appearanceValue(ref.watch(appearanceProvider)),
             info: appearanceInfo,
-            children: const [AppearanceSection()],
+            children: const [AppearanceSection(), LookSection()],
           ),
+
+          const SettingsGroup(title: 'Layout', children: [LayoutSection()]),
 
           SettingsGroup(
             title: 'Washing and drying',

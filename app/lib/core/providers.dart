@@ -29,6 +29,7 @@ import '../data/drift/drift_wardrobe_repository.dart';
 import '../data/images/image_store.dart';
 import '../features/weather/weather_providers.dart';
 import 'link_opener.dart';
+import 'look.dart';
 import 'settings.dart';
 
 /// The open database.
@@ -67,7 +68,9 @@ final wardrobeQueryProvider = StateProvider<WardrobeQuery>(
 enum WardrobeView { grid, list }
 
 final wardrobeViewProvider = StateProvider<WardrobeView>(
-  (ref) => WardrobeView.grid,
+  (ref) => ref.watch(lookProvider.select((look) => look.listView))
+      ? WardrobeView.list
+      : WardrobeView.grid,
 );
 
 /// The items matching the current query, kept live.

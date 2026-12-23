@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
+import '../../core/look.dart';
 import '../../core/providers.dart';
 import '../../data/backup/backup_files_port.dart';
 import '../../core/settings.dart';
@@ -248,6 +249,7 @@ class BackupController extends StateNotifier<BackupState> {
   void _refreshAfterRestore() {
     final settings = _ref.read(settingsStoreProvider);
     _ref.read(appearanceProvider.notifier).state = settings.appearance;
+    _ref.read(lookProvider.notifier).state = settings.look;
     _ref.read(splitDryingProvider.notifier).state = settings.splitDrying;
     _ref.read(separateWashingProvider.notifier).state =
         settings.separateWashing;

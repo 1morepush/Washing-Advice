@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../widgets/care_symbol.dart';
 import '../../widgets/confidence_chip.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/photo_viewer.dart';
 import '../history/wear_recorder.dart';
 import '../laundry/laundry_controller.dart';
@@ -568,7 +569,10 @@ class _Hero extends StatelessWidget {
     child: EnlargeOnTap(
       item: item,
       offerOpen: false,
-      child: ItemThumbnail(item: item, size: 176, backdrop: false),
+      child: GarmentHero(
+        id: item.id,
+        child: ItemThumbnail(item: item, size: 176, backdrop: false),
+      ),
     ),
   );
 }

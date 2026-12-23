@@ -16,6 +16,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../../core/theme.dart';
 import '../../../widgets/item_thumbnail.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/rinse_kit.dart';
 
 class ItemCard extends StatelessWidget {
@@ -66,86 +67,97 @@ class ItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      borderRadius: context.rinse.tileBorderRadius,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            // The ring is drawn over the tile rather than a badge laid on it:
-            // a cell is mostly picture, and a tick competes with the two
-            // badges that are already there for care labels and favourites.
-            child: GarmentWell(
-              selected: selected,
-              color: Colors.transparent,
-              child: Stack(
-                fit: StackFit.expand,
+    return Pressable(
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: context.rinse.tileBorderRadius,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              // The ring is drawn over the tile rather than a badge laid on it:
+              // a cell is mostly picture, and a tick competes with the two
+              // badges that are already there for care labels and favourites.
+              child: GarmentWell(
+                selected: selected,
+                color: Colors.transparent,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GarmentHero(
+                      id: item.id,
+                      tile: ItemThumbnail.tileFor(context, item),
+                      child: ItemThumbnail(item: item, size: double.infinity),
+                    ),
+                    // Overlaid rather than given their own row: the picture is
+                    // what the grid is for, and a badge strip under every tile
+                    // would take that space from all of them to serve a few.
+                    // Top left, because the care and favourite badges already
+                    // own the right corner and a count that moved depending on
+                    // what else was true would be hard to find twice.
+                    if (copies > 1)
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: CountBadge('×$copies'),
+                      ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Row(
+                        children: [
+                          if (item.needsCareTagScan)
+                            Icon(
+                              Icons.document_scanner_outlined,
+                              size: 18,
+                              color: theme.colorScheme.tertiary,
+                            ),
+                          if (item.isFavorite)
+                            Icon(
+                              Icons.star,
+                              size: 18,
+                              color: theme.colorScheme.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              height: captionHeight(context),
+              padding: const EdgeInsets.fromLTRB(4, _captionGap, 4, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ItemThumbnail(item: item, size: double.infinity),
-                  // Overlaid rather than given their own row: the picture is
-                  // what the grid is for, and a badge strip under every tile
-                  // would take that space from all of them to serve a few.
-                  // Top left, because the care and favourite badges already
-                  // own the right corner and a count that moved depending on
-                  // what else was true would be hard to find twice.
-                  if (copies > 1)
-                    Positioned(top: 6, left: 6, child: CountBadge('×$copies')),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Row(
-                      children: [
-                        if (item.needsCareTagScan)
-                          Icon(
-                            Icons.document_scanner_outlined,
-                            size: 18,
-                            color: theme.colorScheme.tertiary,
-                          ),
-                        if (item.isFavorite)
-                          Icon(
-                            Icons.star,
-                            size: 18,
-                            color: theme.colorScheme.primary,
-                          ),
-                      ],
+                  Text(
+                    item.displayName,
+                    // Three across a phone leaves each about fourteen letters,
+                    // and "Cream silk blou…" is not a name.
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    // The type, not the full composition. A grid cell has room
+                    // for one line, and "Sweater" identifies the thing while
+                    // "78% Cotton, 20% Polyester, 2% Elastane" truncates to
+                    // "78% Cotton, 20% Poly…" and identifies nothing.
+                    item.type.value.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          Container(
-            height: captionHeight(context),
-            padding: const EdgeInsets.fromLTRB(4, _captionGap, 4, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.displayName,
-                  // Three across a phone leaves each about fourteen letters,
-                  // and "Cream silk blou…" is not a name.
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall,
-                ),
-                Text(
-                  // The type, not the full composition. A grid cell has room
-                  // for one line, and "Sweater" identifies the thing while
-                  // "78% Cotton, 20% Polyester, 2% Elastane" truncates to
-                  // "78% Cotton, 20% Poly…" and identifies nothing.
-                  item.type.value.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -64,6 +64,10 @@ It runs with no API key and no account. [Jump to running it](#running-it).
 |---|---|---|---|
 | ![List view](app/docs/screenshots/wardrobe-list.png) | ![Wardrobe in dark mode](app/docs/screenshots/wardrobe-dark.png) | ![Item detail in dark mode](app/docs/screenshots/item-detail-dark.png) | ![Insights in dark mode](app/docs/screenshots/insights-dark.png) |
 
+| Sell | A listing | What you wore | One day of it |
+|---|---|---|---|
+| ![Sell](app/docs/screenshots/sell.png) | ![Listing editor](app/docs/screenshots/listing-editor.png) | ![Calendar](app/docs/screenshots/calendar.png) | ![A day in the calendar](app/docs/screenshots/calendar-day.png) |
+
 These are captures of the real app — a web build of `app/lib/main_demo.dart`,
 which is the shipping code with storage, the camera and the backend
 substituted. Not mock-ups. `app/tool/screenshots.mjs` drives them, so every
@@ -371,7 +375,8 @@ Basket, where the washing is.
 Garments are shown by their pictures, and a picture is something to look at:
 tap one in a load, in a stage list or at the top of its page and it opens full
 screen, as photographed rather than as cut out. Pinch or double-tap to zoom,
-swipe for its other photos, and **Open garment** takes you to its page. Where a
+swipe for its other photos, pull it up or down to put it away, and **Open
+garment** takes you to its page. Where a
 tap already does something (an outfit's pieces open the garment, *What did you
 wear today?* picks it) a long-press enlarges instead.
 
@@ -806,6 +811,14 @@ true black, which an OLED screen draws by switching those pixels off — or leav
 it on Match phone, the default, which follows your phone as the app always has.
 All three share one look — soft cards, rounded Nunito type, no outlines (AMOLED
 uses a thin hairline instead, since a fill that close to black holds no shape).
+
+The rest is yours to change, and changes as you tap it. Under **Appearance**:
+one of six accent colours, round, soft or square corners, and larger words on
+top of the phone's own text size. Under **Layout**: the size of the wardrobe's
+pictures or a list instead, the place the app opens on, and whether Laundry,
+Outfits and Sell sit on the bottom bar or under More. The stage colours do not
+change, because they mean something. Your choices travel in a backup, and **Put
+it all back** undoes the lot.
 
 **Garments without a photograph** are drawn as a silhouette of what they are (a
 jumper, trousers, a sock) in their own colour, so six pairs of grey shorts are
@@ -1391,9 +1404,9 @@ A few decisions worth reading about:
 
 | # | Scope | Status |
 |---|---|---|
-| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1300 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1681 tests |
-| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2137 app tests |
+| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1349 core tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1808 tests |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2282 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
 | 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |
@@ -1424,8 +1437,19 @@ A few decisions worth reading about:
 | 28 | The Rinse look: soft cards without outlines, rounded Nunito type, garment silhouettes and washing symbols, stage colours for Laundry, quick filters on the Wardrobe, in Light, Dark and AMOLED | **Done** |
 | 29 | A garment's picture enlarges on tap, with pinch and double-tap zoom, paging through its other photos, and a way on to the garment | **Done** |
 | 30 | Selling on Depop: a Sell tab that writes a listing from photographs or a garment, prices it from a search it can cite, and keeps drafts, listed and sold with what fees leave; Ask moves under More | **Done** |
+| 31 | The whole wardrobe saved to one file, photographs included, and brought back | **Done** |
+| 32 | Outfit ideas that dress for the weather, and a calendar of what was worn | **Done** |
+| 33 | Clothes added from a photo of somebody wearing them | **Done** |
+| 34 | A way back to an earlier version when a new one misbehaves | **Done** |
+| 35 | Posting on Depop: the listing set out box by box, ready to copy; Sell kept apart from the wardrobe | **Done** |
+| 36 | Cutouts made on the phone, old ones redone, and the best day to wash | **Done** |
+| 37 | Seasonal swap, outfit pictures, and when the washing will be dry | **Done** |
+| 38 | Undo for logged wears and laundry moves | **Done** |
+| 39 | Outfit ideas that learn occasions from what is worn, and judge pattern and texture; nearly every washing symbol drawn; Outfits opens on the outfit | **Done** |
+| 40 | Motion that answers a touch: a garment's picture travels to its page, photos flick and pull away, stage colours follow the finger; still under reduced motion | **Done** |
+| 41 | The app made your own: accent colour, corners, text size, picture size, opening place and what is on the bottom bar | **Done** |
 
-Released as `0.34.0 — Fold and Sold`; the app's own **Settings → What's new**
+Released as `0.47.0 — Made to Measure`; the app's own **Settings → What's new**
 carries the full list, and `app/lib/features/settings/patch_notes.dart` records
 which version digit moves for what.
 

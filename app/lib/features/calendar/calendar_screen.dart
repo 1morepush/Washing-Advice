@@ -51,6 +51,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       appBar: AppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Calendar'),
+        actions: [
+          IconButton(
+            tooltip: 'Plan the week',
+            onPressed: () => context.push('/plan'),
+            icon: const Icon(Icons.event_note_outlined),
+          ),
+        ],
       ),
       body: calendar.when(
         loading: () => const Center(child: CircularProgressIndicator()),

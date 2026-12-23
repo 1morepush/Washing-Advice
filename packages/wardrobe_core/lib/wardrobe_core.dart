@@ -49,6 +49,7 @@ export 'src/events/event_log.dart';
 export 'src/events/projections.dart';
 export 'src/events/wardrobe_event.dart';
 export 'src/events/wear_calendar.dart';
+export 'src/events/year_review.dart';
 // Laundry: sorting a pile into loads, and recording what was run.
 export 'src/laundry/drying_time.dart';
 export 'src/laundry/drying_weather.dart';
@@ -56,6 +57,7 @@ export 'src/laundry/model/laundry_load.dart';
 export 'src/laundry/model/laundry_record.dart';
 export 'src/laundry/sorting/laundry_sorter.dart';
 export 'src/laundry/sorting/separation_rules.dart';
+export 'src/laundry/wash_timer.dart';
 // Machines: profiles and translation into concrete settings.
 export 'src/machines/model/dryer_profile.dart';
 export 'src/machines/model/machine_setting.dart';
@@ -80,6 +82,7 @@ export 'src/outfits/surface_fit.dart';
 export 'src/outfits/wardrobe_gaps.dart';
 export 'src/outfits/weather.dart';
 export 'src/outfits/weather_fit.dart';
+export 'src/outfits/week_plan.dart';
 // Selling: listing a garment on Depop, and pricing it.
 export 'src/selling/depop.dart';
 export 'src/selling/depop_form.dart';
@@ -97,6 +100,8 @@ export 'src/shared/clock.dart';
 export 'src/shared/confidence.dart';
 export 'src/shared/feature_flags.dart';
 export 'src/shared/ids.dart';
+export 'src/shopping/link_words.dart';
+export 'src/shopping/purchase_check.dart';
 export 'src/sync/merge.dart';
 export 'src/sync/sync_engine.dart';
 // Vision: the contract the AI layer must satisfy.
@@ -105,6 +110,7 @@ export 'src/vision/vision_port.dart';
 export 'src/vision/worn_wire.dart';
 // Wardrobe: what the user owns.
 export 'src/wardrobe/analytics.dart';
+export 'src/wardrobe/color_family.dart';
 export 'src/wardrobe/condition_review.dart';
 export 'src/wardrobe/duplicates.dart';
 export 'src/wardrobe/in_memory_repository.dart';
@@ -118,5 +124,6 @@ export 'src/wardrobe/model/photo.dart';
 export 'src/wardrobe/model/relationship.dart';
 export 'src/wardrobe/model/wardrobe_item.dart';
 export 'src/wardrobe/query.dart';
+export 'src/wardrobe/repairs.dart';
 export 'src/wardrobe/repository.dart';
 export 'src/wardrobe/seasonal_swap.dart';

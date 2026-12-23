@@ -31,11 +31,13 @@ import 'core/settings.dart';
 import 'core/theme.dart';
 import 'data/api/ai_gateway.dart';
 import 'data/api/scan_dto.dart';
+import 'data/api/shop_dto.dart';
 import 'data/api/stain_dto.dart';
 import 'data/capture/image_capture_source.dart';
 import 'data/images/memory_image_store.dart';
 import 'data/weather/fake_weather_source.dart';
 import 'data/weather/weather_models.dart';
+import 'features/laundry/wash_timers.dart';
 import 'features/weather/weather_providers.dart';
 import 'widgets/screen_insets_scope.dart';
 import 'widgets/text_size_scope.dart';
@@ -54,7 +56,7 @@ Future<void> main() async {
   //
   // Kept as well as saved: the sample listings point at these garments'
   // photographs, which exist only once the cutouts have been stored.
-  final wardrobe = await _withCutouts(_inPiles(_seed()), images);
+  final wardrobe = await _withCutouts(demoWardrobe(), images);
   await repository.saveAll(wardrobe);
 
   // A real settings store. The sync section reads it while building — which is
@@ -108,6 +110,7 @@ Future<void> main() async {
         ),
         settingsStoreProvider.overrideWithValue(settings),
         lookProvider.overrideWith((ref) => settings.look),
+        savedWashTimersProvider.overrideWithValue(settings.washTimers),
         // A canned place and forecast, so the Outfits tab shows its weather
         // line and reasons without the network. A cool, wet London day, in
         // Celsius whatever the browser's locale says.
@@ -305,6 +308,14 @@ class _CannedGateway extends AiGateway {
     }
     yield const StainDone();
   }
+
+  @override
+  Future<ShopReading?> readShopPage(Uri link) async => ShopReading(
+    garment: await scanGarment(const []),
+    name: 'Merino crew sweater',
+    price: 49.90,
+    currency: 'USD',
+  );
 
   @override
   Future<GarmentScanResult> scanGarment(List<ScanImage> images) async {
@@ -616,7 +627,30 @@ AiGateway demoGateway() => _CannedGateway();
 
 /// The demo wardrobe as the app opens on it, laundry piles included.
 @visibleForTesting
-List<WardrobeItem> demoWardrobe() => _inPiles(_seed());
+List<WardrobeItem> demoWardrobe() => _worn(_inPiles(_seed()));
+
+/// Two garments with something to mend, so that Repairs has something to say.
+List<WardrobeItem> _worn(List<WardrobeItem> items) {
+  const faults = {
+    'Olive field jacket': (WearType.brokenFastener, WearSeverity.moderate),
+    'Charcoal merino jumper': (WearType.pilling, WearSeverity.slight),
+  };
+  return [
+    for (final item in items)
+      if (faults[item.name] case (final type, final severity))
+        item.copyWith(
+          condition: ConditionAssessment([
+            WearObservation(
+              type: type,
+              severity: severity,
+              observedAt: DateTime.now(),
+            ),
+          ]),
+        )
+      else
+        item,
+  ];
+}
 
 /// A small wardrobe covering the cases the UI has to handle.
 ///

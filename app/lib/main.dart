@@ -29,6 +29,7 @@ import 'data/images/store_factory.dart';
 import 'data/notifications/local_nudges.dart';
 import 'data/notifications/nudges.dart';
 import 'features/laundry/evening_nudge.dart';
+import 'features/laundry/wash_timers.dart';
 import 'features/sell/listing_controller.dart';
 import 'widgets/motion.dart';
 import 'widgets/screen_insets_scope.dart';
@@ -112,6 +113,7 @@ Future<void> main() async {
       ...weatherSeedOverrides(settings),
       imageStoreProvider.overrideWithValue(images),
       nudgesProvider.overrideWithValue(nudges),
+      savedWashTimersProvider.overrideWithValue(settings.washTimers),
     ],
   );
 

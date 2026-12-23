@@ -8,6 +8,7 @@ library;
 import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
+import '../features/buy/buy_screen.dart';
 import '../features/calendar/calendar_day_screen.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/chat/chat_screen.dart';
@@ -19,6 +20,8 @@ import '../features/more/more_screen.dart';
 import '../features/outfits/outfits_screen.dart';
 import '../features/packing/packing_screen.dart';
 import '../features/pile/pile_screen.dart';
+import '../features/plan/week_plan_screen.dart';
+import '../features/repairs/repairs_screen.dart';
 import '../features/scan/bulk_screen.dart';
 import '../features/scan/care_tag_screen.dart';
 import '../features/scan/retake_screen.dart';
@@ -36,6 +39,7 @@ import '../features/wardrobe/edit_item_screen.dart';
 import '../features/wardrobe/item_detail_screen.dart';
 import '../features/wardrobe/mask_editor_screen.dart';
 import '../features/wardrobe/wardrobe_screen.dart';
+import '../features/year/year_screen.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/photo_viewer.dart';
 
@@ -85,7 +89,12 @@ GoRouter _router(String initialLocation) => GoRouter(
           routes: [
             GoRoute(
               path: '/laundry',
-              builder: (_, _) => const LaundryScreen(),
+              // The reminder that a wash is done opens on the pile it is in.
+              builder: (_, state) => LaundryScreen(
+                initialTab: state.uri.queryParameters['pile'] == 'washing'
+                    ? 1
+                    : 0,
+              ),
               routes: [
                 // A child of the laundry screen rather than a sibling, so that
                 // `go('/laundry/worn')` — which is how a tapped reminder
@@ -216,6 +225,10 @@ GoRouter _router(String initialLocation) => GoRouter(
         ),
       ],
     ),
+    GoRoute(path: '/buy', builder: (_, _) => const BuyScreen()),
+    GoRoute(path: '/plan', builder: (_, _) => const WeekPlanScreen()),
+    GoRoute(path: '/repairs', builder: (_, _) => const RepairsScreen()),
+    GoRoute(path: '/year', builder: (_, _) => const YearScreen()),
     GoRoute(path: '/insights', builder: (_, _) => const InsightsScreen()),
     GoRoute(path: '/swap', builder: (_, _) => const SeasonalSwapScreen()),
     GoRoute(path: '/scan', builder: (_, _) => const ScanScreen()),

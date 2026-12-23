@@ -28,6 +28,8 @@ import '../pile/widgets/load_card.dart';
 import 'dry_by_card.dart';
 import 'drying_days_card.dart';
 import 'laundry_controller.dart';
+import 'wash_timer_card.dart';
+import 'wash_timers.dart';
 import '../history/undo.dart';
 
 /// One tab, and the stage it shows.
@@ -65,6 +67,16 @@ class _LaundryScreenState extends ConsumerState<LaundryScreen>
   final _pillKeys = [for (final _ in _Pile.values) GlobalKey()];
   final _pillScroll = ScrollController();
   int? _revealed;
+
+  @override
+  void didUpdateWidget(LaundryScreen old) {
+    super.didUpdateWidget(old);
+    // The screen is kept alive under the bar, so a reminder that names a pile
+    // arrives here and not in a new screen.
+    if (widget.initialTab != old.initialTab) {
+      _tabs.animateTo(widget.initialTab);
+    }
+  }
 
   @override
   void initState() {
@@ -230,6 +242,7 @@ class _PileView extends ConsumerWidget {
                   _Empty(pile: pile)
                 else ...[
                   if (pile == _Pile.basket) const _Plan(),
+                  if (pile == _Pile.washing) const WashTimerCard(),
                   if (pile == _Pile.drying) DryByCard(items: data),
                   _Items(items: data, pile: pile),
                 ],
@@ -436,14 +449,23 @@ class _StartLoadState extends ConsumerState<_StartLoad> {
           onPressed: () {
             final laundry = ref.read(laundryControllerProvider);
             final count = widget.load.items.length;
+            final timers = ref.read(washTimersProvider.notifier);
+            final timer = timers.timerFor(widget.load);
+            final ready = 'Ready about ${clockTime(context, timer.doneAt)}.';
             withUndo(
               context,
               ids: [for (final item in widget.load.items) item.id],
-              action: () =>
-                  laundry.start(widget.load, followedRecommendation: _followed),
+              action: () async {
+                await laundry.start(
+                  widget.load,
+                  followedRecommendation: _followed,
+                );
+                await timers.add(timer);
+              },
+              alsoUndo: () => timers.remove(timer.id),
               message: count == 1
-                  ? '1 garment in the wash.'
-                  : '$count garments in the wash.',
+                  ? '1 garment in the wash. $ready'
+                  : '$count garments in the wash. $ready',
             );
           },
           icon: const Icon(Icons.local_laundry_service_outlined),

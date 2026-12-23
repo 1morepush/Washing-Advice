@@ -102,6 +102,27 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.48.0',
+    name: 'Ironed Out',
+    date: DateTime.utc(2026, 12, 23),
+    headline: 'Before you buy, before you wash, and the week ahead',
+    changes: [
+      'More, Should I buy this? Photograph something in a shop or paste a '
+          'link: see whether you own one like it, how many outfits it makes '
+          'and how fussy it is to wash.',
+      'Starting a load starts a timer, and the app says when to hang it up. '
+          'The installed app can remind you while it is closed; the web app '
+          'only while it is open.',
+      'More, Plan the week: put an outfit on each day with its weather, and be '
+          'told what to wash in time.',
+      'More, Repairs: everything that needs mending, with the steps to do it.',
+      'More, Year in review: what you wore most, your best value, your color '
+          'and what you forgot, with a picture to share.',
+      'A proper app icon. On an iPhone home screen, remove the app and add it '
+          'again to see it. Make a backup first.',
+    ],
+  ),
+  Release(
     version: '0.47.1',
     name: 'Back from the Wash',
     date: DateTime.utc(2026, 12, 23),

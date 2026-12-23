@@ -121,6 +121,13 @@ final patchNotes = <Release>[
       'On a wet day an outfit still says why its pieces go together, not only '
           'what the weather is doing.',
       'Wearing a day from the calendar again keeps what it was for.',
+      'Outfit ideas open on the outfit: one large picture laid out flat, full '
+          'names, and the weather said once instead of on every card. Occasion, '
+          'season and layers are together at the top.',
+      'A garment page shows each washing symbol beside its words once, and '
+          'only flags what the app is unsure about.',
+      'Clothes are drawn bigger in the wardrobe, and long names get a second '
+          'line.',
     ],
   ),
   Release(

@@ -133,16 +133,13 @@ void main() {
     expect(tester.getRect(find.byType(NavigationBar)).bottom, _screen.height);
   });
 
-  testWidgets('Outfits keeps its season row on the keyboard too', (
-    tester,
-  ) async {
+  testWidgets('Outfits keeps its filters above the keyboard', (tester) async {
     await open(tester, '/outfits');
     await showKeyboard(tester);
 
     expect(find.byType(NavigationBar), findsNothing);
     final bottom = tester.getRect(find.text('With a layer')).bottom;
     expect(bottom, lessThanOrEqualTo(top));
-    expect(top - bottom, lessThanOrEqualTo(40));
   });
 
   testWidgets('and the stylist note field is reachable above the keys', (

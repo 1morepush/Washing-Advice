@@ -95,8 +95,7 @@ void main() {
       await pump(tester, const ItemDetailScreen(id: itemId));
 
       expect(find.text('Dry cleaning'), findsOneWidget);
-      // Once in the row, once under its symbol.
-      expect(find.text('Do not dry clean'), findsNWidgets(2));
+      expect(find.text('Do not dry clean'), findsOneWidget);
     });
 
     testWidgets('names the solvent when the label states one', (tester) async {

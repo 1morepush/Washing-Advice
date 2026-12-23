@@ -38,6 +38,30 @@ class ItemCard extends StatelessWidget {
   /// How many identical garments this cell stands for.
   final int copies;
 
+  /// The height the words under the tile are given: two lines of name and one
+  /// of type, at the reader's text size.
+  ///
+  /// The same for every card whether or not its name needs both lines, so the
+  /// tiles in a row stay level.
+  static double captionHeight(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    double line(TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: 'Ag', style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    return (_captionGap + 2 * line(text.titleSmall) + line(text.bodySmall))
+        .ceilToDouble();
+  }
+
+  static const double _captionGap = 6;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -92,14 +116,17 @@ class ItemCard extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+          Container(
+            height: captionHeight(context),
+            padding: const EdgeInsets.fromLTRB(4, _captionGap, 4, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   item.displayName,
-                  maxLines: 1,
+                  // Three across a phone leaves each about fourteen letters,
+                  // and "Cream silk blou…" is not a name.
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall,
                 ),

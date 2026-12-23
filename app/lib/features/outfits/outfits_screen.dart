@@ -19,7 +19,6 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import 'outfit_controller.dart';
-import 'outfit_picture.dart';
 import 'outfit_pieces.dart';
 import 'outfit_source.dart';
 import 'saved_outfits.dart';
@@ -51,6 +50,7 @@ class OutfitsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final suggestions = ref.watch(outfitSuggestionsProvider);
     final request = ref.watch(outfitRequestProvider);
+    final shared = sharedWeatherReasons(suggestions.valueOrNull ?? const []);
 
     return DefaultTabController(
       length: OutfitsTab.values.length,
@@ -78,6 +78,14 @@ class OutfitsScreen extends ConsumerWidget {
                       .read(outfitRequestProvider.notifier)
                       .update((r) => _copy(r, occasion: occasion)),
                 ),
+                // Directly under the occasion: everything that shapes the ideas
+                // is in one place. Inside the Ideas tab, because none of it
+                // means anything for saved outfits.
+                _Options(
+                  request: request,
+                  onChanged: (updated) =>
+                      ref.read(outfitRequestProvider.notifier).state = updated,
+                ),
                 Expanded(
                   // Pull to refresh re-reads the weather; the ideas are
                   // recomputed from it. Without a city there is nothing to
@@ -92,7 +100,7 @@ class OutfitsScreen extends ConsumerWidget {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                       children: [
-                        const WeatherStrip(),
+                        WeatherStrip(reasons: shared),
                         const SourceHeader(OutfitSource.wardrobe),
                         ...suggestions.when(
                           loading: () => const [
@@ -121,24 +129,19 @@ class OutfitsScreen extends ConsumerWidget {
                                     _SuggestionCard(
                                       suggestion: suggestion,
                                       occasion: request.occasion,
+                                      alreadySaid: shared,
                                     ),
                                 ],
                         ),
+                        // After the outfits, not before them: worth knowing,
+                        // but not worth pushing the first outfit off a phone.
+                        const WeatherGaps(),
+                        const SourceCaption(OutfitSource.wardrobe),
                         const SizedBox(height: 16),
                         const StylistSection(),
                       ],
                     ),
                   ),
-                ),
-                // Inside the Ideas tab rather than in a bottomNavigationBar
-                // shared by both. Season and "with a layer" shape the ideas
-                // and mean nothing for saved outfits; leaving them under the
-                // Saved tab offered controls that quietly did nothing, which
-                // is worse than not offering them.
-                _Options(
-                  request: request,
-                  onChanged: (updated) =>
-                      ref.read(outfitRequestProvider.notifier).state = updated,
                 ),
               ],
             ),
@@ -149,6 +152,22 @@ class OutfitsScreen extends ConsumerWidget {
     );
   }
 }
+
+/// The weather reasons every one of [suggestions] gives, in order.
+///
+/// "Cool and rainy: a jacket and closed shoes" is about the day, not about an
+/// outfit, and on five cards running it is read once and skipped four times.
+/// Said once above them, it leaves each card the room for what is its own. A
+/// single suggestion keeps its reasons: there is nothing to repeat.
+@visibleForTesting
+List<String> sharedWeatherReasons(List<OutfitSuggestion> suggestions) =>
+    suggestions.length < 2
+    ? const []
+    : [
+        for (final reason in suggestions.first.weatherReasons)
+          if (suggestions.every((s) => s.weatherReasons.contains(reason)))
+            reason,
+      ];
 
 /// `OutfitRequest` has no `copyWith`, deliberately — it is a request, not an
 /// entity, and the core has no use for one. The screen does, so it lives here.
@@ -175,7 +194,7 @@ class _OccasionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 60,
+    height: 56,
     child: ListView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -197,14 +216,25 @@ class _OccasionBar extends StatelessWidget {
 }
 
 class _SuggestionCard extends ConsumerWidget {
-  const _SuggestionCard({required this.suggestion, required this.occasion});
+  const _SuggestionCard({
+    required this.suggestion,
+    required this.occasion,
+    required this.alreadySaid,
+  });
 
   final OutfitSuggestion suggestion;
   final Occasion occasion;
 
+  /// Weather reasons given once above the list, so not repeated here.
+  final List<String> alreadySaid;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final weather = [
+      for (final reason in suggestion.weatherReasons)
+        if (!alreadySaid.contains(reason)) reason,
+    ];
 
     return OutfitCard(
       source: OutfitSource.wardrobe,
@@ -212,8 +242,7 @@ class _SuggestionCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           OutfitPieces(items: suggestion.items),
-          if (suggestion.reasons.isNotEmpty ||
-              suggestion.weatherReasons.isNotEmpty) ...[
+          if (suggestion.reasons.isNotEmpty || weather.isNotEmpty) ...[
             const SizedBox(height: 14),
             Divider(height: 1, color: context.rinse.lineSoft),
             const SizedBox(height: 14),
@@ -221,10 +250,8 @@ class _SuggestionCard extends ConsumerWidget {
             // not yesterday. Two of each at most, so that a wet day cannot
             // push out why these pieces go together.
             for (final reason in [
-              ...suggestion.weatherReasons.take(2),
-              ...suggestion.reasons.take(
-                suggestion.weatherReasons.isEmpty ? 3 : 2,
-              ),
+              ...weather.take(2),
+              ...suggestion.reasons.take(weather.isEmpty ? 3 : 2),
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -232,7 +259,7 @@ class _SuggestionCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      suggestion.weatherReasons.contains(reason)
+                      weather.contains(reason)
                           ? Icons.wb_cloudy_outlined
                           : Icons.check_circle,
                       size: 18,
@@ -265,12 +292,6 @@ class _SuggestionCard extends ConsumerWidget {
                 // "I like this, keep it" is not "I am wearing it today", and
                 // collapsing them would make the wear count on a saved outfit
                 // mean nothing.
-                TextButton.icon(
-                  onPressed: () =>
-                      showOutfitPicture(context, items: suggestion.items),
-                  icon: const Icon(Icons.image_outlined, size: 18),
-                  label: const Text('Picture'),
-                ),
                 FilledButton.tonalIcon(
                   onPressed: () async {
                     final name = await askForOutfitName(
@@ -319,59 +340,65 @@ class _SuggestionCard extends ConsumerWidget {
   }
 }
 
-class _Options extends StatelessWidget {
+/// Season, layer and weather: the rest of what shapes the ideas.
+class _Options extends ConsumerWidget {
   const _Options({required this.request, required this.onChanged});
 
   final OutfitRequest request;
   final ValueChanged<OutfitRequest> onChanged;
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  static String _name(Season season) =>
+      season == Season.allSeason ? 'Any season' : season.label;
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<Season>(
-                initialValue: request.season,
-                // Without this the selected value keeps its natural width and
-                // overflows its own field once the chip beside it and larger
-                // system text have taken the room. Expanded lets it ellipsise
-                // instead, which is what the machine pickers already do.
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Season',
-                  isDense: true,
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SizedBox(
+    height: 48,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        for (final control in [
+          MenuAnchor(
+            menuChildren: [
+              for (final season in Season.values)
+                MenuItemButton(
+                  onPressed: () => onChanged(_copy(request, season: season)),
+                  child: Text(_name(season)),
                 ),
-                style: theme.textTheme.bodyMedium,
-                items: [
-                  for (final season in Season.values)
-                    DropdownMenuItem(
-                      value: season,
-                      child: Text(
-                        season == Season.allSeason ? 'Any' : season.label,
-                      ),
-                    ),
+            ],
+            builder: (context, menu, _) => ActionChip(
+              tooltip: 'Choose a season',
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_name(request.season)),
+                  const Icon(Icons.arrow_drop_down, size: 20),
                 ],
-                onChanged: (season) =>
-                    onChanged(_copy(request, season: season)),
               ),
+              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
             ),
-            const SizedBox(width: 16),
+          ),
+          FilterChip(
+            label: const Text('With a layer'),
+            selected: request.includeOuterwear,
+            onSelected: (on) => onChanged(_copy(request, includeOuterwear: on)),
+          ),
+          // Only when there is weather to ignore.
+          if (ref.watch(weatherViewProvider) is WeatherReady)
             FilterChip(
-              label: const Text('With a layer'),
-              selected: request.includeOuterwear,
+              label: const Text('Ignore the weather'),
+              selected: ref.watch(ignoreWeatherProvider),
               onSelected: (on) =>
-                  onChanged(_copy(request, includeOuterwear: on)),
+                  ref.read(ignoreWeatherProvider.notifier).state = on,
             ),
-          ],
-        ),
-      ),
-    );
-  }
+        ])
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Center(child: control),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Empty extends StatelessWidget {

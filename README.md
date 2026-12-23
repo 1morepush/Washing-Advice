@@ -613,8 +613,9 @@ in **Settings → Weather** (type it, pick it from the matches; no device locati
 is used) and the top of the tab shows one line — "London · 9–14°, feels 7° · rain
 likely this afternoon" — and the ideas are reordered by what the day asks for.
 Celsius or Fahrenheit (the default follows the phone's locale; US is °F), a
-switch turns it all off, and **Ignore the weather** shows the plain ideas
-without leaving the tab. Pull down, or **Refresh weather**, to re-read it.
+switch turns it all off, and **Ignore the weather**, beside the season, shows the
+plain ideas without leaving the tab. Pull down, or tap the refresh arrow, to
+re-read it.
 
 The rule is small and every step is visible, in `wardrobe_core`
 (`outfits/weather.dart`, `weather_fit.dart`). From the day's *feels-like*
@@ -630,7 +631,8 @@ and boots up in the rain, sandals and suede down. Pieces that are plainly wrong
 for the day are dropped when the wardrobe has something better, and kept when it
 does not, so a small wardrobe still gets an idea — plus a line saying what is
 missing ("No waterproof layer in your wardrobe"). Each idea carries its reason
-("Cold and rainy: a waterproof jacket and closed shoes").
+("Cold and rainy: a waterproof jacket and closed shoes"), said once above the
+list when it is true of all of them.
 
 What leaves the phone: the text you type into the city search, and the
 coordinates of the city you pick, which go to
@@ -723,7 +725,8 @@ Wardrobe offers it; **Not now** puts that away for two weeks.
 
 ### Make a picture of an outfit
 
-**Picture** on an outfit idea, or **Make a picture** on a saved one, lays the
+Every outfit idea is shown laid out flat. The share arrow on it, or **Make a
+picture** on a saved outfit, turns that into a picture: it lays the
 garments out flat (top above bottoms, shoes below, a jacket beside, small
 things down the side) on a plain light ground, using the cutouts, and saves it
 to Photos or sends it from the share sheet. A garment with no picture is drawn
@@ -807,7 +810,7 @@ uses a thin hairline instead, since a fill that close to black holds no shape).
 **Garments without a photograph** are drawn as a silhouette of what they are (a
 jumper, trousers, a sock) in their own colour, so six pairs of grey shorts are
 no longer the same grey disc. **Care instructions come with washing symbols**
-beside the words, on a garment's page, on each load and when you review a scan.
+beside the words: on a garment's page, on each load and when you review a scan.
 A symbol is only drawn when it says no more than the label allows: tumble drying
 shows one, two or three dots for low, medium and high heat, and a label that
 allows 35° shows the 30° tub. An instruction with no symbol is left to the

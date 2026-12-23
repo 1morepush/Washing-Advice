@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -114,6 +115,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ItemDetailScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a closed page is not left in the browser history', (
+    tester,
+  ) async {
+    await openApp(tester);
+    final told = <(String, bool)>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.navigation,
+      (call) async {
+        if (call.method == 'routeInformationUpdated') {
+          final route = call.arguments as Map<Object?, Object?>;
+          told.add((route['uri']! as String, route['replace']! as bool));
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        null,
+      ),
+    );
+
+    await tester.tap(find.text('Blue jumper').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laundry').last);
+    await tester.pumpAndSettle();
+
+    expect(told, [('/item/a', false), ('/', true), ('/laundry', false)]);
   });
 
   group('a picture that left the wardrobe is there again', () {

@@ -46,20 +46,32 @@ class ItemCard extends StatelessWidget {
   /// tiles in a row stay level.
   static double captionHeight(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    // Every card asks, on every build, and the answer only changes with the
+    // type or its size, so the measuring is done once for each.
+    final asked = (text.titleSmall, text.bodySmall, scaler);
+    if (_measured case (final last, final height) when last == asked) {
+      return height;
+    }
     double line(TextStyle? style) {
       final painter = TextPainter(
         text: TextSpan(text: 'Ag', style: style),
         textDirection: TextDirection.ltr,
-        textScaler: MediaQuery.textScalerOf(context),
+        textScaler: scaler,
       )..layout();
       final height = painter.height;
       painter.dispose();
       return height;
     }
 
-    return (_captionGap + 2 * line(text.titleSmall) + line(text.bodySmall))
-        .ceilToDouble();
+    final height =
+        (_captionGap + 2 * line(text.titleSmall) + line(text.bodySmall))
+            .ceilToDouble();
+    _measured = (asked, height);
+    return height;
   }
+
+  static ((TextStyle?, TextStyle?, TextScaler), double)? _measured;
 
   static const double _captionGap = 6;
 

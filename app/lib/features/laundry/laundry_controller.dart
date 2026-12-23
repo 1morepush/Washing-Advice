@@ -87,22 +87,27 @@ class LaundryController {
     final generator = _ref.read(idGeneratorProvider);
     final now = DateTime.now();
 
-    for (final id in ids) {
-      final item = await repository.byId(id);
-      final moved = item?.transitionTo(stage, at: now);
-      if (moved == null) continue;
+    final moved = [
+      for (final item in await repository.byIds(ids))
+        ?item.transitionTo(stage, at: now),
+    ];
+    if (moved.isEmpty) return;
 
-      await repository.save(moved);
-      await log.append(
+    // Together, not one at a time: every save makes each open list read the
+    // wardrobe again, so a basket of thirty used to be thirty rereads.
+    await repository.saveAll(moved);
+    await log.appendAll([
+      for (final item in moved)
         LifecycleChanged(
           id: EventId(generator.next()),
-          itemId: id,
+          itemId: item.id,
           occurredAt: now,
           recordedAt: now,
           to: stage,
         ),
-      );
-      _ref.invalidate(itemProvider(id));
+    ]);
+    for (final item in moved) {
+      _ref.invalidate(itemProvider(item.id));
     }
   }
 

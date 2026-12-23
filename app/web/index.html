@@ -127,6 +127,12 @@
   <link rel="manifest" href="manifest.json">
 
   <!--
+    The app itself, asked for now. Otherwise the browser only learns of it once
+    flutter_bootstrap.js has arrived and run.
+  -->
+  <link rel="preload" href="main.dart.js" as="script">
+
+  <!--
     The colour behind the app before Flutter has painted anything, and the
     colour of an overscroll. Unset, both are white, so opening the installed
     app in the dark theme began with a white flash — the same wrong-colour
@@ -169,6 +175,26 @@
     html[data-appearance="amoled"],
     html[data-appearance="amoled"] body {
       background-color: #000000;
+    }
+
+    #starting {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #starting svg {
+      animation: starting 1.6s ease-in-out infinite;
+    }
+
+    @keyframes starting {
+      50% { opacity: 0.55; transform: scale(0.94); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #starting svg { animation: none; }
     }
   </style>
 
@@ -222,6 +248,26 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!--
+    Something to look at while the app starts, which on a phone is seconds. It
+    is taken away by the first frame Flutter draws, and sits under the app
+    should that event never come.
+  -->
+  <div id="starting" role="status" aria-label="Opening Washing Advice">
+    <svg viewBox="0 0 64 64" width="88" height="88" aria-hidden="true">
+      <rect x="8" y="4" width="48" height="56" rx="10" fill="#1d72c9"/>
+      <circle cx="18" cy="14" r="2.5" fill="#fff"/>
+      <circle cx="26" cy="14" r="2.5" fill="#fff"/>
+      <circle cx="32" cy="38" r="15" fill="#fff"/>
+      <path d="M21 38a11 11 0 0 0 22 0c-4-4-7 3-11 0s-7-3-11 0z" fill="#1d72c9"/>
+    </svg>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var starting = document.getElementById('starting');
+      if (starting) starting.remove();
+    }, { once: true });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

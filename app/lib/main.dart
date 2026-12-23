@@ -22,6 +22,7 @@ import 'core/storage_persistence.dart';
 import 'core/version_switch.dart';
 import 'features/weather/weather_providers.dart';
 import 'core/theme.dart';
+import 'core/tidy_history.dart';
 import 'data/images/image_store.dart';
 import 'data/images/memory_image_store.dart';
 import 'data/images/store_factory.dart';
@@ -216,6 +217,7 @@ class _WashingAdviceAppState extends ConsumerState<WashingAdviceApp> {
   late final GoRouter _router = buildRouter(
     initialLocation: widget.initialLocation,
   );
+  late final _history = TidyHistory(_router.routeInformationProvider);
   StreamSubscription<String>? _taps;
 
   @override
@@ -256,7 +258,10 @@ class _WashingAdviceAppState extends ConsumerState<WashingAdviceApp> {
         scale: look.text.scale,
         child: ScreenInsetsScope(child: child!),
       ),
-      routerConfig: _router,
+      routeInformationProvider: _history,
+      routeInformationParser: _router.routeInformationParser,
+      routerDelegate: _router.routerDelegate,
+      backButtonDispatcher: _router.backButtonDispatcher,
     );
   }
 }

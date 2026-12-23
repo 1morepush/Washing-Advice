@@ -28,6 +28,7 @@ import '../pile/widgets/load_card.dart';
 import 'dry_by_card.dart';
 import 'drying_days_card.dart';
 import 'laundry_controller.dart';
+import '../history/undo.dart';
 
 /// One tab, and the stage it shows.
 enum _Pile {
@@ -218,9 +219,7 @@ class _PileView extends ConsumerWidget {
                 // basket, and it is worth nothing if it is below a list.
                 if (pile == _Pile.basket) ...const [
                   SizedBox(height: 4),
-                  _WoreSomething(),
-                  SizedBox(height: 12),
-                  _PhotographPile(),
+                  _WaysIn(),
                   SizedBox(height: 12),
                   // Nothing at all unless the weather is on and has a week.
                   DryingDaysCard(),
@@ -238,15 +237,21 @@ class _PileView extends ConsumerWidget {
   }
 }
 
-/// The way into logging what you had on today.
+/// The two ways a basket gets filled, side by side.
 ///
-/// Put at the top of the basket because of *when* it is used. The answer to
-/// "what did you wear today" exists for about a minute, at the front door, at
-/// the end of a working day — and anything that takes more than a few seconds
-/// at that moment does not get done, which is how clothes end up in the pile
-/// unrecorded and the wardrobe slowly stops matching the wardrobe.
-class _WoreSomething extends StatelessWidget {
-  const _WoreSomething();
+/// Logging what you had on is first because of *when* it is used. The answer
+/// to "what did you wear today" exists for about a minute, at the front door,
+/// at the end of a working day, and anything that takes more than a few
+/// seconds at that moment does not get done.
+///
+/// Photographing a pile is here rather than on the Wardrobe, where it was a
+/// floating button: it is a laundry job, done with the washing in front of
+/// you.
+///
+/// Beside each other rather than stacked: as two full-width cards they put
+/// the loads to run, which is what this tab is for, below the fold.
+class _WaysIn extends StatelessWidget {
+  const _WaysIn();
 
   @override
   Widget build(BuildContext context) {
@@ -254,77 +259,80 @@ class _WoreSomething extends StatelessWidget {
     final rinse = context.rinse;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      child: RinseCard(
-        onTap: () => context.push('/laundry/worn'),
-        padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: IntrinsicHeight(
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Three garments overlapping, as in the mock-up: a picture of
-            // "what you had on" rather than a generic icon.
-            SizedBox(
-              width: 76,
-              height: 40,
-              child: Stack(
-                children: [
-                  for (final (index, kind) in const [
-                    GlyphKind.hoodie,
-                    GlyphKind.jeans,
-                    GlyphKind.tee,
-                  ].indexed)
-                    Positioned(
-                      left: index * 18.0,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: rinse.well,
-                          border: Border.all(
-                            color: theme.cardTheme.color ?? theme.cardColor,
-                            width: 2,
-                          ),
-                        ),
-                        child: SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: Padding(
-                            padding: const EdgeInsets.all(6),
-                            child: GarmentGlyph(
-                              kind: kind,
-                              fill: wornTodayStackFill(theme.colorScheme, kind),
-                              edge: rinse.garmentEdge,
+            Expanded(
+              child: _WayIn(
+                title: 'What did you wear today?',
+                detail: 'Tap what you had on.',
+                onTap: () => context.push('/laundry/worn'),
+                picture: SizedBox(
+                  width: 76,
+                  height: 40,
+                  child: Stack(
+                    children: [
+                      for (final (index, kind) in const [
+                        GlyphKind.hoodie,
+                        GlyphKind.jeans,
+                        GlyphKind.tee,
+                      ].indexed)
+                        Positioned(
+                          left: index * 18.0,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: rinse.well,
+                              border: Border.all(
+                                color: theme.cardTheme.color ?? theme.cardColor,
+                                width: 2,
+                              ),
+                            ),
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: GarmentGlyph(
+                                  kind: kind,
+                                  fill: wornTodayStackFill(
+                                    theme.colorScheme,
+                                    kind,
+                                  ),
+                                  edge: rinse.garmentEdge,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'What did you wear today?',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+              child: _WayIn(
+                title: 'Photograph a pile',
+                detail: 'Get the loads to run.',
+                onTap: () => context.push('/pile'),
+                picture: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: theme.colorScheme.primaryContainer,
+                  ),
+                  child: SizedBox.square(
+                    dimension: 40,
+                    child: Icon(
+                      Icons.photo_camera_outlined,
+                      size: 22,
+                      color: theme.colorScheme.onPrimaryContainer,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Tap them once. No photo needed — they are already in '
-                    'your wardrobe.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              color: theme.colorScheme.onSurfaceVariant,
             ),
           ],
         ),
@@ -333,56 +341,44 @@ class _WoreSomething extends StatelessWidget {
   }
 }
 
-/// The way into sorting a heap of washing from one photograph.
-///
-/// Here rather than on the Wardrobe, where it was a floating button: it is a
-/// laundry job, done with the washing in front of you, and the wardrobe's
-/// corner is for adding garments. Beside "what did you wear today?" because
-/// those are the two ways a basket gets filled, and under it because that one
-/// is the daily one.
-class _PhotographPile extends StatelessWidget {
-  const _PhotographPile();
+class _WayIn extends StatelessWidget {
+  const _WayIn({
+    required this.title,
+    required this.detail,
+    required this.picture,
+    required this.onTap,
+  });
+
+  final String title;
+  final String detail;
+  final Widget picture;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      child: RinseCard(
-        onTap: () => context.push('/pile'),
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Icon(Icons.photo_camera_outlined, color: theme.colorScheme.primary),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Photograph a pile',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Lay the washing out, take one photo, and get the loads '
-                    'to run.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+    return RinseCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          picture,
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
             ),
-            Icon(
-              Icons.chevron_right,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            detail,
+            style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -435,9 +431,19 @@ class _StartLoadState extends ConsumerState<_StartLoad> {
           // Records the wash as well as moving the clothes: this is the last
           // moment the settings are known, because once the load is running
           // it is just a set of items in the machine.
-          onPressed: () => ref
-              .read(laundryControllerProvider)
-              .start(widget.load, followedRecommendation: _followed),
+          onPressed: () {
+            final laundry = ref.read(laundryControllerProvider);
+            final count = widget.load.items.length;
+            withUndo(
+              context,
+              ids: [for (final item in widget.load.items) item.id],
+              action: () =>
+                  laundry.start(widget.load, followedRecommendation: _followed),
+              message: count == 1
+                  ? '1 garment in the wash.'
+                  : '$count garments in the wash.',
+            );
+          },
           icon: const Icon(Icons.local_laundry_service_outlined),
           label: const Text('Start this load'),
         ),
@@ -549,6 +555,29 @@ class _Items extends ConsumerWidget {
     _Pile.drying => const [('Back to the basket', LifecycleState.inLaundry)],
   };
 
+  Future<void> _move(
+    BuildContext context,
+    WidgetRef ref,
+    List<WardrobeItem> moving,
+    LifecycleState to,
+  ) {
+    final laundry = ref.read(laundryControllerProvider);
+    final ids = [for (final item in moving) item.id];
+    final what = moving.length == 1
+        ? moving.single.displayName
+        : '${moving.length} garments';
+    return withUndo(
+      context,
+      ids: ids,
+      action: () => laundry.move(ids, to),
+      message: switch (to) {
+        LifecycleState.beingDried => 'Moved to drying: $what.',
+        LifecycleState.inLaundry => 'Back in the basket: $what.',
+        _ => 'Back in the wardrobe: $what.',
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -568,9 +597,7 @@ class _Items extends ConsumerWidget {
                   backgroundColor: stages.colorOf(next.$3),
                   foregroundColor: stages.onColorOf(next.$3),
                 ),
-                onPressed: () => ref.read(laundryControllerProvider).move([
-                  for (final item in items) item.id,
-                ], next.$3),
+                onPressed: () => _move(context, ref, items, next.$3),
                 icon: Icon(next.$2),
                 label: Text('${next.$1} — all ${items.length}'),
               ),
@@ -603,9 +630,7 @@ class _Items extends ConsumerWidget {
                     children: [
                       if (next != null)
                         IconButton(
-                          onPressed: () => ref
-                              .read(laundryControllerProvider)
-                              .move([item.id], next.$3),
+                          onPressed: () => _move(context, ref, [item], next.$3),
                           icon: Icon(next.$2),
                           tooltip: next.$1,
                         ),
@@ -616,9 +641,8 @@ class _Items extends ConsumerWidget {
                       // the wash" is a symbol nobody finds.
                       if (_alsoGoesTo.isNotEmpty)
                         PopupMenuButton<LifecycleState>(
-                          onSelected: (stage) => ref
-                              .read(laundryControllerProvider)
-                              .move([item.id], stage),
+                          onSelected: (stage) =>
+                              _move(context, ref, [item], stage),
                           tooltip: 'Move this somewhere else',
                           itemBuilder: (_) => [
                             for (final (label, stage) in _alsoGoesTo)

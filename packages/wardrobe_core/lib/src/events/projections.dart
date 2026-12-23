@@ -21,10 +21,11 @@ abstract final class UsageProjection {
   /// safely. Order is taken from [WardrobeEvent.occurredAt] rather than from
   /// the argument order, so a retrospectively logged wash lands correctly.
   static UsageStats forItem(ItemId itemId, Iterable<WardrobeEvent> events) {
-    final relevant = [
+    final relevant = withoutRetracted([
       for (final event in events)
         if (event.itemId == itemId) event,
-    ]..sort((x, y) => x.occurredAt.compareTo(y.occurredAt));
+    ])
+      ..sort((x, y) => x.occurredAt.compareTo(y.occurredAt));
 
     var timesWorn = 0;
     var timesWashed = 0;
@@ -111,7 +112,7 @@ abstract final class LaundryHistoryProjection {
     Iterable<WardrobeEvent> events,
   ) =>
       [
-        for (final event in events)
+        for (final event in withoutRetracted(events))
           if (event is ItemWashed && event.itemId == itemId) event.record,
       ]..sort((x, y) => x.washedAt.compareTo(y.washedAt));
 

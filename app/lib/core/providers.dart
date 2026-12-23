@@ -269,9 +269,8 @@ final wardrobeSummaryProvider = Provider<AsyncValue<WardrobeSummary>>(
 /// Only wears are read: the graph ignores every other event, and a wardrobe's
 /// washes and condition reports outnumber its wears several times over.
 final coWearGraphProvider = FutureProvider<RelationshipGraph>(
-  (ref) async => CoWearProjection.graphFrom(
-    await ref.watch(eventLogProvider).all(types: {wornEventType}),
-  ),
+  (ref) async =>
+      CoWearProjection.graphFrom(await ref.watch(eventLogProvider).wears()),
 );
 
 /// Suggests things to wear.

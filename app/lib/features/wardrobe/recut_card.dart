@@ -60,7 +60,7 @@ class RecutCard extends ConsumerWidget {
     final controller = ref.read(redoCutoutsProvider.notifier);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: RinseCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,8 +103,7 @@ class RecutCard extends ConsumerWidget {
                 children: [
                   Text(
                     '${old == 1 ? 'One picture was' : '$old pictures were'} '
-                    'cut out by an older version, which left ragged edges and '
-                    'bits of background. Cut them out again from the photos '
+                    'cut out by an older version. Redo them from the photos '
                     'you already took?',
                     style: theme.textTheme.bodyMedium,
                   ),

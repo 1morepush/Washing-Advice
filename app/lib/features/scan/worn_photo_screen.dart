@@ -20,6 +20,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import 'scan_parts.dart';
 import 'worn_photo_controller.dart';
+import 'save_button.dart';
 
 class WornPhotoScreen extends ConsumerWidget {
   const WornPhotoScreen({super.key});
@@ -282,12 +283,16 @@ class _Reviewing extends StatelessWidget {
           children: [
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: accepted == 0 ? null : controller.saveAccepted,
-                icon: const Icon(Icons.check),
-                label: Text(
-                  accepted == 1 ? 'Add 1 garment' : 'Add $accepted garments',
-                ),
+              child: SaveButton(
+                icon: Icons.check,
+                total: accepted,
+                onSave: accepted == 0
+                    ? null
+                    : (progress) =>
+                          controller.saveAccepted(onProgress: progress),
+                label: accepted == 1
+                    ? 'Add 1 garment'
+                    : 'Add $accepted garments',
               ),
             ),
           ],

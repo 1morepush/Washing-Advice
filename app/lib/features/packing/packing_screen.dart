@@ -263,7 +263,7 @@ class _Gaps extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Card(
-      color: theme.colorScheme.errorContainer,
+      color: theme.colorScheme.tertiaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -273,7 +273,7 @@ class _Gaps extends StatelessWidget {
               'Short of a few things',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w800,
-                color: theme.colorScheme.onErrorContainer,
+                color: theme.colorScheme.onTertiaryContainer,
               ),
             ),
             const SizedBox(height: 4),
@@ -283,7 +283,7 @@ class _Gaps extends StatelessWidget {
               'The list below is what your wardrobe could supply, not what the '
               'trip needs.',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
+                color: theme.colorScheme.onTertiaryContainer,
               ),
             ),
             const SizedBox(height: 12),
@@ -293,7 +293,7 @@ class _Gaps extends StatelessWidget {
                 child: Text(
                   gap.message,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onErrorContainer,
+                    color: theme.colorScheme.onTertiaryContainer,
                   ),
                 ),
               ),

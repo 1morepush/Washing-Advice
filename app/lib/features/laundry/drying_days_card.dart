@@ -94,18 +94,20 @@ class DryingDaysCard extends ConsumerWidget {
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+            // One row whatever the width, so the week reads as a week.
+            Row(
               children: [
-                for (final day in days)
-                  _Day(day: day, unit: unit, today: today),
+                for (final (index, day) in days.indexed) ...[
+                  if (index > 0) const SizedBox(width: 4),
+                  Expanded(
+                    child: _Day(day: day, unit: unit, today: today),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              'Drying outside, in ${view.forecast.place.name}. Check each '
-              "care label: some things shouldn't dry in the sun.",
+              "For ${view.forecast.place.name}. Some labels say no sun.",
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -156,25 +158,32 @@ class _Day extends StatelessWidget {
           '${unit.degrees(day.weather.feelsLikeHighC)}',
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 52),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              short,
-              style: TextStyle(color: foreground, fontWeight: FontWeight.w700),
-            ),
-            Icon(icon, size: 20, color: foreground),
-            Text(
-              unit.degrees(day.weather.feelsLikeHighC),
-              style: TextStyle(color: foreground),
-            ),
-          ],
+        // Shrinks to its seventh of the card on a narrow phone or at a large
+        // text size, rather than wrapping "Today" or spilling out.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                short,
+                style: TextStyle(
+                  color: foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Icon(icon, size: 20, color: foreground),
+              Text(
+                unit.degrees(day.weather.feelsLikeHighC),
+                style: TextStyle(color: foreground),
+              ),
+            ],
+          ),
         ),
       ),
     );

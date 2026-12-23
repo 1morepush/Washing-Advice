@@ -127,10 +127,22 @@ final class ScanSaved extends ScanState {
 }
 
 final class ScanError extends ScanState {
-  const ScanError(this.message, {this.isRetryable = true});
+  const ScanError(
+    this.message, {
+    this.isRetryable = true,
+    this.shots = const [],
+    this.sent = false,
+  });
 
   final String message;
   final bool isRetryable;
+
+  /// The photographs in hand when it went wrong. Losing them would make
+  /// somebody photograph a garment again because a server was asleep.
+  final List<ScanShot> shots;
+
+  /// Whether it was sending them that failed, rather than taking another.
+  final bool sent;
 }
 
 class ScanController extends StateNotifier<ScanState> {
@@ -157,10 +169,17 @@ class ScanController extends StateNotifier<ScanState> {
       // The capture layer already decided whether trying again could work, so
       // this passes that through rather than assuming every camera problem is
       // temporary — a denied permission is not.
-      state = ScanError(failure.message, isRetryable: failure.isRetryable);
+      state = ScanError(
+        failure.message,
+        isRetryable: failure.isRetryable,
+        shots: existing,
+      );
       return;
     } on Exception catch (error) {
-      state = ScanError('The camera could not be opened. $error');
+      state = ScanError(
+        'The camera could not be opened. $error',
+        shots: existing,
+      );
       return;
     }
 
@@ -262,7 +281,28 @@ class ScanController extends StateNotifier<ScanState> {
         diagnostics: read.diagnostics,
       );
     } on IntakeFailure catch (failure) {
-      state = ScanError(failure.message, isRetryable: failure.isRetryable);
+      state = ScanError(
+        failure.message,
+        isRetryable: failure.isRetryable,
+        shots: shots,
+        sent: true,
+      );
+    }
+  }
+
+  /// Sends the same photographs again after sending them failed.
+  Future<void> retry() async {
+    if (state case ScanError(:final shots, sent: true) when shots.isNotEmpty) {
+      await scanShots(shots);
+    } else {
+      backToPhotos();
+    }
+  }
+
+  /// Goes back to the photographs, to change one or add another.
+  void backToPhotos() {
+    if (state case ScanError(:final shots)) {
+      state = shots.isEmpty ? const ScanIdle() : ScanCollecting(shots);
     }
   }
 

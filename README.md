@@ -483,6 +483,19 @@ row offers to set it, and the laundry section admits that "darks" was an
 assumption rather than a look at the garment. It lands in darks because that is
 the harmless mistake, not because anything examined it.
 
+### Take back a tap
+
+Everything that moves a garment or logs a wear or a wash offers **Undo** for a
+few seconds, and Worn today offers it on its last page. The garment goes back
+where it was, and the wear or wash stops counting everywhere: the counters,
+cost per wear, the calendar and what the app thinks goes together.
+
+The history is append-only, so nothing is erased. An undo is a move that names
+the events it takes back (`LifecycleChanged.retracts`), and whatever counts or
+shows history reads through `withoutRetracted`. It is carried on a move, not an
+event of its own, so an earlier version opened on the same data can still read
+it. Sync and backups keep the whole record.
+
 ### Keep a history
 
 Mark a load washed and every garment in it gets an event recorded — with the

@@ -224,9 +224,13 @@ final class BulkSaved extends BulkState {
 }
 
 final class BulkFailed extends BulkState {
-  const BulkFailed(this.message);
+  const BulkFailed(this.message, {this.collected});
 
   final String message;
+
+  /// The session as it was before the camera failed. A denied permission on
+  /// the thirtieth garment must not cost the twenty-nine before it.
+  final BulkCollecting? collected;
 }
 
 class BulkController extends StateNotifier<BulkState> {
@@ -243,10 +247,13 @@ class BulkController extends StateNotifier<BulkState> {
             ? await _ref.read(imageCaptureProvider).pickMultiple()
             : [?await _ref.read(imageCaptureProvider).capture()];
       } on CaptureFailure catch (failure) {
-        state = BulkFailed(failure.message);
+        state = BulkFailed(failure.message, collected: collecting);
         return;
       } on Exception catch (error) {
-        state = BulkFailed('The camera could not be opened. $error');
+        state = BulkFailed(
+          'The camera could not be opened. $error',
+          collected: collecting,
+        );
         return;
       }
 
@@ -327,10 +334,13 @@ class BulkController extends StateNotifier<BulkState> {
       try {
         images = await _ref.read(imageCaptureProvider).pickMultiple();
       } on CaptureFailure catch (failure) {
-        state = BulkFailed(failure.message);
+        state = BulkFailed(failure.message, collected: collecting);
         return;
       } on Exception catch (error) {
-        state = BulkFailed('Those photos could not be opened. $error');
+        state = BulkFailed(
+          'Those photos could not be opened. $error',
+          collected: collecting,
+        );
         return;
       }
 
@@ -521,14 +531,15 @@ class BulkController extends StateNotifier<BulkState> {
   }
 
   /// Writes every accepted garment to the wardrobe.
-  Future<void> saveAccepted() async {
+  Future<void> saveAccepted({void Function(int done)? onProgress}) async {
     if (state case final BulkReviewing reviewing) {
       final accepted = reviewing.accepted;
       final total = reviewing.readable.length;
 
       final intake = _ref.read(garmentIntakeProvider);
       var saved = 0;
-      for (final outcome in accepted) {
+      for (final (index, outcome) in accepted.indexed) {
+        onProgress?.call(index);
         final read = outcome.read!;
         try {
           await intake.commit(read.draft, read.shots);
@@ -541,6 +552,13 @@ class BulkController extends StateNotifier<BulkState> {
 
       if (!mounted) return;
       state = BulkSaved(saved: saved, skipped: total - saved);
+    }
+  }
+
+  /// Goes back to the session a failed photograph interrupted.
+  void resume() {
+    if (state case BulkFailed(:final collected)) {
+      state = collected ?? const BulkCollecting();
     }
   }
 

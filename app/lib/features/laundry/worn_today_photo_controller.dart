@@ -27,6 +27,7 @@ import '../scan/cutout_preview.dart';
 import '../scan/worn_matching.dart';
 import '../scan/worn_photo_controller.dart';
 import 'laundry_controller.dart';
+import '../history/undo.dart';
 
 enum Certainty {
   /// Matched confidently: ticked.
@@ -317,10 +318,12 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
     final generation = _generation;
     state = state.copy(saving: true);
     try {
-      await _ref.read(wearRecorderProvider).recordOutfit(ids);
-      await _ref
-          .read(laundryControllerProvider)
-          .move(ids, LifecycleState.inLaundry);
+      _done = await _ref.read(undoRecorderProvider).track(ids, () async {
+        await _ref.read(wearRecorderProvider).recordOutfit(ids);
+        await _ref
+            .read(laundryControllerProvider)
+            .move(ids, LifecycleState.inLaundry);
+      });
     } on Exception {
       if (_stale(generation)) return;
       // Back to the list with the ticks as they were, so it can be tried again.
@@ -334,7 +337,28 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
       return;
     }
     if (_stale(generation)) return;
+    _beforeSaving = WornTodayPhotoState(
+      phase: WornPhase.result,
+      sightings: state.sightings,
+      selected: state.selected,
+    );
     state = WornTodayPhotoState(phase: WornPhase.done, saved: ids.length);
+  }
+
+  Undoable? _done;
+  WornTodayPhotoState? _beforeSaving;
+
+  /// Takes back what [confirm] logged, and goes back to the ticks as they
+  /// were.
+  Future<void> undo() async {
+    final done = _done;
+    final before = _beforeSaving;
+    if (done == null || before == null) return;
+    _done = null;
+    final generation = _generation;
+    await _ref.read(undoRecorderProvider).undo(done);
+    if (_stale(generation)) return;
+    state = before;
   }
 
   /// Hands a garment the wardrobe does not have to the add flow, preselected.

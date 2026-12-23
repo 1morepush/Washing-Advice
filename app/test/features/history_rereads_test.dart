@@ -135,6 +135,6 @@ void main() {
     await container.read(coWearGraphProvider.future);
 
     expect(log.reads, isNotEmpty);
-    expect(log.reads, everyElement({wornEventType}));
+    expect(log.reads, everyElement({wornEventType, lifecycleChangedEventType}));
   });
 }

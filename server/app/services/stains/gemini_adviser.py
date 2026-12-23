@@ -121,9 +121,17 @@ class GeminiStainAdviser:
                 named = True
                 yield Identified(name)
 
-            steps = complete_steps(buffer)
-            for raw in steps[emitted:]:
-                yield Proposed(TreatmentStep.model_validate(raw))
+            # A step that is not JSON, or not a step, ends the answer the same
+            # way the provider failing does. Left to escape, it would cut the
+            # stream off without the error event that tells the app it did not
+            # get the whole treatment.
+            try:
+                steps = complete_steps(buffer)
+                fresh = [TreatmentStep.model_validate(raw) for raw in steps[emitted:]]
+            except (ValidationError, ValueError) as error:
+                raise ProviderError(self.name, f"invalid stain advice: {error}") from error
+            for step in fresh:
+                yield Proposed(step)
             emitted = len(steps)
 
         if emitted == 0:

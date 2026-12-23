@@ -59,7 +59,7 @@ class SwapCard extends ConsumerWidget {
     final cold = season == SwapSeason.cold;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: RinseCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

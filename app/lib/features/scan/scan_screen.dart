@@ -50,6 +50,30 @@ class ScanScreen extends ConsumerWidget {
           ),
           ScanReviewing() => ScanReview(state: state, controller: controller),
           ScanSaved(:final item) => _Saved(item: item, controller: controller),
+          ScanError(
+            :final message,
+            :final isRetryable,
+            :final shots,
+            :final sent,
+          )
+              when shots.isNotEmpty =>
+            FailureView(
+              message: message,
+              // The photographs are still here, so trying again sends them
+              // again rather than asking for them again.
+              actionLabel: sent && isRetryable
+                  ? 'Try again'
+                  : 'Back to your photos',
+              onAction: sent && isRetryable
+                  ? controller.retry
+                  : controller.backToPhotos,
+              secondLabel: sent && isRetryable
+                  ? 'Back to your photos'
+                  : 'Start over',
+              onSecond: sent && isRetryable
+                  ? controller.backToPhotos
+                  : controller.reset,
+            ),
           ScanError(:final message, :final isRetryable) => FailureView(
             message: message,
             // "Try again" is offered only when trying again could work. A 422

@@ -21,6 +21,7 @@ import '../../data/images/image_store.dart';
 import 'cutout_controller.dart';
 import 'redo_cutouts_controller.dart';
 import 'own_care_sheet.dart';
+import '../history/undo.dart';
 
 class ItemDetails extends StatelessWidget {
   const ItemDetails({required this.item, super.key});
@@ -205,7 +206,13 @@ class _WoreItButtonState extends ConsumerState<_WoreItButton> {
         ? null
         : () async {
             setState(() => _saving = true);
-            await ref.read(wearRecorderProvider).recordWear(widget.id);
+            await withUndo(
+              context,
+              ids: [widget.id],
+              action: () =>
+                  ref.read(wearRecorderProvider).recordWear(widget.id),
+              message: 'Counted as worn.',
+            );
             if (mounted) setState(() => _saving = false);
           },
     icon: const Icon(Icons.add, size: 18),
@@ -316,9 +323,14 @@ class _Actions extends ConsumerWidget {
         if (item.lifecycle == LifecycleState.active)
           FilledButton.tonalIcon(
             onPressed: () async {
-              await ref.read(laundryControllerProvider).move([
-                item.id,
-              ], LifecycleState.inLaundry);
+              await withUndo(
+                context,
+                ids: [item.id],
+                action: () => ref.read(laundryControllerProvider).move([
+                  item.id,
+                ], LifecycleState.inLaundry),
+                message: '${item.displayName} is in the basket.',
+              );
               if (context.mounted) context.go('/laundry');
             },
             icon: const Icon(Icons.local_laundry_service_outlined),

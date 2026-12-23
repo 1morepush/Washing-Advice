@@ -25,6 +25,7 @@ import 'condition_sheet.dart';
 import 'item_details.dart';
 import 'report_wear_sheet.dart';
 import 'shared_photos.dart';
+import '../history/undo.dart';
 
 /// The bar's colour and the colour of its icons: the hero's tile, and the
 /// page's ink or its ground, whichever has more contrast with that tile.
@@ -307,18 +308,13 @@ Future<void> _moveSeasonally(
   WardrobeItem item,
   LifecycleState to,
 ) async {
-  final messenger = ScaffoldMessenger.of(context);
-  await ref.read(laundryControllerProvider).move([item.id], to);
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          to == LifecycleState.stored
-              ? '${item.name} is packed away. It is under Packed away on '
-                    'the Wardrobe.'
-              : '${item.name} is back in the wardrobe.',
-        ),
-      ),
-    );
+  await withUndo(
+    context,
+    ids: [item.id],
+    action: () => ref.read(laundryControllerProvider).move([item.id], to),
+    message: to == LifecycleState.stored
+        ? '${item.name} is packed away. It is under Packed away on '
+              'the Wardrobe.'
+        : '${item.name} is back in the wardrobe.',
+  );
 }

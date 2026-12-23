@@ -427,6 +427,13 @@ class TestStreamingFromGemini:
         assert isinstance(events[0], Identified)
         assert events[0].text == "red wine"
 
+    async def test_a_step_that_is_not_one_is_a_provider_error(self) -> None:
+        # So the endpoint sends its error event, rather than cutting the stream
+        # off and leaving the app to guess.
+        broken = json.dumps({"steps": [{"temperatureC": "warm-ish"}]})
+        with pytest.raises(ProviderError):
+            await self._collect(self._adviser(_sse_chunks(broken, 10)))
+
     async def test_a_stream_that_says_nothing_is_a_provider_error(self) -> None:
         # Rather than a success carrying no advice, which would draw a heading
         # with nothing under it.

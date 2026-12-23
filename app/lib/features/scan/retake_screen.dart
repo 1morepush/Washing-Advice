@@ -18,6 +18,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import 'retake_controller.dart';
 import 'scan_parts.dart';
+import 'save_button.dart';
 
 class RetakeScreen extends ConsumerWidget {
   const RetakeScreen({required this.id, super.key});
@@ -151,9 +152,9 @@ class _Review extends StatelessWidget {
                     onPressed: controller.reset,
                     child: const Text('Try again'),
                   ),
-                  FilledButton(
-                    onPressed: controller.save,
-                    child: const Text('Use this photo'),
+                  SaveButton(
+                    onSave: (_) => controller.save(),
+                    label: 'Use this photo',
                   ),
                 ],
               ),

@@ -49,15 +49,20 @@ final class StainAdvised extends StainState {
     required this.plan,
     this.identifiedAs,
     this.isComplete = true,
+    this.stoppedEarly = false,
   });
 
   /// Whether the server said it had finished.
   ///
-  /// False means either "still writing" or "stopped early", and the screen
-  /// distinguishes them by whether a failure followed. A treatment that ended
+  /// False means either "still writing" or, with [stoppedEarly], that no more
+  /// is coming. A treatment that ended
   /// early looks exactly like a short one, and the step most often lost is the
   /// one about checking the mark before it goes near heat.
   final bool isComplete;
+
+  /// Whether the answer broke off. What is here is safe to follow and is not
+  /// all of it, and the screen has to say both.
+  final bool stoppedEarly;
 
   /// What the user said was spilled, kept so the screen can show what the
   /// advice is actually about.
@@ -83,6 +88,11 @@ class StainController extends StateNotifier<StainState> {
   final Ref _ref;
   final ItemId itemId;
 
+  /// Which question is being answered. Steps arrive for up to a minute, and
+  /// one meant for red wine must not land under a question about grease asked
+  /// since, or bring back a treatment that was put away.
+  int _question = 0;
+
   /// Asks for a treatment and vets it, step by step, as it arrives.
   ///
   /// Every step is vetted the moment it lands rather than at the end. Doing it
@@ -97,8 +107,11 @@ class StainController extends StateNotifier<StainState> {
     ScanImage? photo,
   }) async {
     if (substance.trim().isEmpty) return;
+    final question = ++_question;
+    bool stale() => !mounted || question != _question;
 
     final item = await _ref.read(wardrobeRepositoryProvider).liveById(itemId);
+    if (stale()) return;
     if (item == null) {
       state = const StainFailed(
         'That item is no longer in your wardrobe.',
@@ -142,7 +155,7 @@ class StainController extends StateNotifier<StainState> {
           );
 
       await for (final event in events) {
-        if (!mounted) return;
+        if (stale()) return;
 
         switch (event) {
           case StainIdentified(identifiedAs: final name):
@@ -156,14 +169,21 @@ class StainController extends StateNotifier<StainState> {
             finished = true;
             publish(complete: true);
           case StainStreamError(:final message):
-            state = StainFailed(message);
-            return;
+            // Nothing to keep: say why. With steps already on screen they
+            // stay, marked as unfinished below, because somebody may be
+            // halfway through the second one with the garment in their hands.
+            if (proposed.isEmpty) {
+              state = StainFailed(message);
+              return;
+            }
         }
       }
     } on ScanFailure catch (failure) {
+      if (stale()) return;
       state = StainFailed(failure.message, isRetryable: failure.isRetryable);
       return;
     } on ScanContractError catch (error) {
+      if (stale()) return;
       state = StainFailed(
         'The server sent something this version cannot read. $error',
         isRetryable: false,
@@ -171,7 +191,7 @@ class StainController extends StateNotifier<StainState> {
       return;
     }
 
-    if (!mounted) return;
+    if (stale()) return;
 
     // The stream ended without saying it was done — a dropped connection
     // partway through. What arrived was vetted and is safe to follow, but it is
@@ -187,11 +207,15 @@ class StainController extends StateNotifier<StainState> {
               plan: const StainSafety().vet(proposed, item: item),
               identifiedAs: identifiedAs,
               isComplete: false,
+              stoppedEarly: true,
             );
     }
   }
 
-  void reset() => state = const StainIdle();
+  void reset() {
+    _question++;
+    state = const StainIdle();
+  }
 
   /// Records the treatment against the item.
   ///

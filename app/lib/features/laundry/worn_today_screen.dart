@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
@@ -16,6 +17,7 @@ import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 import 'worn_today_controller.dart';
+import '../wardrobe/wardrobe_screen.dart' show groupDuplicatesProvider;
 
 class WornTodayScreen extends ConsumerWidget {
   const WornTodayScreen({super.key});
@@ -35,15 +37,24 @@ class WornTodayScreen extends ConsumerWidget {
               ? '1 garment in the basket'
               : '${state.saved} garments in the basket',
           detail: 'Logged as worn today, and ready for the next wash.',
-          action: FilledButton(
-            onPressed: () => context.go('/laundry'),
-            child: const Text('Done'),
+          action: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              TextButton(onPressed: controller.undo, child: const Text('Undo')),
+              FilledButton(
+                onPressed: () => context.go('/laundry'),
+                child: const Text('Done'),
+              ),
+            ],
           ),
         ),
       );
     }
 
     final chosen = state.selected.length;
+    final tiles = _tiles(state, grouping: ref.watch(groupDuplicatesProvider));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Worn today')),
@@ -81,11 +92,12 @@ class WornTodayScreen extends ConsumerWidget {
                 crossAxisSpacing: 12,
                 childAspectRatio: 0.8,
               ),
-              itemCount: state.candidates.length,
+              itemCount: tiles.length,
               itemBuilder: (context, index) {
-                final candidate = state.candidates[index];
+                final (candidate, copies) = tiles[index];
                 return _Candidate(
                   candidate: candidate,
+                  copies: copies,
                   chosen: state.selected.contains(candidate.item.id),
                   onTap: () => controller.toggle(candidate.item.id),
                 );
@@ -124,14 +136,52 @@ class WornTodayScreen extends ConsumerWidget {
   }
 }
 
+/// The tiles to draw: one for a set of identical garments, not one each.
+///
+/// Six pairs of the same shorts filled the first screen with one question
+/// asked six times. A set shows as one tile until it is tapped; then that one
+/// is ticked and the rest of the set shows beside it, so two pairs of the same
+/// socks can still both be logged. Which of the six it was does not matter,
+/// since nothing about them differs.
+List<(WornCandidate, int)> _tiles(
+  WornTodayState state, {
+  required bool grouping,
+}) {
+  if (!grouping) return [for (final one in state.candidates) (one, 1)];
+
+  final groups = groupDuplicates([
+    for (final candidate in state.candidates) candidate.item,
+  ]);
+  final setOf = {
+    for (final group in groups)
+      for (final id in group.ids) id: group,
+  };
+  final shown = <String>{};
+  final tiles = <(WornCandidate, int)>[];
+  for (final candidate in state.candidates) {
+    final group = setOf[candidate.item.id]!;
+    if (state.selected.contains(candidate.item.id)) {
+      tiles.add((candidate, 1));
+    } else if (shown.add(group.signature)) {
+      final left = group.ids.where((id) => !state.selected.contains(id));
+      tiles.add((candidate, left.length));
+    }
+  }
+  return tiles;
+}
+
 class _Candidate extends StatelessWidget {
   const _Candidate({
     required this.candidate,
+    required this.copies,
     required this.chosen,
     required this.onTap,
   });
 
   final WornCandidate candidate;
+
+  /// How many identical garments this tile stands for.
+  final int copies;
   final bool chosen;
   final VoidCallback onTap;
 
@@ -204,6 +254,15 @@ class _Candidate extends StatelessWidget {
             // every tile would be noise; shown on the ones that just moved, it
             // is the difference between a helpful reorder and a list that
             // shuffles itself for no visible cause.
+            if (copies > 1 && !candidate.wornWithPicked)
+              Text(
+                '$copies the same',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             if (candidate.wornWithPicked)
               Text(
                 'usually worn together',

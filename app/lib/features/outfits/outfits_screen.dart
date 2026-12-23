@@ -26,6 +26,7 @@ import 'saved_outfits.dart';
 import '../weather/weather_providers.dart';
 import 'stylist_section.dart';
 import 'weather_strip.dart';
+import '../history/undo.dart';
 
 /// The two views of "what to wear", in the order they are shown.
 ///
@@ -294,19 +295,15 @@ class _SuggestionCard extends ConsumerWidget {
                 // way the app finds out its suggestion was any good, and every
                 // such record teaches the builder a pairing it did not know.
                 FilledButton.icon(
-                  onPressed: () async {
-                    await ref
+                  onPressed: () => withUndo(
+                    context,
+                    ids: suggestion.itemIds,
+                    action: () => ref
                         .read(outfitControllerProvider)
-                        .wearItems(suggestion.itemIds, occasion: occasion.name);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Recorded as worn together, and put in the basket.',
-                        ),
-                      ),
-                    );
-                  },
+                        .wearItems(suggestion.itemIds, occasion: occasion.name),
+                    message:
+                        'Recorded as worn together, and put in the basket.',
+                  ),
                   icon: const Icon(Icons.checkroom_outlined, size: 18),
                   label: const Text('Wearing this'),
                 ),

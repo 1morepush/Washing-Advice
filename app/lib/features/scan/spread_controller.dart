@@ -194,7 +194,7 @@ class SpreadController extends StateNotifier<SpreadState> {
     // basket is not evidence that it is not the one on the bed.
     final wardrobe = await _ref
         .read(wardrobeRepositoryProvider)
-        .query(const WardrobeQuery());
+        .query(const WardrobeQuery.owned());
     final matcher = _ref.read(itemMatcherProvider);
     final resolver = _ref.read(matchResolverProvider);
     final byId = {for (final item in wardrobe) item.id: item};
@@ -276,13 +276,14 @@ class SpreadController extends StateNotifier<SpreadState> {
   }
 
   /// Writes every ticked garment to the wardrobe.
-  Future<void> saveAccepted() async {
+  Future<void> saveAccepted({void Function(int done)? onProgress}) async {
     if (state case final SpreadReviewing reviewing) {
       final accepted = reviewing.accepted;
       final intake = _ref.read(garmentIntakeProvider);
 
       var saved = 0;
-      for (final find in accepted) {
+      for (final (index, find) in accepted.indexed) {
+        onProgress?.call(index);
         try {
           await intake.commit(find.draft, [
             ScanShot(image: find.image, role: PhotoRole.front),

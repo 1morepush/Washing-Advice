@@ -200,7 +200,7 @@ class PileController extends StateNotifier<PileState> {
     // washed.
     final wardrobe = await _ref
         .read(wardrobeRepositoryProvider)
-        .query(const WardrobeQuery());
+        .query(const WardrobeQuery.owned());
 
     final matcher = _ref.read(itemMatcherProvider);
     final resolver = _ref.read(matchResolverProvider);
@@ -224,7 +224,9 @@ class PileController extends StateNotifier<PileState> {
       final decision = resolver.resolve(matcher.rank(probe, available));
 
       final item = switch (decision) {
-        RecognizedItem(:final itemId) => byId[itemId]!,
+        RecognizedItem(:final itemId) => byId[itemId]!.withCurrentCare(
+          _ref.read(careResolverProvider),
+        ),
         // A confirmation candidate is *not* adopted. Acting on a maybe is how
         // one garment's care label gets applied to a different garment.
         NeedsConfirmation() ||

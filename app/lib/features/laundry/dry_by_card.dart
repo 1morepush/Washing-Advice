@@ -49,8 +49,12 @@ final dryingSinceProvider = FutureProvider<Map<ItemId, DateTime>>((ref) async {
   final log = ref.watch(eventLogProvider);
   final since = <ItemId, DateTime>{};
   for (final item in pile.valueOrNull ?? const <WardrobeItem>[]) {
-    for (final event in await log.forItem(item.id)) {
-      if (event case LifecycleChanged(to: LifecycleState.beingDried)) {
+    for (final event in withoutRetracted(await log.forItem(item.id))) {
+      // An undo that puts it back on the line did not hang it up again.
+      if (event case LifecycleChanged(
+        to: LifecycleState.beingDried,
+        isUndo: false,
+      )) {
         since[item.id] = event.occurredAt;
       }
     }

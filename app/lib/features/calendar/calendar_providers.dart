@@ -23,7 +23,7 @@ final wearCalendarProvider = FutureProvider<WearCalendar>((ref) async {
   // Only for the dependency: see above.
   ref.watch(ownedItemsProvider);
 
-  final events = await ref.watch(eventLogProvider).all(types: {wornEventType});
+  final events = await ref.watch(eventLogProvider).wears();
   final items = await ref.watch(wardrobeRepositoryProvider).byIds({
     for (final event in events) event.itemId,
   });

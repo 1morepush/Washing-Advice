@@ -30,6 +30,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../history/wear_recorder.dart';
 import 'laundry_controller.dart';
+import '../history/undo.dart';
 
 /// One garment offered as something you might have worn.
 final class WornCandidate {
@@ -165,6 +166,25 @@ class WornTodayController extends StateNotifier<WornTodayState> {
     return score;
   }
 
+  Undoable? _done;
+
+  /// Takes back what [commit] logged, and goes back to the list with the same
+  /// garments picked: the likeliest reason to undo is one wrong tap.
+  Future<void> undo() async {
+    final done = _done;
+    if (done == null) return;
+    _done = null;
+    await _ref.read(undoRecorderProvider).undo(done);
+    if (!mounted) return;
+    await _load();
+    if (!mounted) return;
+    final picked = {
+      for (final item in _clean)
+        if (done.ids.contains(item.id)) item.id,
+    };
+    state = WornTodayState(candidates: _rank(picked), selected: picked);
+  }
+
   /// Adds or removes a garment, and re-ranks around what is now picked.
   void toggle(ItemId id) {
     if (state.saving || state.isDone) return;
@@ -199,10 +219,12 @@ class WornTodayController extends StateNotifier<WornTodayState> {
     // The wear first. `recordOutfit` stamps them all with one instant, which
     // is what makes them a single occasion to the co-wear graph — the thing
     // that puts the right garments on screen next time.
-    await _ref.read(wearRecorderProvider).recordOutfit(ids);
-    await _ref
-        .read(laundryControllerProvider)
-        .move(ids, LifecycleState.inLaundry);
+    _done = await _ref.read(undoRecorderProvider).track(ids, () async {
+      await _ref.read(wearRecorderProvider).recordOutfit(ids);
+      await _ref
+          .read(laundryControllerProvider)
+          .move(ids, LifecycleState.inLaundry);
+    });
 
     if (!mounted) return;
     state = WornTodayState(candidates: const [], saved: ids.length);

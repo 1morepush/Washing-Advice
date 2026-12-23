@@ -74,6 +74,30 @@ extension ResolveCareFor on CareResolver {
       );
 }
 
+/// Keeping stored care true as the garment changes.
+extension CurrentCare on WardrobeItem {
+  /// This garment with its care worked out again from what is known now.
+  ///
+  /// Care is stored, and some of it is about the moment: new saturated dye is
+  /// told to wash alone for its first few washes. Stored once and never looked
+  /// at again, that told a red shirt to wash alone for life.
+  ///
+  /// Left as it is when the stored care came from a label this garment no
+  /// longer has the reading of (an old scan, from before readings were kept):
+  /// working it out again would swap the manufacturer's word for a rule's.
+  WardrobeItem withCurrentCare([
+    CareResolver resolver = const CareResolver(),
+  ]) {
+    final fromLostReading = careLabel == null &&
+        ownCare == null &&
+        care.source.resolutionRank > Provenance.careRule.resolutionRank;
+    if (fromLostReading || care.source == Provenance.fallbackDefault) {
+      return this;
+    }
+    return copyWith(care: resolver.forItem(this).profile);
+  }
+}
+
 /// Combines label, rules and inference into a single care profile.
 final class CareResolver {
   const CareResolver({CareRuleEvaluator? evaluator})

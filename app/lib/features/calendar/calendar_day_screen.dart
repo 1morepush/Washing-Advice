@@ -24,6 +24,7 @@ import '../sell/list/listing_clock.dart';
 import '../outfits/saved_outfits.dart' show askForOutfitName;
 import 'calendar_providers.dart';
 import 'calendar_words.dart';
+import '../history/undo.dart';
 
 class CalendarDayScreen extends ConsumerWidget {
   const CalendarDayScreen({required this.slug, super.key});
@@ -146,26 +147,21 @@ class _Day extends ConsumerWidget {
     WidgetRef ref,
     List<WardrobeItem> items,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final ids = [for (final item in items) item.id];
     // Stamped with the app's clock, the one that decided what "today" is on
     // this screen, so the wear lands on the day the calendar thinks it is.
-    await ref.read(outfitControllerProvider).wearItems([
-      for (final item in items) item.id,
-    ], at: ref.read(listingClockProvider)());
-    ref.invalidate(wearCalendarProvider);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            items.length == 1
-                ? '1 garment in the basket. Logged as worn today, and ready '
-                      'for the next wash.'
-                : '${items.length} garments in the basket. Logged as worn '
-                      'today, and ready for the next wash.',
-          ),
-        ),
-      );
+    final at = ref.read(listingClockProvider)();
+    final outfits = ref.read(outfitControllerProvider);
+    await withUndo(
+      context,
+      ids: ids,
+      action: () => outfits.wearItems(ids, at: at),
+      message: items.length == 1
+          ? '1 garment in the basket. Logged as worn today, and ready '
+                'for the next wash.'
+          : '${items.length} garments in the basket. Logged as worn '
+                'today, and ready for the next wash.',
+    );
   }
 
   Future<void> _save(

@@ -24,6 +24,7 @@ import 'outfit_pieces.dart';
 import 'outfit_source.dart';
 import 'saved_outfits.dart';
 import 'stylist_controller.dart';
+import '../history/undo.dart';
 
 /// Whether to also ask what the wardrobe is missing.
 ///
@@ -400,19 +401,15 @@ class _IdeaCard extends ConsumerWidget {
                 // builder did not know, so taking the model's advice makes the
                 // arithmetic on the other tab better too.
                 FilledButton.icon(
-                  onPressed: () async {
-                    await ref
+                  onPressed: () => withUndo(
+                    context,
+                    ids: outfit.itemIds,
+                    action: () => ref
                         .read(outfitControllerProvider)
-                        .wearItems(outfit.itemIds, occasion: occasion.name);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Recorded as worn together, and put in the basket.',
-                        ),
-                      ),
-                    );
-                  },
+                        .wearItems(outfit.itemIds, occasion: occasion.name),
+                    message:
+                        'Recorded as worn together, and put in the basket.',
+                  ),
                   icon: const Icon(Icons.checkroom_outlined, size: 18),
                   label: const Text('Wearing this'),
                 ),

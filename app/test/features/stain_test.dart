@@ -448,6 +448,7 @@ void main() {
           container.read(stainControllerProvider(_tee)) as StainAdvised;
       expect(state.plan.steps, hasLength(1));
       expect(state.isComplete, isFalse);
+      expect(state.stoppedEarly, isTrue);
     });
 
     test('a stream that stops before saying anything is a failure', () async {
@@ -461,10 +462,12 @@ void main() {
       expect(container.read(stainControllerProvider(_tee)), isA<StainFailed>());
     });
 
-    test('an error sent mid-stream is a failure, not a short answer', () async {
+    test('an error sent mid-stream keeps the steps, marked as not all of '
+        'them', () async {
       // Once the response has started the server has no status code left, so
-      // it reports the problem in band. Treating that as the end of a good
-      // treatment would show half of one as though it were whole.
+      // it reports the problem in band. Somebody may be on the second step
+      // with the garment in their hands: taking the steps away is no safer
+      // than passing half a treatment off as a whole one.
       await seedCotton();
       final container = build(_Adviser(breaksWith: 'The model gave up.'));
 
@@ -472,9 +475,37 @@ void main() {
           .read(stainControllerProvider(_tee).notifier)
           .advise(substance: 'red wine');
 
+      final state =
+          container.read(stainControllerProvider(_tee)) as StainAdvised;
+      expect(state.plan.steps, isNotEmpty);
+      expect(state.isComplete, isFalse);
+      expect(state.stoppedEarly, isTrue);
+    });
+
+    test('an error before any step says what went wrong', () async {
+      await seedCotton();
+      final container = build(
+        _Adviser(stopsAfter: 0, breaksWith: 'The model gave up.'),
+      );
+
+      await container
+          .read(stainControllerProvider(_tee).notifier)
+          .advise(substance: 'red wine');
+
       final state = container.read(stainControllerProvider(_tee));
-      expect(state, isA<StainFailed>());
       expect((state as StainFailed).message, 'The model gave up.');
+    });
+
+    test('an answer to a question put away does not come back', () async {
+      await seedCotton();
+      final container = build(_Adviser());
+      final controller = container.read(stainControllerProvider(_tee).notifier);
+
+      final asking = controller.advise(substance: 'red wine');
+      controller.reset();
+      await asking;
+
+      expect(container.read(stainControllerProvider(_tee)), isA<StainIdle>());
     });
   });
 }

@@ -442,7 +442,7 @@ class WornPhotoController extends StateNotifier<WornPhotoState> {
     // it is not the one in the photo.
     final wardrobe = await _ref
         .read(wardrobeRepositoryProvider)
-        .query(const WardrobeQuery());
+        .query(const WardrobeQuery.owned());
     if (_stale(generation)) return null;
     final matcher = _ref.read(itemMatcherProvider);
     final resolver = _ref.read(matchResolverProvider);
@@ -604,7 +604,7 @@ class WornPhotoController extends StateNotifier<WornPhotoState> {
   ///
   /// A garment whose row cannot be written has the files stored for it deleted,
   /// the shared original only when no saved garment holds it.
-  Future<void> saveAccepted() async {
+  Future<void> saveAccepted({void Function(int done)? onProgress}) async {
     if (state case final WornReviewing reviewing) {
       final accepted = reviewing.accepted;
       final intake = _ref.read(garmentIntakeProvider);
@@ -641,6 +641,7 @@ class WornPhotoController extends StateNotifier<WornPhotoState> {
 
       var saved = 0;
       for (final (n, find) in accepted.indexed) {
+        onProgress?.call(n);
         final stored = <String>[];
         int? usedOriginal;
         try {

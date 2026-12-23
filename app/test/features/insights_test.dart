@@ -101,8 +101,8 @@ void main() {
     // A card each, not 105 of something. They get their own row precisely
     // because the count of currencies is not fixed and a fourth column
     // truncated them.
-    expect(find.text('25 EUR'), findsOneWidget);
-    expect(find.text('80 USD'), findsOneWidget);
+    expect(find.text(formatMoney(25, 'EUR')), findsOneWidget);
+    expect(find.text(formatMoney(80, 'USD')), findsOneWidget);
   });
 
   testWidgets('never worn is reported separately from long unworn', (

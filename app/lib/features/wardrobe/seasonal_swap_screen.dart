@@ -19,6 +19,7 @@ import '../../core/providers.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/rinse_kit.dart';
+import '../history/undo.dart';
 import '../laundry/laundry_controller.dart';
 import '../weather/weather_providers.dart';
 
@@ -64,12 +65,23 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
         if (!_left.contains(item.id)) item.id,
     ];
     final laundry = ref.read(laundryControllerProvider);
+    final said = [
+      if (pack.isNotEmpty) 'Packed away ${_things(pack.length)}',
+      if (back.isNotEmpty) 'brought back ${_things(back.length)}',
+    ].join(', ').replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase());
     try {
-      await laundry.move(pack, LifecycleState.stored);
-      await laundry.move(back, LifecycleState.active);
+      await withUndo(
+        context,
+        ids: [...pack, ...back],
+        action: () async {
+          await laundry.move(pack, LifecycleState.stored);
+          await laundry.move(back, LifecycleState.active);
+        },
+        message: '$said.',
+      );
+      _left.clear();
     } on Object {
       // Whatever did move has left the lists; the rest can be tried again.
-      if (mounted) setState(() => _moving = false);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -77,27 +89,8 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
             content: Text("The swap couldn't be finished. Try again."),
           ),
         );
-      return;
     }
-    if (!mounted) return;
-    setState(() {
-      _moving = false;
-      _left.clear();
-    });
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            [
-                  if (pack.isNotEmpty) 'Packed away ${_things(pack.length)}',
-                  if (back.isNotEmpty) 'brought back ${_things(back.length)}',
-                ]
-                .join(', ')
-                .replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase()),
-          ),
-        ),
-      );
+    if (mounted) setState(() => _moving = false);
   }
 
   @override

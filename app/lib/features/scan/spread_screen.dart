@@ -19,6 +19,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import 'scan_parts.dart';
 import 'spread_controller.dart';
+import 'save_button.dart';
 
 class SpreadScanScreen extends ConsumerWidget {
   const SpreadScanScreen({super.key});
@@ -202,12 +203,16 @@ class _Reviewing extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: accepted == 0 ? null : controller.saveAccepted,
-                icon: const Icon(Icons.check),
-                label: Text(
-                  accepted == 1 ? 'Add 1 garment' : 'Add $accepted garments',
-                ),
+              child: SaveButton(
+                icon: Icons.check,
+                total: accepted,
+                onSave: accepted == 0
+                    ? null
+                    : (progress) =>
+                          controller.saveAccepted(onProgress: progress),
+                label: accepted == 1
+                    ? 'Add 1 garment'
+                    : 'Add $accepted garments',
               ),
             ),
           ),

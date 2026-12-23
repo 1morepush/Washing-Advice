@@ -1,7 +1,6 @@
 /// The wardrobe list — the app's home.
 library;
 
-import '../backup/backup_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,10 +10,10 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../laundry/laundry_controller.dart';
 import 'filter_sheet.dart';
-import 'recut_card.dart';
-import 'swap_card.dart';
+import 'wardrobe_notice.dart';
 import 'widgets/item_card.dart';
 import 'widgets/item_tile.dart';
+import '../history/undo.dart';
 
 /// The garments currently picked out, if any.
 ///
@@ -126,54 +125,29 @@ class WardrobeScreen extends ConsumerWidget {
         // a first-time user that this is where the wardrobe gets filled.
         label: const Text('Add'),
       ),
-      // Measured from the space the body has, which shrinks when the keyboard
-      // is up for a search, rather than from the screen, which does not.
-      body: LayoutBuilder(
-        builder: (context, body) => Column(
-          children: [
-            // Nothing at all unless a backup is due, old cutouts can be redone
-            // or the season has turned; see each card. Capped and scrolling, so
-            // on a short phone at a large text size the cards can never push the
-            // wardrobe off the screen. A cap rather than a `Flexible`: a
-            // `Flexible` beside the `Expanded` below is given half the column
-            // whatever it holds, which left the bottom half of the wardrobe
-            // empty even with no card showing.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: body.maxHeight * 0.45),
-              child: const SingleChildScrollView(
-                child: Column(
-                  children: [BackupCard(), RecutCard(), SwapCard()],
-                ),
-              ),
-            ),
-            Expanded(
-              child: items.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                // Failures are shown, not swallowed. A wardrobe that silently
-                // renders as empty when the database cannot be opened is worse
-                // than one that says so, because the user's next move is to add
-                // everything again.
-                error: (error, _) => _Message(
-                  icon: Icons.error_outline,
-                  title: 'Could not load your wardrobe',
-                  detail: '$error',
-                ),
-                // Whether filters are hiding things is answered by the
-                // wardrobe, not by inspecting the query: the default view is
-                // `.owned()`, which is a filter in shape but not in meaning, and
-                // reading it as one told a first-time user with nothing saved
-                // that "no items match the filters you have set".
-                data: (list) => list.isEmpty
-                    ? _EmptyState(
-                        hasItems: (owned ?? 0) > 0,
-                        allPackedAway: allPackedAway,
-                        ref: ref,
-                      )
-                    : _ItemList(items: list),
-              ),
-            ),
-          ],
+      body: items.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        // Failures are shown, not swallowed. A wardrobe that silently
+        // renders as empty when the database cannot be opened is worse
+        // than one that says so, because the user's next move is to add
+        // everything again.
+        error: (error, _) => _Message(
+          icon: Icons.error_outline,
+          title: 'Could not load your wardrobe',
+          detail: '$error',
         ),
+        // Whether filters are hiding things is answered by the
+        // wardrobe, not by inspecting the query: the default view is
+        // `.owned()`, which is a filter in shape but not in meaning, and
+        // reading it as one told a first-time user with nothing saved
+        // that "no items match the filters you have set".
+        data: (list) => list.isEmpty
+            ? _EmptyState(
+                hasItems: (owned ?? 0) > 0,
+                allPackedAway: allPackedAway,
+                ref: ref,
+              )
+            : _ItemList(items: list),
       ),
     );
   }
@@ -321,6 +295,13 @@ class _ItemList extends ConsumerWidget {
         .watch(packed ? packedAwayCountProvider : everydayCountProvider)
         .valueOrNull;
     final theme = Theme.of(context);
+    // Not while picking clothes out or looking for something: a notice is for
+    // somebody browsing.
+    final notice =
+        showFilters &&
+            ref.watch(wardrobeQueryProvider) == WardrobeScreen.baseline
+        ? const WardrobeNotice()
+        : const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -343,8 +324,8 @@ class _ItemList extends ConsumerWidget {
         ),
         Expanded(
           child: ref.watch(wardrobeViewProvider) == WardrobeView.grid
-              ? _Grid(items: items)
-              : _List(items: items),
+              ? _Grid(items: items, notice: notice)
+              : _List(items: items, notice: notice),
         ),
       ],
     );
@@ -447,74 +428,100 @@ class _QuickFilters extends ConsumerWidget {
 
 /// The wardrobe as rows.
 class _List extends ConsumerWidget {
-  const _List({required this.items});
+  const _List({required this.items, required this.notice});
 
   final List<WardrobeItem> items;
+  final Widget notice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entries = _shown(ref, items);
     final selection = ref.watch(wardrobeSelectionProvider);
 
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
-      itemCount: entries.length,
-      separatorBuilder: (_, _) =>
-          Divider(height: 1, indent: 88, color: context.rinse.lineSoft),
-      itemBuilder: (context, index) {
-        final entry = entries[index];
-        return ItemTile(
-          item: entry.item,
-          copies: entry.copies,
-          selected: selection.contains(entry.item.id),
-          // Once you have started picking clothes out, a tap adds to the
-          // selection instead of opening the garment. Navigating away
-          // mid-selection would throw the selection out, which is not what a
-          // tap means any more.
-          onTap: selection.isEmpty
-              ? () => _open(context, ref, entry)
-              : () => _toggleEntry(ref, entry),
-          onLongPress: () => _toggleEntry(ref, entry),
-        );
-      },
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: notice),
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
+          sliver: SliverList.separated(
+            itemCount: entries.length,
+            separatorBuilder: (_, _) =>
+                Divider(height: 1, indent: 88, color: context.rinse.lineSoft),
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              return ItemTile(
+                item: entry.item,
+                copies: entry.copies,
+                selected: selection.contains(entry.item.id),
+                // Once you have started picking clothes out, a tap adds to the
+                // selection instead of opening the garment. Navigating away
+                // mid-selection would throw the selection out, which is not what a
+                // tap means any more.
+                onTap: selection.isEmpty
+                    ? () => _open(context, ref, entry)
+                    : () => _toggleEntry(ref, entry),
+                onLongPress: () => _toggleEntry(ref, entry),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
 
 /// The wardrobe as a wall of garments.
 class _Grid extends ConsumerWidget {
-  const _Grid({required this.items});
+  const _Grid({required this.items, required this.notice});
 
   final List<WardrobeItem> items;
 
+  /// Scrolls away with the garments, so it never costs them room for long.
+  final Widget notice;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => GridView.builder(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, _floatingButtonClearance),
-    // Sized by extent rather than a fixed column count, so a phone gets three
-    // columns, a tablet gets six, and neither has to be special-cased.
-    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 180,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      // Taller than wide: the tile is a square well and the name and type sit
-      // beneath it, which takes about a third of its width again.
-      childAspectRatio: 0.74,
-    ),
-    itemCount: _shown(ref, items).length,
-    itemBuilder: (context, index) {
-      final entry = _shown(ref, items)[index];
-      final selection = ref.watch(wardrobeSelectionProvider);
-      return ItemCard(
-        item: entry.item,
-        selected: selection.contains(entry.item.id),
-        copies: entry.copies,
-        onTap: selection.isEmpty
-            ? () => _open(context, ref, entry)
-            : () => _toggleEntry(ref, entry),
-        onLongPress: () => _toggleEntry(ref, entry),
-      );
-    },
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entries = _shown(ref, items);
+    final selection = ref.watch(wardrobeSelectionProvider);
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: notice),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            4,
+            16,
+            _floatingButtonClearance,
+          ),
+          sliver: SliverGrid.builder(
+            // Sized by extent rather than a fixed column count, so a tablet
+            // gets six columns and neither it nor a phone is special-cased.
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 180,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              // Taller than wide: the tile is a square well and the name and
+              // type sit beneath it, about a third of its width again.
+              childAspectRatio: 0.74,
+            ),
+            itemCount: entries.length,
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              return ItemCard(
+                item: entry.item,
+                selected: selection.contains(entry.item.id),
+                copies: entry.copies,
+                onTap: selection.isEmpty
+                    ? () => _open(context, ref, entry)
+                    : () => _toggleEntry(ref, entry),
+                onLongPress: () => _toggleEntry(ref, entry),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// One row of the wardrobe: a garment, and how many copies it stands for.
@@ -653,9 +660,16 @@ class _SelectionScaffold extends ConsumerWidget {
             onPressed: washable.isEmpty
                 ? null
                 : () async {
-                    await ref
-                        .read(laundryControllerProvider)
-                        .move(washable, LifecycleState.inLaundry);
+                    final laundry = ref.read(laundryControllerProvider);
+                    await withUndo(
+                      context,
+                      ids: washable,
+                      action: () =>
+                          laundry.move(washable, LifecycleState.inLaundry),
+                      message: washable.length == 1
+                          ? '1 garment put in the basket.'
+                          : '${washable.length} garments put in the basket.',
+                    );
                     clear();
                   },
             icon: const Icon(Icons.local_laundry_service_outlined),
@@ -711,7 +725,12 @@ class _SearchFieldState extends State<_SearchField> {
   /// The theme's field border with pill corners: the search box is the one
   /// field in the app that is a control rather than a form input.
   InputBorder? _pill(InputBorder? border) => border is OutlineInputBorder
-      ? border.copyWith(borderRadius: BorderRadius.circular(999))
+      // An ordinary outline, not the theme's filled border: that one makes
+      // room for a label inside the field, and this field has none.
+      ? OutlineInputBorder(
+          borderSide: border.borderSide,
+          borderRadius: BorderRadius.circular(999),
+        )
       : border;
 
   @override

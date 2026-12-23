@@ -145,12 +145,18 @@ class FailureView extends StatelessWidget {
     required this.message,
     required this.actionLabel,
     required this.onAction,
+    this.secondLabel,
+    this.onSecond,
     super.key,
   });
 
   final String message;
   final String actionLabel;
   final VoidCallback onAction;
+
+  /// Another way on, quieter, when there is one.
+  final String? secondLabel;
+  final VoidCallback? onSecond;
 
   @override
   Widget build(BuildContext context) {
@@ -167,6 +173,10 @@ class FailureView extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         FilledButton(onPressed: onAction, child: Text(actionLabel)),
+        if (secondLabel case final String label) ...[
+          const SizedBox(height: 8),
+          TextButton(onPressed: onSecond, child: Text(label)),
+        ],
       ],
     );
   }

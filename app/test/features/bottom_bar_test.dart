@@ -43,6 +43,14 @@ import '../support/contrast.dart';
 import '../support/fixtures.dart';
 import '../support/recording_nudges.dart';
 
+/// Taps an entry on More, scrolling to it: the list is longer than a phone.
+Future<void> tapEntry(WidgetTester tester, String title) async {
+  final entry = find.widgetWithText(ListTile, title);
+  await tester.ensureVisible(entry);
+  await tester.pumpAndSettle();
+  await tester.tap(entry);
+}
+
 void main() {
   late RecordingNudges nudges;
   late ProviderContainer container;
@@ -164,7 +172,7 @@ void main() {
         ('Insights', InsightsScreen),
         ('Settings', SettingsScreen),
       ]) {
-        await tester.tap(find.widgetWithText(ListTile, title));
+        await tapEntry(tester, title);
         await tester.pumpAndSettle();
         expect(find.byType(screen), findsOneWidget, reason: title);
 
@@ -277,7 +285,7 @@ void main() {
       await open(tester);
       await tapPlace(tester, 'Outfits');
       await tapPlace(tester, 'More');
-      await tester.tap(find.widgetWithText(ListTile, 'Settings'));
+      await tapEntry(tester, 'Settings');
       await tester.pumpAndSettle();
 
       await systemBack(tester);
@@ -375,8 +383,17 @@ void main() {
       await tapPlace(tester, 'Laundry');
       await tapPlace(tester, 'Outfits');
       await tapPlace(tester, 'More');
-      for (final title in ['Ask', 'Packing', 'Insights', 'Settings']) {
-        await tester.tap(find.widgetWithText(ListTile, title));
+      for (final title in [
+        'Ask',
+        'Should I buy this?',
+        'Plan the week',
+        'Packing',
+        'Repairs',
+        'Year in review',
+        'Insights',
+        'Settings',
+      ]) {
+        await tapEntry(tester, title);
         await tester.pumpAndSettle();
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
@@ -414,14 +431,18 @@ void main() {
           .map((tile) => (tile.title! as Text).data);
       expect(titles, [
         'Ask',
+        'Should I buy this?',
+        'Plan the week',
         'Packing',
         'Calendar',
         'Seasonal swap',
+        'Repairs',
+        'Year in review',
         'Insights',
         'Settings',
       ]);
 
-      await tester.tap(find.widgetWithText(ListTile, 'Ask'));
+      await tapEntry(tester, 'Ask');
       await tester.pumpAndSettle();
 
       expect(find.byType(ChatScreen), findsOneWidget);
@@ -433,7 +454,7 @@ void main() {
     ) async {
       await open(tester);
       await tapPlace(tester, 'More');
-      await tester.tap(find.widgetWithText(ListTile, 'Ask'));
+      await tapEntry(tester, 'Ask');
       await tester.pumpAndSettle();
 
       await tester.tap(find.byType(BackButton));
@@ -442,7 +463,7 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
 
       // The system gesture does the same.
-      await tester.tap(find.widgetWithText(ListTile, 'Ask'));
+      await tapEntry(tester, 'Ask');
       await tester.pumpAndSettle();
       await systemBack(tester);
       expect(find.byType(MoreScreen), findsOneWidget);

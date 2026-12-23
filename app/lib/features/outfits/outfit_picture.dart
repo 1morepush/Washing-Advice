@@ -26,8 +26,8 @@ import '../../data/photos/photo_handover_port.dart';
 const outfitPictureWidth = 1080;
 const outfitPictureHeight = 1350;
 
-const _ground = Color(0xFFF5F2ED);
-const _ink = Color(0xFF2B2A28);
+const pictureGround = Color(0xFFF5F2ED);
+const pictureInk = Color(0xFF2B2A28);
 
 /// Draws [items] as a flat lay and returns the PNG bytes.
 Future<Uint8List> drawOutfitPicture(
@@ -39,7 +39,10 @@ Future<Uint8List> drawOutfitPicture(
   const h = outfitPictureHeight * 1.0;
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
-  canvas.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..color = _ground);
+  canvas.drawRect(
+    const Rect.fromLTWH(0, 0, w, h),
+    Paint()..color = pictureGround,
+  );
 
   // The title takes a band at the foot; the garments get the rest.
   final hasTitle = title != null && title.trim().isNotEmpty;
@@ -52,7 +55,7 @@ Future<Uint8List> drawOutfitPicture(
       piece.rect.width * w,
       piece.rect.height * area,
     ).deflate(14);
-    final image = await _decode(images, piece.item);
+    final image = await decodeGarmentPicture(images, piece.item);
     if (image != null) {
       paintImage(
         canvas: canvas,
@@ -63,12 +66,12 @@ Future<Uint8List> drawOutfitPicture(
       );
       image.dispose();
     } else {
-      _drawSwatch(canvas, box, piece.item);
+      drawGarmentSwatch(canvas, box, piece.item);
     }
   }
 
   if (hasTitle) {
-    _drawText(
+    drawPictureText(
       canvas,
       title.trim(),
       Rect.fromLTWH(60, h - 100, w - 120, 70),
@@ -85,7 +88,10 @@ Future<Uint8List> drawOutfitPicture(
   return data!.buffer.asUint8List();
 }
 
-Future<ui.Image?> _decode(ImageStore images, WardrobeItem item) async {
+Future<ui.Image?> decodeGarmentPicture(
+  ImageStore images,
+  WardrobeItem item,
+) async {
   final uri = item.photos.displayImageUri;
   if (uri == null) return null;
   try {
@@ -101,7 +107,8 @@ Future<ui.Image?> _decode(ImageStore images, WardrobeItem item) async {
   }
 }
 
-void _drawSwatch(Canvas canvas, Rect box, WardrobeItem item) {
+/// A garment with no photograph: its color and its name.
+void drawGarmentSwatch(Canvas canvas, Rect box, WardrobeItem item) {
   final colors = item.colors.value.colors;
   final fill = colors.isEmpty
       ? const Color(0xFFD9D4CC)
@@ -113,22 +120,23 @@ void _drawSwatch(Canvas canvas, Rect box, WardrobeItem item) {
     Paint()..color = fill,
   );
   final dark = fill.computeLuminance() < 0.45;
-  _drawText(
+  drawPictureText(
     canvas,
     item.name,
     tile.deflate(side * 0.1),
     size: (side * 0.11).clamp(18, 34),
-    color: dark ? Colors.white : _ink,
+    color: dark ? Colors.white : pictureInk,
   );
 }
 
-void _drawText(
+void drawPictureText(
   Canvas canvas,
   String text,
   Rect box, {
   required double size,
   FontWeight weight = FontWeight.w600,
-  Color color = _ink,
+  Color color = pictureInk,
+  TextAlign align = TextAlign.center,
 }) {
   final painter = TextPainter(
     text: TextSpan(
@@ -140,7 +148,7 @@ void _drawText(
         height: 1.2,
       ),
     ),
-    textAlign: TextAlign.center,
+    textAlign: align,
     textDirection: TextDirection.ltr,
     maxLines: 3,
     ellipsis: '…',
@@ -148,7 +156,9 @@ void _drawText(
   painter.paint(
     canvas,
     Offset(
-      box.left + (box.width - painter.width) / 2,
+      align == TextAlign.center
+          ? box.left + (box.width - painter.width) / 2
+          : box.left,
       box.top + (box.height - painter.height) / 2,
     ),
   );
@@ -167,17 +177,50 @@ Future<void> showOutfitPicture(
   builder: (_) => OutfitPictureSheet(items: items, title: title),
 );
 
-class OutfitPictureSheet extends ConsumerStatefulWidget {
+class OutfitPictureSheet extends ConsumerWidget {
   const OutfitPictureSheet({super.key, required this.items, this.title});
 
   final List<WardrobeItem> items;
   final String? title;
 
   @override
-  ConsumerState<OutfitPictureSheet> createState() => _OutfitPictureSheetState();
+  Widget build(BuildContext context, WidgetRef ref) => SharePictureSheet(
+    heading: 'Outfit picture',
+    failure: "Couldn't draw this outfit.",
+    fileName: 'outfit-${_slug(title)}.png',
+    saveKey: const ValueKey('save-outfit-picture'),
+    draw: () => drawOutfitPicture(
+      items,
+      images: ref.read(imageStoreProvider),
+      title: title,
+    ),
+  );
 }
 
-class _OutfitPictureSheetState extends ConsumerState<OutfitPictureSheet> {
+/// Draws a picture, shows it, and offers to save or send it.
+class SharePictureSheet extends ConsumerStatefulWidget {
+  const SharePictureSheet({
+    required this.heading,
+    required this.failure,
+    required this.fileName,
+    required this.draw,
+    this.saveKey,
+    super.key,
+  });
+
+  final String heading;
+
+  /// Said in place of the picture when it could not be drawn.
+  final String failure;
+  final String fileName;
+  final Future<Uint8List> Function() draw;
+  final Key? saveKey;
+
+  @override
+  ConsumerState<SharePictureSheet> createState() => _SharePictureSheetState();
+}
+
+class _SharePictureSheetState extends ConsumerState<SharePictureSheet> {
   Uint8List? _png;
   Object? _error;
   bool _saving = false;
@@ -190,11 +233,7 @@ class _OutfitPictureSheetState extends ConsumerState<OutfitPictureSheet> {
 
   Future<void> _draw() async {
     try {
-      final png = await drawOutfitPicture(
-        widget.items,
-        images: ref.read(imageStoreProvider),
-        title: widget.title,
-      );
+      final png = await widget.draw();
       if (mounted) setState(() => _png = png);
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
@@ -205,11 +244,7 @@ class _OutfitPictureSheetState extends ConsumerState<OutfitPictureSheet> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final result = await ref.read(photoHandoverProvider).hand([
-      HandedPhoto(
-        name: 'outfit-${_slug(widget.title)}.png',
-        bytes: png,
-        mimeType: 'image/png',
-      ),
+      HandedPhoto(name: widget.fileName, bytes: png, mimeType: 'image/png'),
     ]);
     if (!mounted) return;
     setState(() => _saving = false);
@@ -236,7 +271,7 @@ class _OutfitPictureSheetState extends ConsumerState<OutfitPictureSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Outfit picture',
+              widget.heading,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
@@ -253,12 +288,12 @@ class _OutfitPictureSheetState extends ConsumerState<OutfitPictureSheet> {
                   child: png != null
                       ? Image.memory(png, fit: BoxFit.contain)
                       : ColoredBox(
-                          color: _ground,
+                          color: pictureGround,
                           child: Center(
                             child: _error != null
-                                ? const Text(
-                                    "Couldn't draw this outfit.",
-                                    style: TextStyle(color: _ink),
+                                ? Text(
+                                    widget.failure,
+                                    style: const TextStyle(color: pictureInk),
                                   )
                                 : const CircularProgressIndicator(),
                           ),
@@ -268,7 +303,7 @@ class _OutfitPictureSheetState extends ConsumerState<OutfitPictureSheet> {
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              key: const ValueKey('save-outfit-picture'),
+              key: widget.saveKey,
               onPressed: png == null || _saving ? null : () => _save(png),
               icon: Icon(
                 sharesToPhotos ? Icons.ios_share : Icons.download_outlined,

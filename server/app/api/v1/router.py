@@ -12,6 +12,7 @@ from app.api.v1 import (
     machines,
     scan,
     sell,
+    shop,
     stains,
     style,
     sync,
@@ -38,4 +39,5 @@ api_router.include_router(condition.router, dependencies=_limited)
 api_router.include_router(style.router, dependencies=_limited)
 api_router.include_router(chat.router, dependencies=_limited)
 api_router.include_router(sell.router, dependencies=_limited)
+api_router.include_router(shop.router, dependencies=_limited)
 api_router.include_router(sync.router)

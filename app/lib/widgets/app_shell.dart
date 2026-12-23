@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/look.dart';
+import '../features/laundry/wash_timer_card.dart' show WashWatch;
 import '../features/wardrobe/wardrobe_screen.dart'
     show wardrobeSelectionProvider;
 import 'motion.dart';
@@ -96,7 +97,9 @@ class AppShell extends ConsumerWidget {
       child: Scaffold(
         // Swapping the places outright gave no sign of having moved. The slide
         // follows the bar: from the right for a place further along it.
-        body: _Place(index: index, child: shell),
+        body: WashWatch(
+          child: _Place(index: index, child: shell),
+        ),
         bottomNavigationBar: selecting || typing
             ? null
             : RinseNavBar(

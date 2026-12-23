@@ -46,6 +46,15 @@ final class LocalNudges implements Nudges {
     icon: androidIcon,
   );
 
+  /// Its own channel, so that Android lets somebody silence one and keep the
+  /// other.
+  static const _washChannel = AndroidNotificationDetails(
+    'wash-done',
+    'Wash is done',
+    channelDescription: 'Says when a load you started has finished.',
+    icon: androidIcon,
+  );
+
   final FlutterLocalNotificationsPlugin _plugin;
 
   /// Where "half past eight in the evening" is, found the first time a
@@ -186,6 +195,32 @@ final class LocalNudges implements Nudges {
 
   @override
   Future<void> cancel() => _plugin.cancel(id: _id);
+
+  @override
+  Future<void> scheduleOnce({
+    required int id,
+    required DateTime at,
+    required String title,
+    required String body,
+    required String route,
+  }) async {
+    assert(id != _id, 'that one is the daily reminder');
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      payload: route,
+      scheduledDate: tz.TZDateTime.from(at, await _locate()),
+      notificationDetails: const NotificationDetails(
+        android: _washChannel,
+        iOS: DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
+  @override
+  Future<void> cancelOnce(int id) => _plugin.cancel(id: id);
 
   @override
   Future<String?> launchRoute() async {

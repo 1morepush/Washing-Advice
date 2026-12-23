@@ -51,6 +51,12 @@ final class CalendarDate implements Comparable<CalendarDate> {
     return CalendarDate(following.year, following.month, following.day);
   }
 
+  /// The day [days] after this one, or before it when negative.
+  CalendarDate plusDays(int days) {
+    final moved = DateTime.utc(year, month, day + days);
+    return CalendarDate(moved.year, moved.month, moved.day);
+  }
+
   /// How many days the month this falls in has.
   static int daysIn(int year, int month) =>
       DateTime.utc(year, month + 1, 0).day;

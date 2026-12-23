@@ -219,6 +219,13 @@ final _endpoints = <_Endpoint>[
       'colors': ['Grey'],
     }),
   ),
+  // @endpoint shop_read
+  _Endpoint(
+    'shop_read',
+    _Kind.json,
+    (g) =>
+        g.readShopPage(Uri.parse('https://shop.example.com/navy-wool-sweater')),
+  ),
   // @endpoint image_cutout
   _Endpoint(
     'image_cutout',

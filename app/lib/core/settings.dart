@@ -37,6 +37,9 @@ class SettingsStore {
   static const _nudgeMinutesKey = 'eveningNudgeMinutes';
   static const _appearanceKey = 'appearance';
   static const _lookKey = 'look';
+  static const _weekPlanKey = 'weekPlan';
+  static const _washTimersKey = 'washTimers';
+  static const _washReminderKey = 'washReminder';
   static const _lastBackupKey = 'lastBackupAt';
   static const _lastBackupGarmentsKey = 'garmentsAtLastBackup';
   static const _backupCardSnoozedKey = 'backupCardSnoozedUntil';
@@ -170,6 +173,42 @@ class SettingsStore {
     value == const Look() ? null : value.toJson(),
   );
 
+  /// The outfits put on days still to come.
+  WeekPlan get weekPlan =>
+      _readProfile(_weekPlanKey, WeekPlan.fromJson) ?? const WeekPlan();
+
+  Future<void> setWeekPlan(WeekPlan plan) =>
+      _writeProfile(_weekPlanKey, plan.isEmpty ? null : plan.toJson());
+
+  /// The washes that are running. Not in a backup: by the time one is restored
+  /// they are over.
+  List<WashTimer> get washTimers {
+    final stored = _prefs.getString(_washTimersKey);
+    if (stored == null) return const [];
+    try {
+      return [
+        for (final entry in jsonDecode(stored) as List<Object?>)
+          ?WashTimer.tryFromJson(entry),
+      ];
+    } on FormatException {
+      return const [];
+    } on TypeError {
+      return const [];
+    }
+  }
+
+  Future<void> setWashTimers(List<WashTimer> timers) => _write(
+    _washTimersKey,
+    timers.isEmpty
+        ? null
+        : jsonEncode([for (final timer in timers) timer.toJson()]),
+  );
+
+  /// Whether to be told when a wash is done, on a phone that can.
+  bool get washReminder => _prefs.getBool(_washReminderKey) ?? true;
+
+  Future<void> setWashReminder(bool on) => _prefs.setBool(_washReminderKey, on);
+
   /// When the last backup was made, or null if there never was one.
   ///
   /// Recorded when the file was handed over, not when somebody later restored
@@ -237,6 +276,7 @@ class SettingsStore {
       out[_appearanceKey] = appearance.name;
     }
     if (_prefs.containsKey(_lookKey)) out[_lookKey] = look.toJson();
+    if (!weekPlan.isEmpty) out[_weekPlanKey] = weekPlan.toJson();
     return out;
   }
 
@@ -304,6 +344,7 @@ class SettingsStore {
       Appearance.values.asNameMap().containsKey,
     );
     await profile(_lookKey, settings[_lookKey], Look.fromJson);
+    await profile(_weekPlanKey, settings[_weekPlanKey], WeekPlan.fromJson);
     return applied;
   }
 

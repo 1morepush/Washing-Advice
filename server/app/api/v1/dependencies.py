@@ -41,6 +41,10 @@ from app.services.selling.gemini_reader import GeminiComparableReader
 from app.services.selling.prices import PriceSearcher
 from app.services.selling.regex_reader import RegexComparableReader
 from app.services.selling.tavily import TavilySearch
+from app.services.shopping.base import ShopPageReader
+from app.services.shopping.fake import FakeShopReader
+from app.services.shopping.gemini_reader import GeminiShopReader
+from app.services.shopping.reading import ShopReader
 from app.services.stains.base import StainAdviser
 from app.services.stains.fake import FakeStainAdviser
 from app.services.stains.gemini_adviser import GeminiStainAdviser
@@ -157,6 +161,9 @@ _live_describers: list[ListingDescriber] = []
 
 _live_searchers: list[PriceSearcher] = []
 """And again for price searchers, which hold the search's connection pool."""
+
+_live_shop_readers: list[ShopReader] = []
+"""The same idea again, for the shop page reader."""
 
 _live_worn_scanners: list[WornScanner] = []
 """And again for worn-photo scanners."""
@@ -345,6 +352,31 @@ def get_price_searcher() -> PriceSearcher:
 
 
 @lru_cache
+def get_shop_reader() -> ShopReader:
+    """The shop page reader described by the current settings.
+
+    Pages come through the same search key as prices, and are read by the same
+    model as everything else, so there is no setting of its own to get wrong.
+    """
+    settings = get_settings()
+    page_reader: ShopPageReader
+    if settings.vision_provider == "fake":
+        page_reader = FakeShopReader()
+    else:
+        try:
+            page_reader = GeminiShopReader.from_settings(settings)
+        except ProviderError as error:
+            raise ProviderUnavailableError(
+                str(error),
+                hint="set GEMINI_API_KEY, or set VISION_PROVIDER=fake",
+            ) from error
+
+    reader = ShopReader(TavilySearch.from_settings(settings), page_reader)
+    _live_shop_readers.append(reader)
+    return reader
+
+
+@lru_cache
 def get_machine_identifier() -> MachineIdentifier:
     """The machine identifier described by the current settings.
 
@@ -380,6 +412,7 @@ async def close_providers() -> None:
         *_live_chat_advisers,
         *_live_describers,
         *_live_searchers,
+        *_live_shop_readers,
         *_live_worn_scanners,
     ):
         closer = getattr(provider, "aclose", None)
@@ -393,6 +426,7 @@ async def close_providers() -> None:
     _live_chat_advisers.clear()
     _live_describers.clear()
     _live_searchers.clear()
+    _live_shop_readers.clear()
     _live_worn_scanners.clear()
 
 
@@ -410,6 +444,7 @@ def reset_wiring() -> None:
     get_chat_adviser.cache_clear()
     get_listing_describer.cache_clear()
     get_price_searcher.cache_clear()
+    get_shop_reader.cache_clear()
     get_worn_scanner.cache_clear()
     get_knowledge_cache.cache_clear()
     get_background_remover.cache_clear()
@@ -427,5 +462,6 @@ def reset_wiring() -> None:
     _live_chat_advisers.clear()
     _live_describers.clear()
     _live_searchers.clear()
+    _live_shop_readers.clear()
     _live_worn_scanners.clear()
     get_settings.cache_clear()

@@ -1,5 +1,5 @@
-/// The places that are not on the bar: Ask, Packing, Calendar, Insights and
-/// Settings.
+/// The places that are not on the bar: Ask, buying, planning, packing, repairs,
+/// the calendar and year, Insights and Settings.
 ///
 /// A list in words rather than four more icons, for the reason the drawer it
 /// replaces gave: a feature with an unlabelled icon is a feature nobody finds.
@@ -47,6 +47,18 @@ class MoreScreen extends ConsumerWidget {
               route: '/ask',
             ),
             const _Place(
+              icon: Icons.shopping_bag_outlined,
+              title: 'Should I buy this?',
+              subtitle: 'Check it against what you own',
+              route: '/buy',
+            ),
+            const _Place(
+              icon: Icons.event_note_outlined,
+              title: 'Plan the week',
+              subtitle: 'Outfits for the days ahead',
+              route: '/plan',
+            ),
+            const _Place(
               icon: Icons.luggage_outlined,
               title: 'Packing',
               subtitle: 'What to take, from what you own',
@@ -63,6 +75,18 @@ class MoreScreen extends ConsumerWidget {
               title: 'Seasonal swap',
               subtitle: 'Pack away what the season does not need',
               route: '/swap',
+            ),
+            const _Place(
+              icon: Icons.handyman_outlined,
+              title: 'Repairs',
+              subtitle: 'What needs mending, and how',
+              route: '/repairs',
+            ),
+            const _Place(
+              icon: Icons.auto_awesome_outlined,
+              title: 'Year in review',
+              subtitle: 'Most worn, best value and forgotten',
+              route: '/year',
             ),
             const _Place(
               icon: Icons.insights_outlined,

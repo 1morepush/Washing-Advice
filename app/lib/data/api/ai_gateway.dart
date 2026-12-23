@@ -21,6 +21,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import 'chat_dto.dart';
 import 'condition_dto.dart';
 import 'scan_dto.dart';
+import 'shop_dto.dart';
 import 'stain_dto.dart';
 import 'style_dto.dart';
 
@@ -122,6 +123,15 @@ class AiGateway implements VisionPort {
     final json = await _post('scan/worn', files: [('image', image)]);
     return wornScanResultFromJson(json, decodeScan: garmentResultFromJson);
   }
+
+  /// Reads the garment a shop's page is selling, or null when it cannot.
+  ///
+  /// The page is fetched by the server's search service, not from here: a
+  /// browser is not allowed to read another site's pages, and a phone would
+  /// be shown a cookie notice.
+  Future<ShopReading?> readShopPage(Uri link) async => shopReadingFromJson(
+    await _postJson('shop/read', {'url': link.toString()}),
+  );
 
   /// Identifies a washing machine's real programme line-up from its brand and
   /// model alone — built once, from the AI's own knowledge of the appliance,

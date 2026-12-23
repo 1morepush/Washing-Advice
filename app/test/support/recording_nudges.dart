@@ -49,6 +49,23 @@ final class RecordingNudges implements Nudges {
     scheduled = null;
   }
 
+  /// The one-off reminders still to come, by id.
+  final Map<int, ({DateTime at, String title, String route})> once = {};
+
+  @override
+  Future<void> scheduleOnce({
+    required int id,
+    required DateTime at,
+    required String title,
+    required String body,
+    required String route,
+  }) async {
+    once[id] = (at: at, title: title, route: route);
+  }
+
+  @override
+  Future<void> cancelOnce(int id) async => once.remove(id);
+
   @override
   Future<String?> launchRoute() async => launched;
 

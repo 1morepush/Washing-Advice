@@ -36,6 +36,21 @@ abstract interface class Nudges {
 
   Future<void> cancel();
 
+  /// Says [title] once, at [at], whether or not the app is open then.
+  ///
+  /// [id] names this one, so that scheduling it again moves it and [cancelOnce]
+  /// takes it back. The daily reminder has its own and is not touched.
+  Future<void> scheduleOnce({
+    required int id,
+    required DateTime at,
+    required String title,
+    required String body,
+    required String route,
+  });
+
+  /// Takes back a [scheduleOnce] that has not been said yet.
+  Future<void> cancelOnce(int id);
+
   /// The route the app was opened for, when a reminder opened it.
   ///
   /// Read once, before the first frame, so a tap on a closed app lands on
@@ -70,6 +85,18 @@ final class NoNudges implements Nudges {
 
   @override
   Future<void> cancel() async {}
+
+  @override
+  Future<void> scheduleOnce({
+    required int id,
+    required DateTime at,
+    required String title,
+    required String body,
+    required String route,
+  }) async {}
+
+  @override
+  Future<void> cancelOnce(int id) async {}
 
   @override
   Future<String?> launchRoute() async => null;

@@ -48,6 +48,9 @@ SEARCH_DEPTH = "basic"
 MAX_RAW_CONTENT_CHARS = 4_000
 """How much of a page's text is kept. Enough for a listing's price and details."""
 
+MAX_PAGE_CHARS = 8_000
+"""How much of one page is kept when a page was asked for by its address."""
+
 _MAX_SNIPPET_CHARS = 2_000
 _MAX_TITLE_CHARS = 300
 
@@ -108,6 +111,31 @@ class TavilySearch:
             self._client = None
 
     async def search(self, request: SearchRequest) -> list[SearchHit]:
+        return _hits(await self._post("/search", _body(request)))
+
+    async def extract(self, url: str) -> str:
+        """The text of the page at [url], or nothing when the service could not read it.
+
+        The service fetches the page, from its own network and not this one, so
+        an address somebody typed is never opened from here. `basic` again: a
+        fifth of a credit a page.
+        """
+        response = await self._post(
+            "/extract", {"urls": [url], "extract_depth": "basic", "format": "text"}
+        )
+        try:
+            results = response.json()["results"]
+            # A page that refused is in `failed_results`, with this list empty.
+            page = results[0].get("raw_content") if results else ""
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
+            logger.warning("page reading failed: the reply was not a result list")
+            raise SearchError(
+                PriceSearchStatus.UNAVAILABLE, "the search service's reply was malformed"
+            ) from error
+        return _text(page, MAX_PAGE_CHARS)
+
+    async def _post(self, path: str, body: dict[str, Any]) -> httpx.Response:
+        """Sends one request and returns the reply, or raises which status it failed with."""
         if self._api_key is None:
             raise SearchError(PriceSearchStatus.NOT_CONFIGURED, "no search key is configured")
 
@@ -121,8 +149,8 @@ class TavilySearch:
 
         try:
             response = await self._http().post(
-                f"{self._base_url}/search",
-                json=_body(request),
+                f"{self._base_url}{path}",
+                json=body,
                 headers={"Authorization": f"Bearer {self._api_key}"},
             )
         except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as error:
@@ -155,7 +183,7 @@ class TavilySearch:
                 f"the search service answered HTTP {status}",
             )
 
-        return _hits(response)
+        return response
 
 
 def _body(request: SearchRequest) -> dict[str, Any]:

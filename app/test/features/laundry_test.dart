@@ -12,6 +12,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/widgets/care_symbol.dart';
@@ -27,11 +28,15 @@ void main() {
   late InMemoryEventLog log;
   late ProviderContainer container;
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = SettingsStore(await SharedPreferences.getInstance());
     repository = InMemoryWardrobeRepository();
     log = InMemoryEventLog();
     container = ProviderContainer(
       overrides: [
+        // Starting a load keeps its timer there.
+        settingsStoreProvider.overrideWithValue(settings),
         wardrobeRepositoryProvider.overrideWithValue(repository),
         eventLogProvider.overrideWithValue(log),
         // No machine configured, which is a supported state throughout: the

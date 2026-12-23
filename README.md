@@ -531,6 +531,13 @@ and not the next morning in UTC. A garment deleted since keeps its day and is
 shown as no longer in the wardrobe. A wardrobe with no wears yet says how wear
 gets recorded.
 
+### Look back over a year
+
+**More → Year in review** says what you wore most, what has cost least per wear,
+the color you wore most, your busiest month, and what you did not wear once. A
+garment you have since sold still counts. **Make a picture to share** draws it
+as one 1080×1350 card on the phone; nothing is uploaded.
+
 ### Search and filter
 
 By category, colour, fabric, brand, season, favourites, never-worn, or items
@@ -597,6 +604,14 @@ with every threshold named: rain likely at 40% chance or 1 mm, too cold below a
 mild (14° or more) and breezy (8 km/h or more); fair otherwise. The earliest of
 the best days wins, since the nearer forecast is the surer one. Care labels
 still rule: the card says so, because some things should not dry in the sun.
+
+### When the wash is done
+
+Starting a load starts a timer: *Ready about 6:40 PM*. The length is a guess from
+the programme, and can be moved by five minutes at a time. When it is done, the
+app says so wherever you are in it, and offers to open the pile. The installed
+iPhone and Android app can also remind you while it is closed. A web app cannot
+without a push server, and says as much. A running wash is on one device only.
 
 ### When it will be dry
 
@@ -714,6 +729,19 @@ The part a packing app cannot do is the note underneath:
 And when the wardrobe cannot supply what the trip needs, it says so rather than
 handing over a short list that looks complete.
 
+### Plan the week
+
+**More → Plan the week** lays out today and the six days after it, each with its
+forecast. A day takes an outfit from up to three ideas dressed for that day's
+weather, from your saved outfits, or piece by piece. A shirt already planned for
+another day is not suggested twice; jeans and shoes may be.
+
+Anything in the way is said on the day: *Wash the navy shirt by Wednesday*, or
+that it is still in the wash, packed away, waiting to be mended, or planned
+earlier in the week and dirty by then. **I wore this** on today's outfit records
+it. The plan stays on the device and is in its backup; it is not synced. The
+rules are `planWarnings` in the core.
+
 ### Swap the seasons
 
 **More → Seasonal swap** packs away what the season does not need and brings
@@ -737,6 +765,26 @@ things down the side) on a plain light ground, using the cutouts, and saves it
 to Photos or sends it from the share sheet. A garment with no picture is drawn
 as a tile of its colour with its name. It is drawn on the phone at 1080×1350;
 nothing is uploaded. The arrangement is `flatLay` in the core.
+
+### Ask whether to buy it
+
+**More → Should I buy this?** takes a photograph, a screenshot or a shop's link,
+and answers from your own wardrobe: whether you have one like it, how many
+outfits it would make with what you own, and how fussy it is to wash. Correct
+the type or color and the answer follows. Nothing is saved unless you press **I
+bought it**.
+
+A link is read by the server through the same web search service as prices, so it
+needs `TAVILY_API_KEY` ([below](#turning-on-live-prices)). Without it, or when a
+shop refuses, the app goes by the words in the link and says so.
+
+### Mend it
+
+**More → Repairs** lists each garment with a reported fault a needle, a comb or
+some glue can deal with, what you need and the steps. It says when to mend
+before the next wash, and to ask a tailor first when the damage is severe.
+**Mended** takes the fault off the record, and brings back a garment that was
+set aside once nothing else is wrong with it.
 
 ### Know your exact machine, not just its brand
 
@@ -790,7 +838,8 @@ drops data between them. It found two such bugs the first time it ran.
 
 A bar along the bottom holds the five places you move between all day:
 **Wardrobe**, **Laundry**, **Outfits**, **Sell** and **More**, which holds
-**Ask**, **Packing**, **Calendar**, **Insights** and **Settings**. Ask had a place on the bar
+**Ask**, **Should I buy this?**, **Plan the week**, **Packing**, **Calendar**,
+**Repairs**, **Year in review**, **Insights** and **Settings**. Ask had a place on the bar
 until Sell took it; it is the first thing under More, and an old link to it
 still opens it. Each place keeps its own history. Go
 three screens deep in the wardrobe, switch to Laundry and back, and you are
@@ -1071,6 +1120,8 @@ far, so the answer can be about your actual clothes. **Looking up a price** send
 the title, brand, colours and kind of the garment you are selling, and the two
 search phrases written for it; the server passes those to a web search
 ([Tavily](https://tavily.com)) and then to the model to read what came back.
+**Checking a shop's link** sends that link to the server, which has Tavily fetch the
+page and the model read it; your wardrobe is compared on the phone.
 They all go to the same backend as everything else, and the Stylist and Ask are
 capped so a large wardrobe does not put its whole contents into every request.
 [Selling](#sell-what-you-no-longer-wear) has the rest.
@@ -1404,9 +1455,9 @@ A few decisions worth reading about:
 
 | # | Scope | Status |
 |---|---|---|
-| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1349 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1824 tests |
-| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2292 app tests |
+| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1391 core tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1873 tests |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2318 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
 | 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |
@@ -1448,8 +1499,9 @@ A few decisions worth reading about:
 | 39 | Outfit ideas that learn occasions from what is worn, and judge pattern and texture; nearly every washing symbol drawn; Outfits opens on the outfit | **Done** |
 | 40 | Motion that answers a touch: a garment's picture travels to its page, photos flick and pull away, stage colours follow the finger; still under reduced motion | **Done** |
 | 41 | The app made your own: accent colour, corners, text size, picture size, opening place and what is on the bottom bar | **Done** |
+| 42 | Should I buy this, a wash timer, the week planned against the forecast, repairs, a year in review, and an app icon | **Done** |
 
-Released as `0.47.1 — Back from the Wash`; the app's own **Settings → What's new**
+Released as `0.48.0 — Ironed Out`; the app's own **Settings → What's new**
 carries the full list, and `app/lib/features/settings/patch_notes.dart` records
 which version digit moves for what.
 

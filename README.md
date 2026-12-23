@@ -812,6 +812,14 @@ it on Match phone, the default, which follows your phone as the app always has.
 All three share one look — soft cards, rounded Nunito type, no outlines (AMOLED
 uses a thin hairline instead, since a fill that close to black holds no shape).
 
+The rest is yours to change, and changes as you tap it. Under **Appearance**:
+one of six accent colours, round, soft or square corners, and larger words on
+top of the phone's own text size. Under **Layout**: the size of the wardrobe's
+pictures or a list instead, the place the app opens on, and whether Laundry,
+Outfits and Sell sit on the bottom bar or under More. The stage colours do not
+change, because they mean something. Your choices travel in a backup, and **Put
+it all back** undoes the lot.
+
 **Garments without a photograph** are drawn as a silhouette of what they are (a
 jumper, trousers, a sock) in their own colour, so six pairs of grey shorts are
 no longer the same grey disc. **Care instructions come with washing symbols**
@@ -1397,8 +1405,8 @@ A few decisions worth reading about:
 | # | Scope | Status |
 |---|---|---|
 | 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1349 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1774 tests |
-| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2239 app tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1808 tests |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2282 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
 | 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |
@@ -1439,8 +1447,9 @@ A few decisions worth reading about:
 | 38 | Undo for logged wears and laundry moves | **Done** |
 | 39 | Outfit ideas that learn occasions from what is worn, and judge pattern and texture; nearly every washing symbol drawn; Outfits opens on the outfit | **Done** |
 | 40 | Motion that answers a touch: a garment's picture travels to its page, photos flick and pull away, stage colours follow the finger; still under reduced motion | **Done** |
+| 41 | The app made your own: accent colour, corners, text size, picture size, opening place and what is on the bottom bar | **Done** |
 
-Released as `0.46.0 — Smooth as Silk`; the app's own **Settings → What's new**
+Released as `0.47.0 — Made to Measure`; the app's own **Settings → What's new**
 carries the full list, and `app/lib/features/settings/patch_notes.dart` records
 which version digit moves for what.
 

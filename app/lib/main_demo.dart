@@ -26,6 +26,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import 'core/licences.dart';
 import 'core/providers.dart';
 import 'core/router.dart';
+import 'core/look.dart';
 import 'core/settings.dart';
 import 'core/theme.dart';
 import 'data/api/ai_gateway.dart';
@@ -37,6 +38,7 @@ import 'data/weather/fake_weather_source.dart';
 import 'data/weather/weather_models.dart';
 import 'features/weather/weather_providers.dart';
 import 'widgets/screen_insets_scope.dart';
+import 'widgets/text_size_scope.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -105,6 +107,7 @@ Future<void> main() async {
           FixedImageCaptureSource([captured]),
         ),
         settingsStoreProvider.overrideWithValue(settings),
+        lookProvider.overrideWith((ref) => settings.look),
         // A canned place and forecast, so the Outfits tab shows its weather
         // line and reasons without the network. A cool, wet London day, in
         // Celsius whatever the browser's locale says.
@@ -146,15 +149,19 @@ class _DemoAppState extends ConsumerState<_DemoApp> {
     // Honoured here as in the real app. The screenshots are taken from this
     // build, and a stored choice is the only way to ask it for true black.
     final appearance = ref.watch(appearanceProvider);
+    final look = ref.watch(lookProvider);
 
     return MaterialApp.router(
       title: 'Washing Advice',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: appearance.darkTheme,
+      theme: AppTheme.light(look),
+      darkTheme: appearance.darkThemeFor(look),
       themeMode: appearance.themeMode,
       // As in the real app: the screen's rounded corners are not ours to use.
-      builder: (context, child) => ScreenInsetsScope(child: child!),
+      builder: (context, child) => TextSizeScope(
+        scale: look.text.scale,
+        child: ScreenInsetsScope(child: child!),
+      ),
       routerConfig: _router,
     );
   }

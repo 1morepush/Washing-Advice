@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
+import 'look.dart';
 import 'theme.dart';
 
 /// Where the scan backend lives.
@@ -35,6 +36,7 @@ class SettingsStore {
   static const _syncLocalCursorKey = 'syncCursorLocal';
   static const _nudgeMinutesKey = 'eveningNudgeMinutes';
   static const _appearanceKey = 'appearance';
+  static const _lookKey = 'look';
   static const _lastBackupKey = 'lastBackupAt';
   static const _lastBackupGarmentsKey = 'garmentsAtLastBackup';
   static const _backupCardSnoozedKey = 'backupCardSnoozedUntil';
@@ -157,6 +159,17 @@ class SettingsStore {
   Future<void> setAppearance(Appearance value) =>
       _prefs.setString(_appearanceKey, value.name);
 
+  /// Colour, corners, sizes and layout. The default until somebody chooses, and
+  /// for anything stored that does not read.
+  Look get look => _readProfile(_lookKey, Look.fromJson) ?? const Look();
+
+  Future<void> setLook(Look value) => _writeProfile(
+    _lookKey,
+    // Nothing chosen is nothing stored, so that a backup made now does not
+    // carry the defaults over somebody's choices on another phone.
+    value == const Look() ? null : value.toJson(),
+  );
+
   /// When the last backup was made, or null if there never was one.
   ///
   /// Recorded when the file was handed over, not when somebody later restored
@@ -223,6 +236,7 @@ class SettingsStore {
     if (_prefs.get(_appearanceKey) is String) {
       out[_appearanceKey] = appearance.name;
     }
+    if (_prefs.containsKey(_lookKey)) out[_lookKey] = look.toJson();
     return out;
   }
 
@@ -289,6 +303,7 @@ class SettingsStore {
       settings[_appearanceKey],
       Appearance.values.asNameMap().containsKey,
     );
+    await profile(_lookKey, settings[_lookKey], Look.fromJson);
     return applied;
   }
 

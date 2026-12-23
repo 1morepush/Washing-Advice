@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/look.dart';
 import '../features/wardrobe/wardrobe_screen.dart'
     show wardrobeSelectionProvider;
 import 'motion.dart';
@@ -60,6 +61,16 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final index = shell.currentIndex;
 
+    // A place taken off the bar still has its branch; it is reached from More,
+    // so that is what the bar lights up while it is open.
+    final offBar = ref.watch(lookProvider.select((look) => look.offBar));
+    final onBar = [
+      for (final place in AppDestination.values)
+        if (!offBar.contains(place.route)) place,
+    ];
+    final here = AppDestination.values[index];
+    final underMore = !onBar.contains(here);
+
     // While garments are being picked out the wardrobe takes over the bottom of
     // the screen with its own action, and a second bar under it would be two
     // rows of buttons about different things.
@@ -80,7 +91,7 @@ class AppShell extends ConsumerWidget {
       // the first place, and only from the first place does it leave the app.
       canPop: index == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) shell.goBranch(0);
+        if (!didPop) shell.goBranch(underMore ? AppDestination.more.index : 0);
       },
       child: Scaffold(
         // Swapping the places outright gave no sign of having moved. The slide
@@ -97,14 +108,16 @@ class AppShell extends ConsumerWidget {
                 bar: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: _maxBarTextScale,
                   child: NavigationBar(
-                    selectedIndex: index,
+                    selectedIndex: onBar.indexOf(
+                      underMore ? AppDestination.more : here,
+                    ),
                     onDestinationSelected: (selected) => shell.goBranch(
-                      selected,
+                      onBar[selected].index,
                       // The place you are in: back to its first screen.
-                      initialLocation: selected == index,
+                      initialLocation: onBar[selected] == here,
                     ),
                     destinations: [
-                      for (final destination in AppDestination.values)
+                      for (final destination in onBar)
                         NavigationDestination(
                           icon: Icon(destination.icon),
                           selectedIcon: Icon(destination.selectedIcon),

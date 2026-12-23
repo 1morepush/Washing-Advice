@@ -11,53 +11,66 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/look.dart';
 import '../../core/theme.dart';
+import '../../widgets/app_shell.dart';
 import '../../widgets/rinse_kit.dart';
 
-class MoreScreen extends StatelessWidget {
+class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('More')),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: const [
+      children: [
         GroupCard(
           children: [
-            _Place(
+            // First, since they were a tap away until somebody moved them.
+            for (final place in AppDestination.values)
+              if (ref.watch(lookProvider).offBar.contains(place.route))
+                _Place(
+                  icon: place.icon,
+                  title: place.label,
+                  subtitle: 'Moved here from the bottom bar',
+                  route: place.route,
+                  onBar: true,
+                ),
+            const _Place(
               icon: Icons.chat_bubble_outline,
               title: 'Ask',
               subtitle: 'Questions about your clothes and their care',
               route: '/ask',
             ),
-            _Place(
+            const _Place(
               icon: Icons.luggage_outlined,
               title: 'Packing',
               subtitle: 'What to take, from what you own',
               route: '/packing',
             ),
-            _Place(
+            const _Place(
               icon: Icons.calendar_month_outlined,
               title: 'Calendar',
               subtitle: 'What you wore, day by day',
               route: '/calendar',
             ),
-            _Place(
+            const _Place(
               icon: Icons.swap_vert,
               title: 'Seasonal swap',
               subtitle: 'Pack away what the season does not need',
               route: '/swap',
             ),
-            _Place(
+            const _Place(
               icon: Icons.insights_outlined,
               title: 'Insights',
               subtitle: 'What your wardrobe is made of and how it is used',
               route: '/insights',
             ),
-            _Place(
+            const _Place(
               icon: Icons.settings_outlined,
               title: 'Settings',
               subtitle: 'Machines, reminders, sync and appearance',
@@ -76,12 +89,17 @@ class _Place extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.route,
+    this.onBar = false,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final String route;
+
+  /// One of the bar's own places: gone to, with the bar still there, rather
+  /// than opened over it.
+  final bool onBar;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +131,7 @@ class _Place extends StatelessWidget {
         ),
       ),
       trailing: Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-      onTap: () => context.push(route),
+      onTap: () => onBar ? context.go(route) : context.push(route),
     );
   }
 }

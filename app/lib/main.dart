@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/licences.dart';
+import 'core/look.dart';
 import 'core/providers.dart';
 import 'core/router.dart';
 import 'core/settings.dart';
@@ -30,6 +31,7 @@ import 'features/laundry/evening_nudge.dart';
 import 'features/sell/listing_controller.dart';
 import 'widgets/motion.dart';
 import 'widgets/screen_insets_scope.dart';
+import 'widgets/text_size_scope.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -102,6 +104,7 @@ Future<void> main() async {
   final container = ProviderContainer(
     overrides: [
       settingsStoreProvider.overrideWithValue(settings),
+      lookProvider.overrideWith((ref) => settings.look),
       // Seeded here rather than read on demand: see `splitDryingProvider`.
       splitDryingProvider.overrideWith((ref) => settings.splitDrying),
       separateWashingProvider.overrideWith((ref) => settings.separateWashing),
@@ -125,7 +128,9 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: WashingAdviceApp(initialLocation: launchRoute ?? '/'),
+      child: WashingAdviceApp(
+        initialLocation: launchRoute ?? settings.look.opensOn,
+      ),
     ),
   );
 }
@@ -235,18 +240,22 @@ class _WashingAdviceAppState extends ConsumerState<WashingAdviceApp> {
   @override
   Widget build(BuildContext context) {
     final appearance = ref.watch(appearanceProvider);
+    final look = ref.watch(lookProvider);
 
     return MaterialApp.router(
       title: 'Washing Advice',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: appearance.darkTheme,
+      theme: AppTheme.light(look),
+      darkTheme: appearance.darkThemeFor(look),
       // Follows the system unless the person chose otherwise. A laundry app is
       // used in a utility room at night as often as in daylight.
       themeMode: appearance.themeMode,
       // The phone's rounded corners and home indicator are not the app's to
       // draw under; on the web Flutter is not told, so this says it.
-      builder: (context, child) => ScreenInsetsScope(child: child!),
+      builder: (context, child) => TextSizeScope(
+        scale: look.text.scale,
+        child: ScreenInsetsScope(child: child!),
+      ),
       routerConfig: _router,
     );
   }

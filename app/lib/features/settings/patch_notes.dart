@@ -102,6 +102,24 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.47.0',
+    name: 'Made to Measure',
+    date: DateTime.utc(2026, 12, 23),
+    headline: 'Make the app your own: its color, its shape and what is where',
+    changes: [
+      'Settings, Appearance: pick a color for buttons and links. Blue, green, '
+          'purple, pink, orange or graphite, in Light, Dark and AMOLED.',
+      'Round, soft or square corners.',
+      'Larger words, on top of whatever size your phone is set to.',
+      'Settings, Layout: small, medium or large pictures in the wardrobe, or a '
+          'list from the start.',
+      'Choose which place the app opens on.',
+      'Take Laundry, Outfits or Sell off the bottom bar if you do not use '
+          'them. They move to More.',
+      'Your choices are in your backup, and one button puts it all back.',
+    ],
+  ),
+  Release(
     version: '0.46.0',
     name: 'Smooth as Silk',
     date: DateTime.utc(2026, 12, 23),

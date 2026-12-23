@@ -150,6 +150,25 @@ class TestThePrompt:
 
         assert "Solid" not in prompt
 
+    def test_it_says_what_a_garment_has_been_worn_for(self) -> None:
+        # The person's own habit, which the prompt puts above general rules.
+        hoodie = _candidate("h", "Grey hoodie", "Hoodie", "Tops", worn_for=["Work", "Everyday"])
+
+        line = next(
+            row for row in describe(_request(wardrobe=[hoodie])).splitlines() if "h:" in row
+        )
+
+        assert "worn for work and everyday" in line
+
+    def test_nothing_learned_is_not_mentioned(self) -> None:
+        # Also what an app from before this field sends.
+        rows = describe(_request()).splitlines()
+
+        assert not [row for row in rows if row.startswith("- ") and "worn for" in row]
+
+    def test_it_asks_about_pattern_and_texture(self) -> None:
+        assert "PATTERN AND TEXTURE" in describe(_request())
+
     def test_the_occasion_the_season_and_the_note_all_arrive(self) -> None:
         prompt = describe(_request(occasion="Work", season="Winter", note="it will be cold"))
 

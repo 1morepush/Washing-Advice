@@ -166,7 +166,7 @@ void main() {
           const ItemId('shirt'),
         ], at: DateTime.now().subtract(Duration(days: daysAgo)));
       }
-      container.invalidate(coWearGraphProvider);
+      container.invalidate(wearsProvider);
     }
 
     test('what you wear with it comes to the top', () async {
@@ -275,6 +275,72 @@ void main() {
 
       expect(state().isDone, isFalse);
       expect((await log.all()).whereType<ItemWorn>(), isEmpty);
+    });
+  });
+
+  group('what it was for', () {
+    test('is logged on every garment, and is remembered by undo', () async {
+      await save('shirt', name: 'Shirt');
+      await save('jeans', name: 'Jeans');
+      await settle();
+      controller()
+        ..toggle(const ItemId('shirt'))
+        ..setOccasion(Occasion.work)
+        // Picking another garment must not forget the answer.
+        ..toggle(const ItemId('jeans'));
+      expect(state().occasion, Occasion.work);
+
+      await controller().commit();
+      expect((await log.wears()).map((w) => w.occasion), ['work', 'work']);
+
+      await controller().undo();
+      expect(state().occasion, Occasion.work);
+    });
+
+    test('is never required, and can be taken back', () async {
+      await save('shirt', name: 'Shirt');
+      await settle();
+      controller()
+        ..toggle(const ItemId('shirt'))
+        ..setOccasion(Occasion.work)
+        ..setOccasion(null);
+      await controller().commit();
+      expect((await log.wears()).single.occasion, isNull);
+    });
+
+    test('teaches outfit ideas that this hoodie goes to work', () async {
+      await repository.save(
+        confidentItem(id: 'hoodie', name: 'Hoodie', type: ItemType.hoodie),
+      );
+      await repository.save(
+        confidentItem(id: 'chinos', name: 'Chinos', type: ItemType.chinos),
+      );
+      final wardrobe = await repository.query(const WardrobeQuery.owned());
+      const request = OutfitRequest(
+        occasion: Occasion.work,
+        includeFootwear: false,
+      );
+      Future<List<OutfitSuggestion>> ideas() async {
+        await container.read(occasionHistoryProvider.future);
+        return container.read(outfitBuilderProvider).suggest(wardrobe, request);
+      }
+
+      expect(await ideas(), isEmpty);
+      final recorder = container.read(wearRecorderProvider);
+      for (final day in [1, 2]) {
+        await recorder.recordWear(
+          const ItemId('hoodie'),
+          occasion: 'work',
+          at: DateTime(2026, 9, day, 9),
+        );
+      }
+
+      final learned = await ideas();
+      expect(learned, hasLength(1));
+      expect(
+        learned.single.reasons.first,
+        'You have worn Hoodie for work on 2 days',
+      );
     });
   });
 }

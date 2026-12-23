@@ -318,6 +318,7 @@ class AiGateway implements VisionPort {
     int count = 4,
     String? note,
     bool suggestGaps = false,
+    OccasionHistory occasions = const OccasionHistory.empty(),
   }) async {
     if (wardrobe.isEmpty) {
       throw const ScanFailure(
@@ -330,7 +331,10 @@ class AiGateway implements VisionPort {
       'occasion': occasion,
       'season': ?season,
       'count': count,
-      'wardrobe': [for (final item in wardrobe) styleCandidateJson(item)],
+      'wardrobe': [
+        for (final item in wardrobe)
+          styleCandidateJson(item, wornFor: occasions.learnedFor(item.id)),
+      ],
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       if (suggestGaps) ...{
         'suggestGaps': true,

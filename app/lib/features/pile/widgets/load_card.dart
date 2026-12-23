@@ -32,21 +32,7 @@ List<LoadRationale> _explanations(LaundryLoad load) => [
 /// The care symbols that belong with the wash row, and those that belong with
 /// the dry row. Bleach rides with the wash; ironing and professional care are
 /// not part of a load's settings and are left to the garment's own page.
-const _washKinds = {
-  CareSymbolKind.wash30Gentle,
-  CareSymbolKind.wash30Mild,
-  CareSymbolKind.wash40,
-  CareSymbolKind.doNotBleach,
-};
-const _dryKinds = {
-  CareSymbolKind.tumbleDryNoHeat,
-  CareSymbolKind.tumbleDryLow,
-  CareSymbolKind.tumbleDryMedium,
-  CareSymbolKind.tumbleDryHigh,
-  CareSymbolKind.doNotTumbleDry,
-  CareSymbolKind.dryFlat,
-  CareSymbolKind.lineDry,
-};
+const _washGroups = {CareSymbolGroup.wash, CareSymbolGroup.bleach};
 
 class LoadCard extends ConsumerStatefulWidget {
   const LoadCard({required this.load, this.action, super.key});
@@ -79,16 +65,16 @@ class _LoadCardState extends ConsumerState<LoadCard> {
     final dryer = load.dryerSetting;
 
     final rinse = context.rinse;
-    // Symbols exist for only some instructions; the words below always say the
-    // whole of it, so a missing symbol loses nothing.
+    // A symbol can be missing (a label with no temperature has no tub); the
+    // words below always say the whole of it, so nothing is lost.
     final symbols = careSymbolsFor(load.effectiveCare);
     final washSymbols = [
       for (final kind in symbols)
-        if (_washKinds.contains(kind)) kind,
+        if (_washGroups.contains(kind.group)) kind,
     ];
     final drySymbols = [
       for (final kind in symbols)
-        if (_dryKinds.contains(kind)) kind,
+        if (kind.group == CareSymbolGroup.dry) kind,
     ];
 
     return Card(

@@ -31,8 +31,8 @@
 ///
 /// Two caveats stated once rather than implied throughout. Hue angle is
 /// meaningless near the neutral axis, so chroma is always checked first. And
-/// this scores *colour only*: it has no opinion on pattern, texture or
-/// proportion, which is why a suggestion is a starting point rather than a
+/// this scores *colour only*: pattern and texture are `surface_fit.dart`'s, and
+/// nothing here or there has an opinion on proportion, which is why a suggestion is a starting point rather than a
 /// verdict, and why the builder always shows its reasoning.
 library;
 

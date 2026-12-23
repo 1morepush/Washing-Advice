@@ -155,7 +155,7 @@ class _Day extends ConsumerWidget {
     await withUndo(
       context,
       ids: ids,
-      action: () => outfits.wearItems(ids, at: at),
+      action: () => outfits.wearItems(ids, occasion: day.occasion, at: at),
       message: items.length == 1
           ? '1 garment in the basket. Logged as worn today, and ready '
                 'for the next wash.'
@@ -179,7 +179,12 @@ class _Day extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final saved = await ref
         .read(outfitControllerProvider)
-        .saveItems(items, name: name, occasion: Occasion.everyday);
+        .saveItems(
+          items,
+          name: name,
+          occasion:
+              Occasion.values.asNameMap()[day.occasion] ?? Occasion.everyday,
+        );
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('Saved as ${saved.name}.')));

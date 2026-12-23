@@ -545,6 +545,11 @@ out opposite cyan, not green, and red with green is scored as the difficult
 pairing it is. The thresholds were set from measured garment swatches after the
 wheel-derived ones proved wrong, and the tests pin them against named colours.
 
+Pattern and texture count too, as rules rather than a model's taste: a stripe
+with a check, two loud prints, or sportswear with tailoring marks an outfit
+down, and the card says which pieces may compete. Matching pieces are recognised
+as a set. A garment whose pattern was never recorded is not judged on it.
+
 Suggestions are also deliberately made *different from each other*: ranking by
 score alone produced five variations on one outfit, which is one suggestion
 shown five times.
@@ -563,6 +568,11 @@ stops offering them and nothing logs the same wear twice. Pairings that recur be
 app gets better at your wardrobe by being used. The links are *derived* from
 the event log rather than stored, which means no second source of truth to keep
 in step and no cold start for anyone who has already been logging wears.
+
+What it was *for* is learned the same way. **Worn today** offers an optional
+"What was it for?", and a garment worn for an occasion on two separate days is
+offered for it from then on, whatever the default table says about its type.
+Undo takes the lesson back with the wear.
 
 The inference is deliberately narrow, because a wrong link is worse than a
 missing one: a pair must recur before it counts at all, and the strength is a
@@ -642,8 +652,8 @@ weather.
 ### Ask a model what goes with what
 
 The suggestions above are arithmetic the app can defend line by line. They also
-have no opinion on pattern, texture, proportion or formality, and will happily
-put a pinstripe with a check because both are navy.
+know only that stripes and checks tend to fight, not whether *this* fine stripe
+and *that* loose check do, and have no opinion on proportion or formality.
 
 The **Stylist** section of **Outfits → Ideas** is where that judgement is delegated — the one place in the
 app a model's *opinion* is welcome, because nothing here can ruin a garment. A
@@ -1036,7 +1046,8 @@ out of the box the only machine involved is your own; point it at a hosted
 server and your photographs go there instead.
 
 **And three features send facts about your clothes rather than pictures of
-them.** The Stylist sends the wardrobe as text — type, colour, fabric — because
+them.** The Stylist sends the wardrobe as text — type, colour, pattern, fabric,
+and the occasions you regularly wear each piece for — because
 it already holds those and re-deriving them from forty photographs would cost a
 multiple of the time. **Ask** sends the same kind of summary plus how each
 garment is washed, along with the question you typed and the conversation so
@@ -1467,9 +1478,10 @@ Stated plainly, because the code says so too.
 - **The Sell tab has not run on a handset either.** Its screens are covered by
   widget tests, at a 320 px width and with large text among them, and the
   photographs it asks for come through the same camera that is unverified above.
-- **Washing symbols cover only some instructions.** Hand wash, 60 °C and above,
-  medium or high iron, do-not-iron and most dry-cleaning solvents have no
-  artwork, so a row of symbols can be shorter than the label. The words beside
+- **A few instructions have no exact washing symbol.** A machine wash below
+  30 °C or with no temperature, and dry cleaning with no solvent named, are left
+  out rather than drawn wrongly, so a row of symbols can be shorter than the
+  label. The words beside
   it are always complete.
 - **Background removal is a small model, and small models have limits.** Cutouts
   are made by `u2netp`, a 4.6 MB salient-object network, because it is the
@@ -1508,18 +1520,19 @@ Stated plainly, because the code says so too.
 - **A pile scan cannot sort garments the app has not met.** By design — it says
   which ones need identifying — but it does mean the feature is worth little
   until a wardrobe has been built up.
-- **Occasion suitability is a default table, not a judgement about you.**
-  Whether a hoodie belongs at work depends on the workplace, so the defaults are
-  overridable per item with a tag — but nothing yet learns them from what you
-  actually wear, even though the log now records which occasion each wear was
-  for.
+- **Occasions are learned only from wears that say what they were for.**
+  Whether a hoodie belongs at work depends on the workplace, so the defaults can
+  be overridden with a tag, or by wearing it to work on two days and saying so.
+  Most wears are logged without an occasion, and it learns only what *does* go
+  somewhere: never having worn the blazer to work does not take it off the list.
 - **Co-wear links need history to exist.** A new wardrobe has none, so early
   suggestions rest on colour and usage alone. That is the designed behaviour
   rather than a failure state, but it does mean the feature is at its weakest
   exactly when someone first tries it.
-- **The built outfit suggestions score colour only.** They have no opinion on
-  pattern, texture, proportion or fit, which is why every card shows its
-  reasoning rather than presenting a verdict. The Stylist's section of Outfits is where that
+- **The built outfit suggestions know kinds of pattern, not their scale.** A
+  pinstripe and a deckchair stripe are both "striped", texture is read from the
+  garment type and main fibre, and there is no opinion on proportion or fit,
+  which is why every card shows its reasoning rather than presenting a verdict. The Stylist's section of Outfits is where that
   judgement is asked for instead, and it is somebody else's taste rather than
   something the app can defend.
 - **Packing weights are typical dry weights for the garment type**, not for your

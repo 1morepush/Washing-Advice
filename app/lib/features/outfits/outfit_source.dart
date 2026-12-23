@@ -20,8 +20,8 @@ enum OutfitSource {
     icon: Icons.checkroom_outlined,
     heading: 'Suggested from what you own',
     caption:
-        'Built from your clothes: colours, how often each is worn and which '
-        'pieces you already pair. Every line is a reason the app can check.',
+        'Built from your clothes: colours, patterns, how often each is worn, '
+        'what for, and which pieces you already pair. Every line is a reason the app can check.',
   ),
   stylist(
     label: 'Stylist idea',

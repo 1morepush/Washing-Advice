@@ -101,9 +101,9 @@ class ItemDetails extends StatelessWidget {
           ),
           children: [
             // The symbols as the label prints them, beside the words below
-            // and never instead of them: a symbol the art does not cover (a
-            // 60° wash, three iron dots) is simply absent here and still
-            // spelled out in the rows.
+            // and never instead of them: an instruction with no exact symbol
+            // (a 20° wash) is simply absent here and still spelled out in the
+            // rows.
             if (careSymbolsFor(care) case final kinds when kinds.isNotEmpty)
               _CareSymbols(kinds: kinds),
             _Fact(label: 'Wash', value: washSummary(care.wash)),

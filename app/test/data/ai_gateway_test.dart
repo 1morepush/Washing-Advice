@@ -473,6 +473,30 @@ void _askingForOutfits() {
       expect(proposals.outfits.first.rationale, contains('stone chinos'));
     });
 
+    test('the stylist is told what a garment has been worn for', () async {
+      ItemWorn worn(int day, String? occasion) => ItemWorn(
+        id: EventId('e$day'),
+        itemId: const ItemId('shirt'),
+        occurredAt: DateTime(2026, 9, day, 9),
+        occasion: occasion,
+      );
+      await gatewayReturning(jsonDecode(captured)).proposeOutfits(
+        wardrobe: [item('shirt'), item('other')],
+        occasion: 'Work',
+        occasions: OccasionHistory.fromWears([
+          worn(1, 'work'),
+          worn(2, 'work'),
+          worn(3, 'formal'),
+        ]),
+      );
+
+      final [shirt, other] = (sent['wardrobe']! as List)
+          .cast<Map<String, Object?>>();
+      // Once is not a habit, and the other garment has nothing to say.
+      expect(shirt['wornFor'], ['Work']);
+      expect(other, isNot(contains('wornFor')));
+    });
+
     test('the stylist is told what each garment looks like', () async {
       await gatewayReturning(jsonDecode(captured)).proposeOutfits(
         wardrobe: [item('shirt', brand: 'Uniqlo')],

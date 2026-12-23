@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/occasion_picker.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
@@ -225,6 +226,11 @@ class _Result extends StatelessWidget {
             ],
           ),
         ),
+        if (chosen > 0)
+          OccasionPicker(
+            selected: state.occasion,
+            onChanged: controller.setOccasion,
+          ),
         ScanActionBar(
           children: [
             SizedBox(

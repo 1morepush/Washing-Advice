@@ -48,6 +48,7 @@ class _Stylist extends AiGateway {
     int count = 4,
     String? note,
     bool suggestGaps = false,
+    OccasionHistory occasions = const OccasionHistory.empty(),
   }) async {
     if (fails) throw const ScanFailure('The server is having a moment.');
 

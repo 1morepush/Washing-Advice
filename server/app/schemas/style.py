@@ -24,8 +24,8 @@ class StyleCandidate(WireModel):
     """One garment, as the stylist is told about it.
 
     Deliberately not the full wardrobe item. A stylist needs what a garment
-    looks like and roughly how formal it is; it has no use for wash
-    temperatures, purchase prices or event history, and every field sent is
+    looks like and what it is worn for; it has no use for wash temperatures,
+    purchase prices or how often it was worn, and every field sent is
     tokens spent and one more thing to keep in step across two languages.
     """
 
@@ -41,6 +41,14 @@ class StyleCandidate(WireModel):
     pattern: str | None = None
     fit: str | None = None
     brand: str | None = None
+    worn_for: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Occasions this person has worn it for on several days, e.g. "
+            "'Work'. Empty from an app that does not send it, and when nothing "
+            "has been learned."
+        ),
+    )
 
 
 class StyleRequest(WireModel):

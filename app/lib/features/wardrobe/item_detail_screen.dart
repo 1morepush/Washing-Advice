@@ -292,7 +292,7 @@ Future<void> _confirmAndDelete(
     ..invalidate(itemProvider(item.id))
     ..invalidate(ownedItemsProvider)
     ..invalidate(ownedCountProvider)
-    ..invalidate(coWearGraphProvider)
+    ..invalidate(wearsProvider)
     ..invalidate(savedOutfitsProvider)
     ..invalidate(knownBrandsProvider);
 

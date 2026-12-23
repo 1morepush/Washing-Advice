@@ -4,21 +4,58 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import 'svg_path.dart';
 
+/// The five shapes on a care label, in the order it prints them.
+enum CareSymbolGroup { wash, bleach, dry, iron, professional }
+
 /// The care symbols there is art for.
 enum CareSymbolKind {
-  wash30Gentle,
-  wash30Mild,
-  wash40,
-  doNotBleach,
-  doNotTumbleDry,
-  tumbleDryNoHeat,
-  tumbleDryLow,
-  tumbleDryMedium,
-  tumbleDryHigh,
-  dryFlat,
-  lineDry,
-  iron,
-  dryClean,
+  wash30(CareSymbolGroup.wash),
+  wash30Mild(CareSymbolGroup.wash),
+  wash30Gentle(CareSymbolGroup.wash),
+  wash40(CareSymbolGroup.wash),
+  wash40Mild(CareSymbolGroup.wash),
+  wash40Gentle(CareSymbolGroup.wash),
+  wash50(CareSymbolGroup.wash),
+  wash50Mild(CareSymbolGroup.wash),
+  wash50Gentle(CareSymbolGroup.wash),
+  wash60(CareSymbolGroup.wash),
+  wash60Mild(CareSymbolGroup.wash),
+  wash60Gentle(CareSymbolGroup.wash),
+  wash70(CareSymbolGroup.wash),
+  wash70Mild(CareSymbolGroup.wash),
+  wash70Gentle(CareSymbolGroup.wash),
+  wash95(CareSymbolGroup.wash),
+  wash95Mild(CareSymbolGroup.wash),
+  wash95Gentle(CareSymbolGroup.wash),
+  handWash(CareSymbolGroup.wash),
+  doNotWash(CareSymbolGroup.wash),
+  bleach(CareSymbolGroup.bleach),
+  nonChlorineBleach(CareSymbolGroup.bleach),
+  doNotBleach(CareSymbolGroup.bleach),
+  doNotTumbleDry(CareSymbolGroup.dry),
+  tumbleDryNoHeat(CareSymbolGroup.dry),
+  tumbleDryLow(CareSymbolGroup.dry),
+  tumbleDryMedium(CareSymbolGroup.dry),
+  tumbleDryHigh(CareSymbolGroup.dry),
+  dryFlat(CareSymbolGroup.dry),
+  lineDry(CareSymbolGroup.dry),
+  dripDry(CareSymbolGroup.dry),
+  doNotIron(CareSymbolGroup.iron),
+  ironLow(CareSymbolGroup.iron),
+  ironMedium(CareSymbolGroup.iron),
+  ironHigh(CareSymbolGroup.iron),
+  dryCleanP(CareSymbolGroup.professional),
+  dryCleanPGentle(CareSymbolGroup.professional),
+  dryCleanF(CareSymbolGroup.professional),
+  dryCleanFGentle(CareSymbolGroup.professional),
+  wetClean(CareSymbolGroup.professional),
+  wetCleanGentle(CareSymbolGroup.professional),
+  doNotDryClean(CareSymbolGroup.professional);
+
+  const CareSymbolKind(this.group);
+
+  /// Which part of the label it belongs to.
+  final CareSymbolGroup group;
 }
 
 /// A label printed inside a symbol, in grid units.
@@ -70,14 +107,23 @@ const double _strokeWidth = 2.1;
 const _tub = 'M5 10 L9.5 27 H30.5 L35 10';
 const _water = 'M7 12.5 Q10.5 9.5 14 12.5 T21 12.5 T28 12.5 T34 12';
 const _square = 'M6 6 H34 V34 H6 Z';
+const _triangle = 'M20 6 L35 32 H5 Z';
+const _circle = 'M7 20 A13 13 0 1 0 33 20 A13 13 0 1 0 7 20 Z';
+const _iron = 'M4 30 L8.5 17.5 Q9.5 15 12.5 15 H30 Q34 15 34 19 V30 Z';
+const _ironHandle = 'M14 15 Q14.5 9 20.5 9 H29';
+// Hand wash: the water breaks where the hand goes in.
+const _handWater = 'M7 12.5 Q8.5 11 10.5 11.3 M27 11.3 Q30.5 13.5 34 12';
+const _hand =
+    'M16.5 4 V11 L12.8 14.3 Q11.4 16.4 13.4 17.4 L16.5 16.4 V20 '
+    'Q16.5 23.3 20 23.3 Q23.5 23.3 23.5 20 V4';
 const _drum = 'M10.5 20 A9.5 9.5 0 1 0 29.5 20 A9.5 9.5 0 1 0 10.5 20 Z';
 
 /// The art, hand-ported from the design proposal. Circles are written as two
 /// arcs so that everything is path data.
 const Map<CareSymbolKind, CareArt> careArt = {
-  CareSymbolKind.wash30Gentle: CareArt(
-    label: 'Wash at 30°, very gentle',
-    strokes: [_tub, _water, 'M9 31.5 H31 M9 35.5 H31'],
+  CareSymbolKind.wash30: CareArt(
+    label: 'Wash at 30°',
+    strokes: [_tub, _water],
     text: CareText('30', x: 20, y: 24.5),
   ),
   CareSymbolKind.wash30Mild: CareArt(
@@ -85,14 +131,102 @@ const Map<CareSymbolKind, CareArt> careArt = {
     strokes: [_tub, _water, 'M9 32.5 H31'],
     text: CareText('30', x: 20, y: 24.5),
   ),
+  CareSymbolKind.wash30Gentle: CareArt(
+    label: 'Wash at 30°, very gentle',
+    strokes: [_tub, _water, 'M9 31.5 H31 M9 35.5 H31'],
+    text: CareText('30', x: 20, y: 24.5),
+  ),
   CareSymbolKind.wash40: CareArt(
     label: 'Wash at 40°',
     strokes: [_tub, _water],
     text: CareText('40', x: 20, y: 24.5),
   ),
+  CareSymbolKind.wash40Mild: CareArt(
+    label: 'Wash at 40°, gentle',
+    strokes: [_tub, _water, 'M9 32.5 H31'],
+    text: CareText('40', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash40Gentle: CareArt(
+    label: 'Wash at 40°, very gentle',
+    strokes: [_tub, _water, 'M9 31.5 H31 M9 35.5 H31'],
+    text: CareText('40', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash50: CareArt(
+    label: 'Wash at 50°',
+    strokes: [_tub, _water],
+    text: CareText('50', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash50Mild: CareArt(
+    label: 'Wash at 50°, gentle',
+    strokes: [_tub, _water, 'M9 32.5 H31'],
+    text: CareText('50', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash50Gentle: CareArt(
+    label: 'Wash at 50°, very gentle',
+    strokes: [_tub, _water, 'M9 31.5 H31 M9 35.5 H31'],
+    text: CareText('50', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash60: CareArt(
+    label: 'Wash at 60°',
+    strokes: [_tub, _water],
+    text: CareText('60', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash60Mild: CareArt(
+    label: 'Wash at 60°, gentle',
+    strokes: [_tub, _water, 'M9 32.5 H31'],
+    text: CareText('60', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash60Gentle: CareArt(
+    label: 'Wash at 60°, very gentle',
+    strokes: [_tub, _water, 'M9 31.5 H31 M9 35.5 H31'],
+    text: CareText('60', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash70: CareArt(
+    label: 'Wash at 70°',
+    strokes: [_tub, _water],
+    text: CareText('70', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash70Mild: CareArt(
+    label: 'Wash at 70°, gentle',
+    strokes: [_tub, _water, 'M9 32.5 H31'],
+    text: CareText('70', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash70Gentle: CareArt(
+    label: 'Wash at 70°, very gentle',
+    strokes: [_tub, _water, 'M9 31.5 H31 M9 35.5 H31'],
+    text: CareText('70', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash95: CareArt(
+    label: 'Wash at 95°',
+    strokes: [_tub, _water],
+    text: CareText('95', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash95Mild: CareArt(
+    label: 'Wash at 95°, gentle',
+    strokes: [_tub, _water, 'M9 32.5 H31'],
+    text: CareText('95', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.wash95Gentle: CareArt(
+    label: 'Wash at 95°, very gentle',
+    strokes: [_tub, _water, 'M9 31.5 H31 M9 35.5 H31'],
+    text: CareText('95', x: 20, y: 24.5),
+  ),
+  CareSymbolKind.handWash: CareArt(
+    label: 'Hand wash',
+    strokes: [_tub, _handWater, _hand],
+  ),
+  CareSymbolKind.doNotWash: CareArt(
+    label: 'Do not wash',
+    strokes: [_tub, _water, 'M5 6 L35 32 M35 6 L5 32'],
+  ),
+  CareSymbolKind.bleach: CareArt(label: 'Any bleach', strokes: [_triangle]),
+  CareSymbolKind.nonChlorineBleach: CareArt(
+    label: 'Non-chlorine bleach only',
+    strokes: [_triangle, 'M15 32 L25 14.7 M25 32 L30 23.3'],
+  ),
   CareSymbolKind.doNotBleach: CareArt(
     label: 'Do not bleach',
-    strokes: ['M20 6 L35 32 H5 Z', 'M9 9 L31 35 M31 9 L9 35'],
+    strokes: [_triangle, 'M9 9 L31 35 M31 9 L9 35'],
   ),
   CareSymbolKind.doNotTumbleDry: CareArt(
     label: 'Do not tumble dry',
@@ -132,114 +266,206 @@ const Map<CareSymbolKind, CareArt> careArt = {
     label: 'Line dry',
     strokes: [_square, 'M7 7 Q20 18 33 7'],
   ),
-  CareSymbolKind.iron: CareArt(
+  CareSymbolKind.dripDry: CareArt(
+    label: 'Drip dry',
+    strokes: [_square, 'M13.5 13 V27 M20 13 V27 M26.5 13 V27'],
+  ),
+  CareSymbolKind.doNotIron: CareArt(
+    label: 'Do not iron',
+    strokes: [_iron, _ironHandle, 'M5 6 L35 34 M35 6 L5 34'],
+  ),
+  CareSymbolKind.ironLow: CareArt(
     label: 'Iron on low heat',
-    strokes: [
-      'M4 30 L8.5 17.5 Q9.5 15 12.5 15 H30 Q34 15 34 19 V30 Z',
-      'M14 15 Q14.5 9 20.5 9 H29',
-    ],
+    strokes: [_iron, _ironHandle],
     fills: ['M18.1 23.5 A1.9 1.9 0 1 0 21.9 23.5 A1.9 1.9 0 1 0 18.1 23.5 Z'],
   ),
-  CareSymbolKind.dryClean: CareArt(
+  CareSymbolKind.ironMedium: CareArt(
+    label: 'Iron on medium heat',
+    strokes: [_iron, _ironHandle],
+    fills: [
+      'M14.6 23.5 A1.9 1.9 0 1 0 18.4 23.5 A1.9 1.9 0 1 0 14.6 23.5 Z',
+      'M22.6 23.5 A1.9 1.9 0 1 0 26.4 23.5 A1.9 1.9 0 1 0 22.6 23.5 Z',
+    ],
+  ),
+  CareSymbolKind.ironHigh: CareArt(
+    label: 'Iron on high heat',
+    strokes: [_iron, _ironHandle],
+    fills: [
+      'M12.1 23.5 A1.9 1.9 0 1 0 15.9 23.5 A1.9 1.9 0 1 0 12.1 23.5 Z',
+      'M18.6 23.5 A1.9 1.9 0 1 0 22.4 23.5 A1.9 1.9 0 1 0 18.6 23.5 Z',
+      'M25.1 23.5 A1.9 1.9 0 1 0 28.9 23.5 A1.9 1.9 0 1 0 25.1 23.5 Z',
+    ],
+  ),
+  CareSymbolKind.dryCleanP: CareArt(
     label: 'Dry clean',
-    strokes: ['M7 20 A13 13 0 1 0 33 20 A13 13 0 1 0 7 20 Z'],
+    strokes: [_circle],
     text: CareText('P', x: 20, y: 24.6, size: 13),
+  ),
+  CareSymbolKind.dryCleanPGentle: CareArt(
+    label: 'Dry clean, gentle',
+    strokes: [_circle, 'M9 37 H31'],
+    text: CareText('P', x: 20, y: 24.6, size: 13),
+  ),
+  CareSymbolKind.dryCleanF: CareArt(
+    label: 'Dry clean, petroleum solvent only',
+    strokes: [_circle],
+    text: CareText('F', x: 20, y: 24.6, size: 13),
+  ),
+  CareSymbolKind.dryCleanFGentle: CareArt(
+    label: 'Dry clean, petroleum solvent only, gentle',
+    strokes: [_circle, 'M9 37 H31'],
+    text: CareText('F', x: 20, y: 24.6, size: 13),
+  ),
+  CareSymbolKind.wetClean: CareArt(
+    label: 'Professional wet clean',
+    strokes: [_circle],
+    text: CareText('W', x: 20, y: 24.6, size: 13),
+  ),
+  CareSymbolKind.wetCleanGentle: CareArt(
+    label: 'Professional wet clean, gentle',
+    strokes: [_circle, 'M9 37 H31'],
+    text: CareText('W', x: 20, y: 24.6, size: 13),
+  ),
+  CareSymbolKind.doNotDryClean: CareArt(
+    label: 'Do not dry clean',
+    strokes: [_circle, 'M6 6 L34 34 M34 6 L6 34'],
   ),
 };
 
 /// The symbols that apply to [care], in the order a label prints them: wash,
 /// bleach, dry, iron, professional.
 ///
-/// Only symbols there is art for are returned; anything else the model can say
-/// (a 60° wash, three iron dots, a wet-clean circle) is left out rather than
-/// drawn wrongly. The label's own words are still the source of truth for
-/// those, so callers should keep showing the text too.
-///
 /// A symbol is shown only when it states no more than the label allows:
-/// never a hotter tub, more tumble-dryer heat or a milder professional
-/// cycle than was printed. When no symbol is that exact, none is shown.
+/// never a hotter tub, more dryer or iron heat, or a rougher cycle than was
+/// printed. When no symbol is that exact, none is shown, and the label's own
+/// words carry it. That leaves out:
 ///
-/// **A row of symbols may be partial.** A 40° permanent-press wash, a 30° wash
-/// at normal agitation, a medium iron: none has art, so the row can be shorter
-/// than the label, or empty. It is an aid beside the words, never a
-/// replacement for them. Tumble drying carries its heat: one dot for low, two
-/// for medium, three for high, none for no heat.
-List<CareSymbolKind> careSymbolsFor(CareInstructions care) {
-  final out = <CareSymbolKind>[];
-
-  final wash = care.wash;
-  if (wash.method == WashMethod.machine) {
-    final temp = wash.maxTempC;
-    // A tub is shown only when its own temperature does not exceed the
-    // label's maximum, and it is the closest such tub: 35° gets the 30° tub,
-    // never the 40° one; 20° gets none.
-    if (temp != null && temp >= 30 && temp < 40) {
-      switch (wash.agitation) {
-        case Agitation.veryMild:
-          out.add(CareSymbolKind.wash30Gentle);
-        case Agitation.mild:
-          out.add(CareSymbolKind.wash30Mild);
-        case Agitation.normal:
-          break; // No art for a plain 30° tub.
-      }
-    } else if (temp != null && temp >= 40 && temp < 60) {
-      if (wash.agitation == Agitation.normal) out.add(CareSymbolKind.wash40);
-    }
-  }
-
+/// * a machine wash below 30°, or with no temperature: every tub has a number;
+/// * a bare circle, for a label that allows dry cleaning and names no solvent.
+///
+/// So **a row of symbols may still be partial.** It is an aid beside the words,
+/// never a replacement for them.
+///
+/// Hand wash carries no number. The symbol means 40° at most, and a label that
+/// asks for less says so in the words.
+List<CareSymbolKind> careSymbolsFor(CareInstructions care) => [
+  ?_washSymbol(care.wash),
   switch (care.bleach) {
-    case BleachAllowance.none:
-      out.add(CareSymbolKind.doNotBleach);
-    case BleachAllowance.any:
-    case BleachAllowance.nonChlorineOnly:
-      break;
-  }
-
-  if (!care.dry.tumbleDryAllowed) {
-    out.add(CareSymbolKind.doNotTumbleDry);
-  } else {
-    // Never more dots than the label allows: one per heat step, none at all
-    // for "no heat".
-    out.add(switch (care.dry.tumbleDryHeat) {
+    BleachAllowance.any => CareSymbolKind.bleach,
+    BleachAllowance.nonChlorineOnly => CareSymbolKind.nonChlorineBleach,
+    BleachAllowance.none => CareSymbolKind.doNotBleach,
+  },
+  if (!care.dry.tumbleDryAllowed)
+    CareSymbolKind.doNotTumbleDry
+  else
+    // One dot per heat step, none at all for "no heat".
+    switch (care.dry.tumbleDryHeat) {
       TumbleDryHeat.noHeat => CareSymbolKind.tumbleDryNoHeat,
       TumbleDryHeat.low => CareSymbolKind.tumbleDryLow,
       TumbleDryHeat.medium => CareSymbolKind.tumbleDryMedium,
       TumbleDryHeat.high => CareSymbolKind.tumbleDryHigh,
-    });
+    },
+  ?switch (care.dry.naturalDry) {
+    NaturalDryMethod.flatDry => CareSymbolKind.dryFlat,
+    NaturalDryMethod.lineDry => CareSymbolKind.lineDry,
+    NaturalDryMethod.dripDry => CareSymbolKind.dripDry,
+    null => null,
+  },
+  switch (care.iron.temperature) {
+    IronTemperature.none => CareSymbolKind.doNotIron,
+    IronTemperature.low => CareSymbolKind.ironLow,
+    IronTemperature.medium => CareSymbolKind.ironMedium,
+    IronTemperature.high => CareSymbolKind.ironHigh,
+  },
+  ..._professionalSymbols(care.professional),
+];
+
+CareSymbolKind? _washSymbol(WashCare wash) {
+  switch (wash.method) {
+    case WashMethod.hand:
+      return CareSymbolKind.handWash;
+    case WashMethod.doNotWash:
+      return CareSymbolKind.doNotWash;
+    case WashMethod.machine:
+      break;
   }
-  switch (care.dry.naturalDry) {
-    case NaturalDryMethod.flatDry:
-      out.add(CareSymbolKind.dryFlat);
-    case NaturalDryMethod.lineDry:
-      out.add(CareSymbolKind.lineDry);
-    case NaturalDryMethod.dripDry:
+
+  final max = wash.maxTempC;
+  if (max == null) return null;
+  // Hottest first, so the first tub the label allows is the closest: 35° gets
+  // the 30° tub, never the 40° one, and 20° gets none.
+  for (final (temp, normal, mild, gentle) in _tubs) {
+    if (temp > max) continue;
+    return switch (wash.agitation) {
+      Agitation.normal => normal,
+      Agitation.mild => mild,
+      Agitation.veryMild => gentle,
+    };
+  }
+  return null;
+}
+
+const _tubs = [
+  (
+    95,
+    CareSymbolKind.wash95,
+    CareSymbolKind.wash95Mild,
+    CareSymbolKind.wash95Gentle,
+  ),
+  (
+    70,
+    CareSymbolKind.wash70,
+    CareSymbolKind.wash70Mild,
+    CareSymbolKind.wash70Gentle,
+  ),
+  (
+    60,
+    CareSymbolKind.wash60,
+    CareSymbolKind.wash60Mild,
+    CareSymbolKind.wash60Gentle,
+  ),
+  (
+    50,
+    CareSymbolKind.wash50,
+    CareSymbolKind.wash50Mild,
+    CareSymbolKind.wash50Gentle,
+  ),
+  (
+    40,
+    CareSymbolKind.wash40,
+    CareSymbolKind.wash40Mild,
+    CareSymbolKind.wash40Gentle,
+  ),
+  (
+    30,
+    CareSymbolKind.wash30,
+    CareSymbolKind.wash30Mild,
+    CareSymbolKind.wash30Gentle,
+  ),
+];
+
+Iterable<CareSymbolKind> _professionalSymbols(ProfessionalCare care) sync* {
+  if (care.doNotDryClean) yield CareSymbolKind.doNotDryClean;
+  switch (care.solvent) {
+    // Wet cleaning uses water, so a label can forbid dry cleaning and still
+    // allow this.
+    case CleaningSolvent.wetClean:
+      yield care.gentleCycle
+          ? CareSymbolKind.wetCleanGentle
+          : CareSymbolKind.wetClean;
+    case CleaningSolvent.perchloroethylene when !care.doNotDryClean:
+      yield care.gentleCycle
+          ? CareSymbolKind.dryCleanPGentle
+          : CareSymbolKind.dryCleanP;
+    case CleaningSolvent.hydrocarbon when !care.doNotDryClean:
+      yield care.gentleCycle
+          ? CareSymbolKind.dryCleanFGentle
+          : CareSymbolKind.dryCleanF;
+    case CleaningSolvent.perchloroethylene:
+    case CleaningSolvent.hydrocarbon:
     case null:
       break;
   }
-
-  switch (care.iron.temperature) {
-    case IronTemperature.low:
-      out.add(CareSymbolKind.iron);
-    case IronTemperature.none:
-    case IronTemperature.medium:
-    case IronTemperature.high:
-      break;
-  }
-
-  final pro = care.professional;
-  // The plain P circle says any normal cycle; a label asking for a gentle one
-  // would be overstated by it, and the art has no underlined variant.
-  if (!pro.doNotDryClean && !pro.gentleCycle) {
-    switch (pro.solvent) {
-      case CleaningSolvent.perchloroethylene:
-        out.add(CareSymbolKind.dryClean);
-      case CleaningSolvent.hydrocarbon:
-      case CleaningSolvent.wetClean:
-      case null:
-        break;
-    }
-  }
-  return out;
 }
 
 /// [careSymbolsFor] for a whole profile.

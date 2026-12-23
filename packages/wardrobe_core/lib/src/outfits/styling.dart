@@ -1,9 +1,9 @@
 /// Outfits a model proposed, checked before anybody is told to wear one.
 ///
-/// [OutfitBuilder] scores colour, usage and what has been worn together. It has
-/// no opinion on pattern, texture, proportion or formality, which is a real
-/// limit: it will happily pair a pinstripe with a check because both are navy.
-/// Those are exactly the judgements a model trained on how clothes actually
+/// [OutfitBuilder] scores colour, usage, what has been worn together and which
+/// kinds of pattern and texture usually clash. It has no opinion on scale,
+/// proportion or formality, which is a real limit: a pinstripe and a deckchair
+/// stripe are both "striped" to it. Those are exactly the judgements a model trained on how clothes actually
 /// look is good at, and they carry no safety cost — a bad outfit is a bad day,
 /// not a ruined jumper.
 ///

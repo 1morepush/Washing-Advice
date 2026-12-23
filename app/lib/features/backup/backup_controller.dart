@@ -257,7 +257,7 @@ class BackupController extends StateNotifier<BackupState> {
     _ref.read(customDryerProvider.notifier).state = settings.customDryer;
 
     // Derived from the history and read once, not watched.
-    _ref.invalidate(coWearGraphProvider);
+    _ref.invalidate(wearsProvider);
     _ref.invalidate(ownedCountProvider);
     _ref.invalidate(knownBrandsProvider);
     _ref.invalidate(knownCountriesProvider);

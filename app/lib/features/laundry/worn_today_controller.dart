@@ -52,6 +52,7 @@ final class WornTodayState {
     this.selected = const {},
     this.saving = false,
     this.saved = 0,
+    this.occasion,
   });
 
   /// Clean garments, likeliest first.
@@ -63,6 +64,10 @@ final class WornTodayState {
 
   /// How many were logged, once it is done.
   final int saved;
+
+  /// What it was all worn for, if they said. Never required: a wear with no
+  /// occasion is worth far more than one nobody logged.
+  final Occasion? occasion;
 
   bool get isDone => saved > 0;
 }
@@ -166,7 +171,18 @@ class WornTodayController extends StateNotifier<WornTodayState> {
     return score;
   }
 
+  /// Says what the clothes were for, or takes it back with null.
+  void setOccasion(Occasion? occasion) {
+    if (state.saving || state.isDone) return;
+    state = WornTodayState(
+      candidates: state.candidates,
+      selected: state.selected,
+      occasion: occasion,
+    );
+  }
+
   Undoable? _done;
+  Occasion? _doneFor;
 
   /// Takes back what [commit] logged, and goes back to the list with the same
   /// garments picked: the likeliest reason to undo is one wrong tap.
@@ -182,7 +198,11 @@ class WornTodayController extends StateNotifier<WornTodayState> {
       for (final item in _clean)
         if (done.ids.contains(item.id)) item.id,
     };
-    state = WornTodayState(candidates: _rank(picked), selected: picked);
+    state = WornTodayState(
+      candidates: _rank(picked),
+      selected: picked,
+      occasion: _doneFor,
+    );
   }
 
   /// Adds or removes a garment, and re-ranks around what is now picked.
@@ -196,6 +216,7 @@ class WornTodayController extends StateNotifier<WornTodayState> {
       candidates: _rank(selected),
       selected: selected,
       saving: false,
+      occasion: state.occasion,
     );
   }
 
@@ -209,18 +230,23 @@ class WornTodayController extends StateNotifier<WornTodayState> {
   Future<void> commit() async {
     if (state.saving || state.selected.isEmpty) return;
     final ids = state.selected.toList();
+    final occasion = state.occasion;
+    _doneFor = occasion;
 
     state = WornTodayState(
       candidates: state.candidates,
       selected: state.selected,
       saving: true,
+      occasion: occasion,
     );
 
     // The wear first. `recordOutfit` stamps them all with one instant, which
     // is what makes them a single occasion to the co-wear graph — the thing
     // that puts the right garments on screen next time.
     _done = await _ref.read(undoRecorderProvider).track(ids, () async {
-      await _ref.read(wearRecorderProvider).recordOutfit(ids);
+      await _ref
+          .read(wearRecorderProvider)
+          .recordOutfit(ids, occasion: occasion?.name);
       await _ref
           .read(laundryControllerProvider)
           .move(ids, LifecycleState.inLaundry);

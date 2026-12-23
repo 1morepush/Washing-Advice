@@ -218,11 +218,14 @@ class _SuggestionCard extends ConsumerWidget {
             Divider(height: 1, color: context.rinse.lineSoft),
             const SizedBox(height: 14),
             // The weather reason leads: it is the one that is true today and
-            // not yesterday.
+            // not yesterday. Two of each at most, so that a wet day cannot
+            // push out why these pieces go together.
             for (final reason in [
-              ...suggestion.weatherReasons,
-              ...suggestion.reasons,
-            ].take(3))
+              ...suggestion.weatherReasons.take(2),
+              ...suggestion.reasons.take(
+                suggestion.weatherReasons.isEmpty ? 3 : 2,
+              ),
+            ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(

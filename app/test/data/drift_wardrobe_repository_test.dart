@@ -52,6 +52,25 @@ void main() {
       repository = DriftWardrobeRepository(db);
     });
 
+    test('a save rereads only the garment that changed', () async {
+      await repository.saveAll([
+        _item(id: 'a', name: 'Shirt'),
+        _item(id: 'b', name: 'Socks'),
+      ]);
+      final before = {
+        for (final item in await repository.query(const WardrobeQuery()))
+          item.id.value: item,
+      };
+      await repository.save(before['a']!.copyWith(name: 'Blue shirt'));
+      final after = {
+        for (final item in await repository.query(const WardrobeQuery()))
+          item.id.value: item,
+      };
+
+      expect(after['a']!.name, 'Blue shirt');
+      expect(after['b'], same(before['b']));
+    });
+
     test('an item survives a round trip through SQLite unchanged', () async {
       final original = _item(
         id: 'full',

@@ -305,9 +305,12 @@ final class WardrobeItem {
     /// Removes what the user said about washing this garment.
     ///
     /// `copyWith` cannot otherwise express "set this back to nothing", since a
-    /// null argument means "leave it alone". Only this field has the flag,
-    /// because only this field has a way for a user to take back a statement.
+    /// null argument means "leave it alone". The flags below are the same, for
+    /// the texts the edit form lets a user empty.
     bool clearOwnCare = false,
+    bool clearBrand = false,
+    bool clearSizeLabel = false,
+    bool clearNotes = false,
     PhotoSet? photos,
     LifecycleState? lifecycle,
     ConditionAssessment? condition,
@@ -331,7 +334,7 @@ final class WardrobeItem {
         type: type ?? this.type,
         composition: composition ?? this.composition,
         colors: colors ?? this.colors,
-        brand: brand ?? this.brand,
+        brand: clearBrand ? null : (brand ?? this.brand),
         countryOfOrigin: countryOfOrigin ?? this.countryOfOrigin,
         pattern: pattern ?? this.pattern,
         care: care ?? this.care,
@@ -342,14 +345,14 @@ final class WardrobeItem {
         condition: condition ?? this.condition,
         usage: usage ?? this.usage,
         purchase: purchase ?? this.purchase,
-        sizeLabel: sizeLabel ?? this.sizeLabel,
+        sizeLabel: clearSizeLabel ? null : (sizeLabel ?? this.sizeLabel),
         sleeveLength: sleeveLength ?? this.sleeveLength,
         fit: fit ?? this.fit,
         seasons: seasons ?? this.seasons,
         styleCut: styleCut ?? this.styleCut,
         isFavorite: isFavorite ?? this.isFavorite,
         tags: tags ?? this.tags,
-        notes: notes ?? this.notes,
+        notes: clearNotes ? null : (notes ?? this.notes),
         distinguishingText: distinguishingText ?? this.distinguishingText,
         addedAt: addedAt,
         updatedAt: updatedAt ?? this.updatedAt,

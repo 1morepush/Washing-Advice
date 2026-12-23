@@ -15,10 +15,10 @@ import 'package:washing_advice/core/router.dart';
 
 void main() {
   const id = ItemId('jumper');
-  late InMemoryWardrobeRepository repository;
+  late _Repository repository;
 
   setUp(() async {
-    repository = InMemoryWardrobeRepository();
+    repository = _Repository();
     await repository.save(_woolJumper());
   });
 
@@ -63,6 +63,58 @@ void main() {
     final saved = (await repository.byId(id))!;
     expect(saved.name, 'Grey jumper');
     expect(saved.composition.value.percentOf(Fiber.wool), 100);
+  });
+
+  testWidgets('an emptied brand, size and notes stay empty', (tester) async {
+    await repository.save(
+      (await repository.byId(id))!.copyWith(
+        brand: Confident.fromUser('Nike'),
+        sizeLabel: 'M',
+        notes: 'From the market',
+      ),
+    );
+    await pump(tester);
+
+    for (final label in ['Brand', 'Size', 'Notes']) {
+      await tester.enterText(find.widgetWithText(TextField, label), '');
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final saved = (await repository.byId(id))!;
+    expect(saved.brand, isNull);
+    expect(saved.sizeLabel, isNull);
+    expect(saved.notes, isNull);
+  });
+
+  testWidgets('a brand nobody touched keeps where it came from', (
+    tester,
+  ) async {
+    final read = Confident.fromUser('Nike');
+    await repository.save((await repository.byId(id))!.copyWith(brand: read));
+    await pump(tester);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect((await repository.byId(id))!.brand, same(read));
+  });
+
+  testWidgets('a save that fails says so and can be tried again', (
+    tester,
+  ) async {
+    await pump(tester);
+    repository.failing = true;
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('could not be saved'), findsOneWidget);
+    repository.failing = false;
+    // The message sits over the button for its few seconds.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsNothing);
   });
 
   testWidgets('marking a favourite records it', (tester) async {
@@ -281,4 +333,35 @@ WardrobeItem _woolJumper() {
     addedAt: now,
     updatedAt: now,
   );
+}
+
+/// The in-memory wardrobe, which can be told to refuse a save.
+class _Repository implements WardrobeRepository {
+  final _inner = InMemoryWardrobeRepository();
+  bool failing = false;
+
+  @override
+  Future<void> save(WardrobeItem item) async {
+    if (failing) throw StateError('storage is full');
+    await _inner.save(item);
+  }
+
+  @override
+  Future<WardrobeItem?> byId(ItemId id) => _inner.byId(id);
+  @override
+  Future<List<WardrobeItem>> byIds(Iterable<ItemId> ids) => _inner.byIds(ids);
+  @override
+  Future<List<WardrobeItem>> query(WardrobeQuery query) => _inner.query(query);
+  @override
+  Future<int> count(WardrobeQuery query) => _inner.count(query);
+  @override
+  Future<void> saveAll(Iterable<WardrobeItem> items) => _inner.saveAll(items);
+  @override
+  Future<void> delete(ItemId id) => _inner.delete(id);
+  @override
+  Stream<List<WardrobeItem>> watch(WardrobeQuery query) => _inner.watch(query);
+  @override
+  Future<List<String>> knownBrands() => _inner.knownBrands();
+  @override
+  Future<List<String>> knownCountries() => _inner.knownCountries();
 }

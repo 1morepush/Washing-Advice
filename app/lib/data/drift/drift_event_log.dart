@@ -87,9 +87,8 @@ class DriftEventLog implements EventLog {
 
     final rows = await select.get();
     return [
-      for (final row in rows)
-        if (types == null || types.contains(_eventFrom(row).typeName))
-          _eventFrom(row),
+      for (final event in rows.map(_eventFrom))
+        if (types == null || types.contains(event.typeName)) event,
     ];
   }
 

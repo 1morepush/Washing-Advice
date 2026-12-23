@@ -19,12 +19,29 @@ class DriftWardrobeRepository implements WardrobeRepository {
 
   final AppDatabase _db;
 
+  /// Garments already read, by id, with the text each was read from.
+  ///
+  /// Any save makes every open list ask again, and reading a garment back from
+  /// its JSON is most of what that costs: a wardrobe of two hundred was decoded
+  /// twice over because one shirt had been worn. A row whose text is unchanged
+  /// is the same garment, and garments are immutable, so it is handed back.
+  final Map<String, (String, WardrobeItem)> _known = {};
+
+  WardrobeItem _read(Item row) {
+    if (_known[row.id] case (final text, final item) when text == row.payload) {
+      return item;
+    }
+    final item = itemFrom(row);
+    _known[row.id] = (row.payload, item);
+    return item;
+  }
+
   @override
   Future<WardrobeItem?> byId(ItemId id) async {
     final row = await (_db.select(
       _db.items,
     )..where((t) => t.id.equals(id.value))).getSingleOrNull();
-    return row == null ? null : itemFrom(row);
+    return row == null ? null : _read(row);
   }
 
   @override
@@ -43,7 +60,7 @@ class DriftWardrobeRepository implements WardrobeRepository {
         _db.items,
       )..where((t) => t.id.isIn([for (final id in slice) id.value]))).get();
       for (final row in rows) {
-        final item = itemFrom(row);
+        final item = _read(row);
         found[item.id] = item;
       }
     }
@@ -58,7 +75,7 @@ class DriftWardrobeRepository implements WardrobeRepository {
   @override
   Future<List<WardrobeItem>> query(WardrobeQuery query) async {
     final rows = await _build(query, paged: true).get();
-    return [for (final row in rows) itemFrom(row)];
+    return [for (final row in rows) _read(row)];
   }
 
   @override
@@ -80,6 +97,7 @@ class DriftWardrobeRepository implements WardrobeRepository {
 
   @override
   Future<void> delete(ItemId id) async {
+    _known.remove(id.value);
     await (_db.delete(_db.items)..where((t) => t.id.equals(id.value))).go();
   }
 
@@ -87,7 +105,7 @@ class DriftWardrobeRepository implements WardrobeRepository {
   Stream<List<WardrobeItem>> watch(WardrobeQuery query) => _build(
     query,
     paged: true,
-  ).watch().map((rows) => [for (final row in rows) itemFrom(row)]);
+  ).watch().map((rows) => [for (final row in rows) _read(row)]);
 
   @override
   Future<List<String>> knownBrands() async {
@@ -105,7 +123,7 @@ class DriftWardrobeRepository implements WardrobeRepository {
     // for matching, not for showing a user "nike".
     final brands = <String>{
       for (final row in rows)
-        if (itemFrom(row).brand?.value case final String brand) brand,
+        if (_read(row).brand?.value case final String brand) brand,
     };
     return brands.toList()..sort();
   }
@@ -125,7 +143,7 @@ class DriftWardrobeRepository implements WardrobeRepository {
     // once rather than splitting a wardrobe by typography.
     final byKey = <String, String>{};
     for (final row in rows) {
-      if (itemFrom(row).countryOfOrigin?.value.trim() case final String country
+      if (_read(row).countryOfOrigin?.value.trim() case final String country
           when country.isNotEmpty) {
         byKey.putIfAbsent(country.toLowerCase(), () => country);
       }

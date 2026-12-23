@@ -597,6 +597,15 @@ void main() {
     late Phone phone;
     late FakeBackupFiles files;
 
+    // Closes the app before the test ends. The page counts the wardrobe live,
+    // and a database query lets go on a timer the test would see as left over.
+    void testSettings(String what, WidgetTesterCallback body) =>
+        testWidgets(what, (tester) async {
+          await body(tester);
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump(Duration.zero);
+        });
+
     Future<void> open(
       WidgetTester tester, {
       Size size = const Size(400, 900),
@@ -674,7 +683,7 @@ void main() {
       }
     }
 
-    testWidgets('says there is no backup, and nudges, when there never was', (
+    testSettings('says there is no backup, and nudges, when there never was', (
       tester,
     ) async {
       await open(tester);
@@ -683,14 +692,14 @@ void main() {
       expect(find.textContaining('lives only on this device'), findsOneWidget);
     });
 
-    testWidgets('says nothing about an empty wardrobe', (tester) async {
+    testSettings('says nothing about an empty wardrobe', (tester) async {
       await open(tester, withItems: false);
 
       expect(find.text('No backup yet.'), findsOneWidget);
       expect(find.textContaining('lives only on this device'), findsNothing);
     });
 
-    testWidgets('shows when the last backup was, and is quiet when recent', (
+    testSettings('shows when the last backup was, and is quiet when recent', (
       tester,
     ) async {
       await open(
@@ -704,7 +713,7 @@ void main() {
       expect(find.textContaining('lives only'), findsNothing);
     });
 
-    testWidgets('nudges when it is over a month old and the wardrobe grew', (
+    testSettings('nudges when it is over a month old and the wardrobe grew', (
       tester,
     ) async {
       await open(
@@ -720,20 +729,21 @@ void main() {
       );
     });
 
-    testWidgets('does not nudge about an old backup of an unchanged wardrobe', (
-      tester,
-    ) async {
-      await open(
-        tester,
-        lastBackup: DateTime.now().subtract(const Duration(days: 45)),
-        garmentsAtLast: 2,
-      );
+    testSettings(
+      'does not nudge about an old backup of an unchanged wardrobe',
+      (tester) async {
+        await open(
+          tester,
+          lastBackup: DateTime.now().subtract(const Duration(days: 45)),
+          garmentsAtLast: 2,
+        );
 
-      expect(find.textContaining('has grown'), findsNothing);
-    });
+        expect(find.textContaining('has grown'), findsNothing);
+      },
+    );
 
     for (final (width, scale) in [(320.0, 1.0), (320.0, 1.6), (400.0, 1.6)]) {
-      testWidgets('fits ${width.toInt()} dp wide at ${scale}x text', (
+      testSettings('fits ${width.toInt()} dp wide at ${scale}x text', (
         tester,
       ) async {
         await open(
@@ -752,7 +762,7 @@ void main() {
       });
     }
 
-    testWidgets(
+    testSettings(
       'Save a backup hands over a named file and says what is in it',
       (tester) async {
         await open(tester);
@@ -779,7 +789,9 @@ void main() {
       },
     );
 
-    testWidgets('a cancelled save is not recorded as a backup', (tester) async {
+    testSettings('a cancelled save is not recorded as a backup', (
+      tester,
+    ) async {
       await open(tester);
       files.handover = BackupHandover.cancelled;
 
@@ -791,7 +803,7 @@ void main() {
       expect(phone.settings.lastBackupAt, isNull);
     });
 
-    testWidgets(
+    testSettings(
       'Restore refuses a damaged file in words, and changes nothing',
       (tester) async {
         await open(tester);
@@ -809,7 +821,7 @@ void main() {
       },
     );
 
-    testWidgets('Restore says plainly when the backup is from a newer app', (
+    testSettings('Restore says plainly when the backup is from a newer app', (
       tester,
     ) async {
       await open(tester);
@@ -840,7 +852,7 @@ void main() {
       );
     });
 
-    testWidgets('Restore shows what is in the file, then merges by default', (
+    testSettings('Restore shows what is in the file, then merges by default', (
       tester,
     ) async {
       await open(tester, withItems: false);
@@ -869,7 +881,7 @@ void main() {
       );
     });
 
-    testWidgets(
+    testSettings(
       'Replace asks a second time, says what is lost, and can be refused',
       (tester) async {
         await open(tester);
@@ -898,7 +910,9 @@ void main() {
       },
     );
 
-    testWidgets('Replace, once confirmed, reports its numbers', (tester) async {
+    testSettings('Replace, once confirmed, reports its numbers', (
+      tester,
+    ) async {
       await open(tester);
       final built = (await tester.runAsync(() => source.service.create()))!;
       files.toPick = PickedBackupFile(name: 'mine.zip', bytes: built.bytes);
@@ -917,7 +931,9 @@ void main() {
       expect((await tester.runAsync(phone.snapshot))!.events, hasLength(3));
     });
 
-    testWidgets('both restore dialogs fit 320 dp at 1.6x text', (tester) async {
+    testSettings('both restore dialogs fit 320 dp at 1.6x text', (
+      tester,
+    ) async {
       await open(tester, size: const Size(320, 640), scale: 1.6);
       final built = (await tester.runAsync(() => source.service.create()))!;
       files.toPick = PickedBackupFile(name: 'mine.zip', bytes: built.bytes);

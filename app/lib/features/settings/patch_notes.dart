@@ -102,6 +102,26 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.47.1',
+    name: 'Back from the Wash',
+    date: DateTime.utc(2026, 12, 23),
+    headline: 'Garment pictures come back, and less waiting',
+    changes: [
+      'Fixed: a garment you had opened could be missing its picture in the '
+          'wardrobe until the app was reopened.',
+      'Fixed: swiping back in the web app could reopen a page you had just '
+          'closed.',
+      'Fixed: emptying a brand, size or note and saving put the old text back.',
+      'Fixed: the filters did not offer the brand or country of a garment '
+          'added since the app was opened.',
+      'Fixed: after a failed save, Save on the edit page and "Wore it" could '
+          'stay grey. They now say what went wrong and let you try again.',
+      'Quicker with a big wardrobe: a change reads back only the garments it '
+          'touched, and a basket of washing moves in one go.',
+      'The web app shows that it is opening instead of an empty screen.',
+    ],
+  ),
+  Release(
     version: '0.47.0',
     name: 'Made to Measure',
     date: DateTime.utc(2026, 12, 23),

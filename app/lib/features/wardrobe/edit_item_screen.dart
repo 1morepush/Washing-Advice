@@ -98,6 +98,8 @@ class _FormState extends ConsumerState<_Form> {
   WardrobeItem get _edited {
     final original = widget.original;
     final brand = _brand.text.trim();
+    final size = _size.text.trim();
+    final notes = _notes.text.trim();
 
     final changed = original.copyWith(
       name: _name.text.trim().isEmpty ? original.name : _name.text.trim(),
@@ -115,9 +117,16 @@ class _FormState extends ConsumerState<_Form> {
       colors: _sameColors
           ? original.colors
           : Confident.fromUser(ColorPalette.ordered(_colors)),
-      brand: brand.isEmpty ? null : Confident.fromUser(brand),
-      sizeLabel: _size.text.trim().isEmpty ? null : _size.text.trim(),
-      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+      brand: brand == original.brand?.value
+          ? original.brand
+          : Confident.fromUser(brand),
+      sizeLabel: size,
+      notes: notes,
+      // An emptied box means "none". A null alone would mean "as it was", and
+      // the text just deleted would be back the next time the page opened.
+      clearBrand: brand.isEmpty,
+      clearSizeLabel: size.isEmpty,
+      clearNotes: notes.isEmpty,
       isFavorite: _isFavorite,
       lifecycle: _lifecycle,
       updatedAt: DateTime.now(),
@@ -151,7 +160,18 @@ class _FormState extends ConsumerState<_Form> {
   Future<void> _save() async {
     setState(() => _saving = true);
     final saved = _edited;
-    await ref.read(wardrobeRepositoryProvider).save(saved);
+    try {
+      await ref.read(wardrobeRepositoryProvider).save(saved);
+    } on Object catch (error) {
+      // Said, and the button given back: what was typed is still here, and a
+      // Save that stays grey would leave no way to keep it.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Your changes could not be saved. $error')),
+      );
+      return;
+    }
 
     // A garment that has left the wardrobe for good cannot stay in an outfit.
     // The repository already knows how — drop the item, and delete any outfit

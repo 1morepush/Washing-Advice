@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +12,9 @@ import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/core/settings.dart';
 import 'package:washing_advice/data/images/memory_image_store.dart';
 import 'package:washing_advice/features/wardrobe/item_detail_screen.dart';
+import 'package:washing_advice/features/wardrobe/widgets/item_card.dart';
 import 'package:washing_advice/main.dart';
+import 'package:washing_advice/widgets/item_thumbnail.dart';
 import 'package:washing_advice/widgets/motion.dart';
 
 import '../support/fixtures.dart';
@@ -112,6 +115,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ItemDetailScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a closed page is not left in the browser history', (
+    tester,
+  ) async {
+    await openApp(tester);
+    final told = <(String, bool)>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.navigation,
+      (call) async {
+        if (call.method == 'routeInformationUpdated') {
+          final route = call.arguments as Map<Object?, Object?>;
+          told.add((route['uri']! as String, route['replace']! as bool));
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        null,
+      ),
+    );
+
+    await tester.tap(find.text('Blue jumper').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laundry').last);
+    await tester.pumpAndSettle();
+
+    expect(told, [('/item/a', false), ('/', true), ('/laundry', false)]);
+  });
+
+  group('a picture that left the wardrobe is there again', () {
+    final inWardrobe = find.descendant(
+      of: find.byType(ItemCard),
+      matching: find.byType(ItemThumbnail),
+    );
+
+    for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('Back', (tester) => tester.tap(find.byType(BackButton))),
+      ('a browser back', (tester) => tester.binding.handlePushRoute('/')),
+      (
+        'a browser back before the page has finished opening',
+        (tester) => tester.binding.handlePushRoute('/'),
+      ),
+      (
+        'leaving for another place',
+        (tester) async {
+          await tester.binding.handlePushRoute('/laundry');
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Wardrobe').last);
+        },
+      ),
+    ]) {
+      testWidgets('after $how', (tester) async {
+        await openApp(tester);
+        // Twice: the second trip starts from whatever the first left behind.
+        for (var trip = 0; trip < 2; trip++) {
+          expect(inWardrobe.hitTestable(), findsOneWidget);
+          await tester.tap(find.text('Blue jumper').first);
+          if (how.contains('before')) {
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 100));
+          } else {
+            await tester.pumpAndSettle();
+          }
+          await leave(tester);
+          await tester.pumpAndSettle();
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pumpAndSettle();
+          expect(find.byType(ItemDetailScreen), findsNothing);
+          expect(inWardrobe.hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
   });
 
   testWidgets('a garment opened from another place does not fly in', (

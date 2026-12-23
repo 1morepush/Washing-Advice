@@ -227,14 +227,22 @@ class _WoreItButtonState extends ConsumerState<_WoreItButton> {
         ? null
         : () async {
             setState(() => _saving = true);
-            await withUndo(
-              context,
-              ids: [widget.id],
-              action: () =>
-                  ref.read(wearRecorderProvider).recordWear(widget.id),
-              message: 'Counted as worn.',
-            );
-            if (mounted) setState(() => _saving = false);
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              await withUndo(
+                context,
+                ids: [widget.id],
+                action: () =>
+                    ref.read(wearRecorderProvider).recordWear(widget.id),
+                message: 'Counted as worn.',
+              );
+            } on Object catch (error) {
+              messenger.showSnackBar(
+                SnackBar(content: Text('That could not be saved. $error')),
+              );
+            } finally {
+              if (mounted) setState(() => _saving = false);
+            }
           },
     icon: const Icon(Icons.add, size: 18),
     label: const Text('Wore it'),

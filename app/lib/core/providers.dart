@@ -88,8 +88,9 @@ final wardrobeItemsProvider = StreamProvider<List<WardrobeItem>>((ref) {
 /// Lets the list say "12 of 40" instead of leaving someone to wonder whether
 /// an empty screen means an empty wardrobe or a filter they forgot about.
 final ownedCountProvider = FutureProvider<int>(
-  (ref) =>
-      ref.watch(wardrobeRepositoryProvider).count(const WardrobeQuery.owned()),
+  // From the live list, so it moves when a garment is added or let go. Counted
+  // once on its own, it still said nothing was owned after the first scan.
+  (ref) async => (await ref.watch(ownedItemsProvider.future)).length,
 );
 
 /// How many garments are in the everyday wardrobe, packed-away ones aside:
@@ -111,14 +112,18 @@ final packedAwayCountProvider = FutureProvider<int>(
 );
 
 /// Brands present in the wardrobe, for the filter sheet.
-final knownBrandsProvider = FutureProvider<List<String>>(
-  (ref) => ref.watch(wardrobeRepositoryProvider).knownBrands(),
-);
+final knownBrandsProvider = FutureProvider<List<String>>((ref) async {
+  // Asked again whenever the wardrobe changes: a brand scanned a minute ago
+  // belongs in the filter sheet.
+  await ref.watch(ownedItemsProvider.future);
+  return ref.watch(wardrobeRepositoryProvider).knownBrands();
+});
 
 /// Countries any garment says it was made in, for the filter sheet.
-final knownCountriesProvider = FutureProvider<List<String>>(
-  (ref) => ref.watch(wardrobeRepositoryProvider).knownCountries(),
-);
+final knownCountriesProvider = FutureProvider<List<String>>((ref) async {
+  await ref.watch(ownedItemsProvider.future);
+  return ref.watch(wardrobeRepositoryProvider).knownCountries();
+});
 
 /// A single item, watched so an edit on the detail screen is reflected at once.
 ///

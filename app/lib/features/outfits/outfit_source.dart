@@ -20,8 +20,8 @@ enum OutfitSource {
     icon: Icons.checkroom_outlined,
     heading: 'Suggested from what you own',
     caption:
-        'Built from your clothes: colours, how often each is worn and which '
-        'pieces you already pair. Every line is a reason the app can check.',
+        'Built from your clothes: colours, patterns, how often each is worn, '
+        'what for, and which pieces you already pair. Every line is a reason the app can check.',
   ),
   stylist(
     label: 'Stylist idea',
@@ -182,14 +182,32 @@ class SourceHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            source.caption,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          // The model's needs its warning before the first card. The app's
+          // own can wait until after them ([SourceCaption]), so that an outfit
+          // and not a paragraph is what the screen opens on.
+          if (source == OutfitSource.stylist) ...[
+            const SizedBox(height: 4),
+            SourceCaption(source),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// What to make of a source's ideas.
+class SourceCaption extends StatelessWidget {
+  const SourceCaption(this.source, {super.key});
+
+  final OutfitSource source;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      source.caption,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
       ),
     );
   }

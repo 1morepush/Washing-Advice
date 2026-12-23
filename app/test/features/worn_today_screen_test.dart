@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/features/laundry/worn_today_screen.dart';
+import 'package:washing_advice/widgets/occasion_picker.dart';
 import 'package:washing_advice/widgets/rinse_kit.dart';
 
 import '../support/fixtures.dart';
@@ -48,6 +49,8 @@ void main() {
     expect(ringed(), 0);
     expect(find.byIcon(Icons.check), findsNothing);
     expect(find.text('Pick what you wore'), findsOneWidget);
+    // Not asked until there is something to ask about.
+    expect(find.byType(OccasionPicker), findsNothing);
 
     await tester.tap(find.text('Navy hoodie'));
     await tester.pumpAndSettle();
@@ -55,5 +58,14 @@ void main() {
     expect(ringed(), 1);
     expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.text('Log 1 and put it in the basket'), findsOneWidget);
+
+    ChoiceChip work() =>
+        tester.widget(find.widgetWithText(ChoiceChip, Occasion.work.label));
+    await tester.tap(find.text(Occasion.work.label));
+    await tester.pumpAndSettle();
+    expect(work().selected, isTrue);
+    await tester.tap(find.text(Occasion.work.label));
+    await tester.pumpAndSettle();
+    expect(work().selected, isFalse);
   });
 }

@@ -178,6 +178,15 @@ final _endpoints = <_Endpoint>[
       occasion: 'Work',
       note: 'smart casual',
       suggestGaps: true,
+      occasions: OccasionHistory.fromWears([
+        for (final day in [1, 2])
+          ItemWorn(
+            id: EventId('worn-$day'),
+            itemId: _wardrobe.first.id,
+            occurredAt: DateTime(2026, 9, day, 9),
+            occasion: 'work',
+          ),
+      ]),
     ),
   ),
   // @endpoint chat_ask

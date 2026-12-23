@@ -31,6 +31,11 @@ class ItemDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final care = item.effectiveCare;
+    final allSymbols = careSymbolsFor(care);
+    List<CareSymbolKind> symbols(CareSymbolGroup group) => [
+      for (final kind in allSymbols)
+        if (kind.group == group) kind,
+    ];
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
@@ -100,30 +105,45 @@ class ItemDetails extends StatelessWidget {
             source: item.care.source,
           ),
           children: [
-            // The symbols as the label prints them, beside the words below
-            // and never instead of them: a symbol the art does not cover (a
-            // 60° wash, three iron dots) is simply absent here and still
-            // spelled out in the rows.
-            if (careSymbolsFor(care) case final kinds when kinds.isNotEmpty)
-              _CareSymbols(kinds: kinds),
-            _Fact(label: 'Wash', value: washSummary(care.wash)),
-            _Fact(label: 'Dry', value: drySummary(care.dry)),
-            _Fact(label: 'Iron', value: ironSummary(care.iron)),
-            _Fact(label: 'Bleach', value: care.bleach.label),
+            // One row for each instruction, the label's symbol beside the
+            // words and never instead of them: an instruction with no exact
+            // symbol (a 20° wash) is still spelled out.
+            _CareFact(
+              label: 'Wash',
+              value: washSummary(care.wash),
+              symbols: symbols(CareSymbolGroup.wash),
+            ),
+            _CareFact(
+              label: 'Dry',
+              value: drySummary(care.dry),
+              symbols: symbols(CareSymbolGroup.dry),
+            ),
+            _CareFact(
+              label: 'Iron',
+              value: ironSummary(care.iron),
+              symbols: symbols(CareSymbolGroup.iron),
+            ),
+            _CareFact(
+              label: 'Bleach',
+              value: care.bleach.label,
+              symbols: symbols(CareSymbolGroup.bleach),
+            ),
             // Shown only when the label actually said something. A garment
             // whose label is silent about dry cleaning would otherwise grow a
             // row asserting a permission nobody gave. The label comes from
             // `careFieldLabel` so this row and the review screen's diff cannot
             // drift into two words for one thing.
             if (dryCleanSummary(care) case final String line)
-              _Fact(
+              _CareFact(
                 label: careFieldLabel('professional.doNotDryClean'),
                 value: line,
+                symbols: symbols(CareSymbolGroup.professional),
               ),
             if (care.warnings.isNotEmpty)
-              _Fact(
+              _CareFact(
                 label: 'Take care',
                 value: care.warnings.map((w) => w.label).join(', '),
+                symbols: const [],
               ),
           ],
         ),
@@ -553,71 +573,68 @@ class _Hero extends StatelessWidget {
   );
 }
 
-/// The care symbols for this garment, three to a row, each captioned.
+/// One care instruction: the label's symbols, then what they mean.
 ///
-/// Captioned because a symbol is only legible to somebody who already knows
-/// the alphabet, and the person holding the phone often does not.
-class _CareSymbols extends StatelessWidget {
-  const _CareSymbols({required this.kinds});
+/// The symbols are hidden from a screen reader because the words beside them
+/// say the same thing, and say it exactly.
+class _CareFact extends StatelessWidget {
+  const _CareFact({
+    required this.label,
+    required this.value,
+    required this.symbols,
+  });
 
-  final List<CareSymbolKind> kinds;
+  final String label;
+  final String value;
+  final List<CareSymbolKind> symbols;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final rinse = context.rinse;
-    final edge = rinse.cardEdge;
-    const gap = 8.0;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // Three columns, fewer when the text is large enough that a caption
-          // would not fit a third of the width.
-          final scale = MediaQuery.textScalerOf(context).scale(1);
-          final columns = scale > 1.4 ? 2 : 3;
-          final width = (box.maxWidth - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final kind in kinds)
-                Container(
-                  width: width,
-                  constraints: const BoxConstraints(minHeight: 88),
-                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-                  decoration: BoxDecoration(
-                    color: rinse.well,
-                    borderRadius: rinse.tileBorderRadius,
-                    border: edge == BorderSide.none
-                        ? null
-                        : Border.fromBorderSide(edge),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          // Room for two, the most one row has (tumble drying and air drying),
+          // so the words line up down the section.
+          SizedBox(
+            width: 76,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final kind in symbols)
+                  CareSymbol(
+                    kind: kind,
+                    color: theme.colorScheme.onSurface,
+                    size: 32,
+                    semanticLabel: '',
                   ),
-                  child: Column(
-                    children: [
-                      CareSymbol(
-                        kind: kind,
-                        color: theme.colorScheme.onSurface,
-                        size: 32,
-                        // The caption says the same thing.
-                        semanticLabel: '',
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        careArt[kind]!.label,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          height: 1.15,
-                        ),
-                      ),
-                    ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-            ],
-          );
-        },
+                Text(
+                  value,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -699,7 +716,12 @@ class _Fact extends StatelessWidget {
                     fontStyle: value.trim().isEmpty ? FontStyle.italic : null,
                   ),
                 ),
-                if (belief case final Confident<Object> belief)
+                // Only the doubtful ones. "Confident" on every line was a
+                // column of badges to read past, and hid the one that
+                // mattered; the edit page still says where each came from.
+                if (belief case final Confident<Object> belief
+                    when ConfidenceThresholds.bandFor(belief.confidence) !=
+                        ConfidenceBand.high)
                   ConfidenceChip.of(belief),
                 ?action,
               ],

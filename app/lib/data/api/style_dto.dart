@@ -22,10 +22,16 @@ import 'scan_dto.dart';
 /// One garment, as the stylist is told about it.
 ///
 /// Deliberately not the whole item. A stylist needs what a garment looks like
-/// and roughly how formal it is; it has no use for wash temperatures, purchase
-/// prices or wear counts, and every field sent is tokens spent and one more
+/// and what it is worn for; it has no use for wash temperatures, purchase
+/// prices or how often it was worn, and every field sent is tokens spent and one more
 /// thing to keep in step across two languages.
-Map<String, Object?> styleCandidateJson(WardrobeItem item) => {
+///
+/// [wornFor] is what the log has learned: the hoodie that goes to work. Named
+/// and not counted, and left out when nothing has been learned.
+Map<String, Object?> styleCandidateJson(
+  WardrobeItem item, {
+  List<Occasion> wornFor = const [],
+}) => {
   'id': item.id.value,
   'name': item.displayName,
   'type': item.type.value.label,
@@ -39,6 +45,7 @@ Map<String, Object?> styleCandidateJson(WardrobeItem item) => {
   'pattern': ?item.pattern?.value.label,
   'fit': ?item.fit?.label,
   'brand': ?_nonEmpty(item.brand?.value),
+  if (wornFor.isNotEmpty) 'wornFor': [for (final o in wornFor) o.label],
 };
 
 String? _nonEmpty(String? value) =>

@@ -21,6 +21,7 @@ import '../wardrobe/model/item_attributes.dart';
 import '../wardrobe/model/item_color.dart';
 import '../wardrobe/model/wardrobe_item.dart';
 import 'model/occasion.dart';
+import 'occasion_history.dart';
 
 /// What the trip demands.
 final class TripSpec {
@@ -135,7 +136,11 @@ final class PackingList {
 
 /// Builds a packing list from a wardrobe.
 final class PackingPlanner {
-  const PackingPlanner();
+  const PackingPlanner({this.occasions = const OccasionHistory.empty()});
+
+  /// What each garment has been worn for, so the hoodie that goes to work also
+  /// goes on a work trip.
+  final OccasionHistory occasions;
 
   PackingList plan(List<WardrobeItem> wardrobe, TripSpec trip) {
     final available = [
@@ -197,13 +202,16 @@ final class PackingPlanner {
       item.seasons.contains(season) ||
       item.seasons.contains(Season.allSeason);
 
-  bool _suitsAnyOccasion(WardrobeItem item, Set<Occasion> occasions) {
+  bool _suitsAnyOccasion(WardrobeItem item, Set<Occasion> wanted) {
     // Underwear, socks and sleepwear serve no occasion and are needed on every
     // trip regardless, so they bypass the filter rather than being tagged for
     // every occasion in the list.
     if (_alwaysNeeded.contains(item.category)) return true;
-    return occasions.any(
-      (o) => item.tags.contains(o.tag) || o.suits(item.type.value),
+    return wanted.any(
+      (o) =>
+          item.tags.contains(o.tag) ||
+          o.suits(item.type.value) ||
+          occasions.hasLearned(item.id, o),
     );
   }
 

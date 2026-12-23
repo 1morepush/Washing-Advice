@@ -27,6 +27,8 @@ import '../wardrobe/model/wardrobe_item.dart';
 import 'color_harmony.dart';
 import 'model/occasion.dart';
 import 'model/outfit.dart';
+import 'occasion_history.dart';
+import 'surface_fit.dart';
 import 'weather.dart';
 import 'weather_fit.dart';
 
@@ -39,6 +41,13 @@ const int _shortlist = 4;
 
 /// Days after which an item counts as neglected, and gets a nudge.
 const int _neglectedAfterDays = 60;
+
+/// What a garment gains for having been worn for this occasion before.
+///
+/// Less than being a favourite and less than being forgotten: enough to put
+/// the shirt that does go to work ahead of one that merely could, and not so
+/// much that work is the same three shirts for ever.
+const double _learnedOccasionBonus = 0.1;
 
 /// How much a suggestion is discounted per item it reuses from one already
 /// chosen.
@@ -129,12 +138,17 @@ final class OutfitSuggestion {
 final class OutfitBuilder {
   const OutfitBuilder({
     this.relationships,
+    this.occasions = const OccasionHistory.empty(),
     this.clock = const SystemClock(),
   });
 
   /// Recorded links between items. Optional: without it the builder falls back
   /// to colour and usage alone, which is the state of every new wardrobe.
   final RelationshipGraph? relationships;
+
+  /// What each garment has been worn for. Empty until wears say so, and then
+  /// the builder has only the type defaults and tags to go on.
+  final OccasionHistory occasions;
 
   final Clock clock;
 
@@ -156,7 +170,8 @@ final class OutfitBuilder {
       final slot = OutfitSlot.ofType(item.type.value);
       if (slot == null || slot == OutfitSlot.accessory) continue;
 
-      (bySlot[slot] ??= []).add(_Candidate(item, _scoreItem(item, now, needs)));
+      (bySlot[slot] ??= [])
+          .add(_Candidate(item, _scoreItem(item, now, request)));
     }
 
     for (final candidates in bySlot.values) {
@@ -170,7 +185,7 @@ final class OutfitBuilder {
     if (anchor != null) {
       final slot = OutfitSlot.ofType(anchor.type.value);
       if (slot == null) return const [];
-      bySlot[slot] = [_Candidate(anchor, _scoreItem(anchor, now, needs))];
+      bySlot[slot] = [_Candidate(anchor, _scoreItem(anchor, now, request))];
     }
 
     final bases = _bases(bySlot, shortlist: _shortlist);
@@ -185,7 +200,7 @@ final class OutfitBuilder {
         items = _addBestFit(items, bySlot[OutfitSlot.footwear]);
       }
 
-      final suggestion = _assess(items, now, needs);
+      final suggestion = _assess(items, now, request);
       // Ties on signature are impossible to tell apart, so the first wins;
       // scores would be identical anyway.
       suggestions.putIfAbsent(suggestion.signature, () => suggestion);
@@ -280,15 +295,24 @@ final class OutfitBuilder {
       item.seasons.contains(season) ||
       item.seasons.contains(Season.allSeason);
 
-  /// Type defaults, overridable by tag — see the note on [Occasion].
+  /// Type defaults, overridable by tag and by habit — see the notes on
+  /// [Occasion] and [OccasionHistory].
   bool _suitsOccasion(WardrobeItem item, Occasion occasion) =>
+      _suitsByDefault(item, occasion) ||
+      occasions.hasLearned(item.id, occasion);
+
+  bool _suitsByDefault(WardrobeItem item, Occasion occasion) =>
       item.tags.contains(occasion.tag) || occasion.suits(item.type.value);
 
   /// How good a choice this item is, ignoring what it will be worn with.
-  double _scoreItem(WardrobeItem item, DateTime now, [DressingNeeds? needs]) {
+  double _scoreItem(WardrobeItem item, DateTime now, OutfitRequest request) {
+    final needs = request.needs;
     var score = 0.5;
 
     if (item.isFavorite) score += 0.15;
+    if (occasions.hasLearned(item.id, request.occasion)) {
+      score += _learnedOccasionBonus;
+    }
 
     // Surfacing neglected clothes is the point of the feature. Someone who
     // wanted their three most-worn items would not need an app to find them.
@@ -350,7 +374,7 @@ final class OutfitBuilder {
     var bestScore = double.negativeInfinity;
     for (final candidate in shortlisted) {
       final score =
-          _harmony([...items, candidate.item]) * 0.6 + candidate.score * 0.4;
+          _look([...items, candidate.item]) * 0.6 + candidate.score * 0.4;
       if (score > bestScore) {
         bestScore = score;
         best = candidate;
@@ -362,11 +386,12 @@ final class OutfitBuilder {
   OutfitSuggestion _assess(
     List<WardrobeItem> items,
     DateTime now,
-    DressingNeeds? needs,
+    OutfitRequest request,
   ) {
-    final harmony = _harmony(items);
+    final needs = request.needs;
+    final look = _look(items);
     final individual =
-        items.map((i) => _scoreItem(i, now, needs)).reduce((a, b) => a + b) /
+        items.map((i) => _scoreItem(i, now, request)).reduce((a, b) => a + b) /
             items.length;
     final affinity = _affinity(items);
 
@@ -375,12 +400,12 @@ final class OutfitBuilder {
     // surfaces neglected clothes. Recorded links are a small deliberate nudge
     // — they encode the user's own past choices, but leaning on them hard
     // would make the builder repeat outfits back rather than propose any.
-    final score = harmony * 0.5 + individual * 0.35 + affinity * 0.15;
+    final score = look * 0.5 + individual * 0.35 + affinity * 0.15;
 
     return OutfitSuggestion(
       items: items,
       score: score.clamp(0.0, 1.0),
-      reasons: _reasons(items, now, affinity: affinity),
+      reasons: _reasons(items, now, request.occasion, affinity: affinity),
       weatherReasons: needs == null ? const [] : weatherReasons(items, needs),
     );
   }
@@ -394,6 +419,14 @@ final class OutfitBuilder {
     final needs = request.needs;
     return needs == null ? const [] : weatherGaps(wardrobe, needs);
   }
+
+  /// How the pieces look together: colour, marked down where patterns or
+  /// textures get in each other's way.
+  ///
+  /// Multiplied, so an outfit whose surfaces give no cause for an opinion
+  /// scores exactly what its colours do.
+  double _look(List<WardrobeItem> items) =>
+      _harmony(items) * surfaceHarmonyOf(items);
 
   double _harmony(List<WardrobeItem> items) => harmonyOf([
         for (final item in items)
@@ -435,12 +468,27 @@ final class OutfitBuilder {
 
   List<String> _reasons(
     List<WardrobeItem> items,
-    DateTime now, {
+    DateTime now,
+    Occasion occasion, {
     required double affinity,
   }) {
     final reasons = <String>[];
 
     if (affinity >= 0.5) reasons.add('You have worn these together before');
+
+    // Said only of a piece the defaults would have left out: it is the one
+    // that needs explaining, and the one worth arguing with.
+    for (final item in items) {
+      if (_suitsByDefault(item, occasion)) continue;
+      if (!occasions.hasLearned(item.id, occasion)) continue;
+      final days = occasions.daysWorn(item.id, occasion);
+      reasons.add(
+        'You have worn ${item.displayName} for '
+        '${occasion.label.toLowerCase()} on $days days',
+      );
+    }
+
+    if (describeSurfaceClash(items) case final String note) reasons.add(note);
 
     // The colour note describes the pair that scored worst, because that is
     // the one the user will look at and question.
@@ -458,6 +506,10 @@ final class OutfitBuilder {
         );
       }
     }
+
+    // Last, because it is the least worth knowing: what goes right is what the
+    // picture already shows.
+    if (describeSurfaceMatch(items) case final String note) reasons.add(note);
 
     return reasons;
   }

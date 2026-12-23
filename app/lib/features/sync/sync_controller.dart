@@ -148,7 +148,7 @@ class SyncController extends StateNotifier<SyncState> {
         ..invalidate(ownedItemsProvider)
         ..invalidate(ownedCountProvider)
         ..invalidate(itemProvider)
-        ..invalidate(coWearGraphProvider)
+        ..invalidate(wearsProvider)
         ..invalidate(savedOutfitsProvider);
 
       state = SyncDone(report);

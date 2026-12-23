@@ -71,6 +71,7 @@ final class WornTodayPhotoState {
     this.isRetryable = true,
     this.waking = false,
     this.saving = false,
+    this.occasion,
   });
 
   final WornPhase phase;
@@ -83,6 +84,9 @@ final class WornTodayPhotoState {
   final bool isRetryable;
   final bool waking;
   final bool saving;
+
+  /// What the outfit was for, if they said.
+  final Occasion? occasion;
 
   WornTodayPhotoState copy({
     WornPhase? phase,
@@ -98,6 +102,7 @@ final class WornTodayPhotoState {
     isRetryable: isRetryable,
     waking: waking ?? this.waking,
     saving: saving ?? this.saving,
+    occasion: occasion,
   );
 
   List<Sighting> get matched => [
@@ -292,6 +297,19 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
       phase: WornPhase.result,
       sightings: sightings,
       selected: selected,
+      occasion: state.occasion,
+    );
+  }
+
+  /// Says what the clothes were for, or takes it back with null.
+  void setOccasion(Occasion? occasion) {
+    if (state.phase != WornPhase.result || state.saving) return;
+    state = WornTodayPhotoState(
+      phase: WornPhase.result,
+      sightings: state.sightings,
+      selected: state.selected,
+      message: state.message,
+      occasion: occasion,
     );
   }
 
@@ -316,10 +334,13 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
     if (state.saving || ids.isEmpty) return;
 
     final generation = _generation;
+    final occasion = state.occasion?.name;
     state = state.copy(saving: true);
     try {
       _done = await _ref.read(undoRecorderProvider).track(ids, () async {
-        await _ref.read(wearRecorderProvider).recordOutfit(ids);
+        await _ref
+            .read(wearRecorderProvider)
+            .recordOutfit(ids, occasion: occasion);
         await _ref
             .read(laundryControllerProvider)
             .move(ids, LifecycleState.inLaundry);
@@ -331,6 +352,7 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
         phase: WornPhase.result,
         sightings: state.sightings,
         selected: state.selected,
+        occasion: state.occasion,
         message:
             'Could not record what you wore. Nothing was logged; try again.',
       );
@@ -341,6 +363,7 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
       phase: WornPhase.result,
       sightings: state.sightings,
       selected: state.selected,
+      occasion: state.occasion,
     );
     state = WornTodayPhotoState(phase: WornPhase.done, saved: ids.length);
   }

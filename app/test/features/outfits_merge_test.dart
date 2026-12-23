@@ -26,7 +26,7 @@ class _Stylist extends AiGateway {
     : super(baseUrl: Uri.parse('http://test.invalid/'));
 
   final bool fails;
-  final occasions = <String>[];
+  final asked = <String>[];
 
   @override
   Future<StyleAnswer> proposeOutfits({
@@ -36,9 +36,10 @@ class _Stylist extends AiGateway {
     int count = 4,
     String? note,
     bool suggestGaps = false,
+    OccasionHistory occasions = const OccasionHistory.empty(),
   }) async {
     if (fails) throw const ScanFailure('The server is having a moment.');
-    occasions.add(occasion);
+    asked.add(occasion);
     return (
       outfits: [
         const StyleProposal(
@@ -175,7 +176,7 @@ void main() {
 
     // ...and so does the question put to the stylist.
     await ask(tester);
-    expect(stylist.occasions, ['Formal']);
+    expect(stylist.asked, ['Formal']);
   });
 
   testWidgets('a note typed for the stylist survives scrolling away', (

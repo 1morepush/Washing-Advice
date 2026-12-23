@@ -1,7 +1,8 @@
 /// Today's weather, at the top of Ideas.
 ///
-/// One compact line, then what the wardrobe is missing for the day, then the
-/// two controls: refresh, and a switch to see the ideas without the weather.
+/// One compact line with a refresh beside it, then what the day asks of every
+/// outfit below. What the wardrobe lacks for it ([WeatherGaps]) comes after the
+/// outfits, and the switch to ignore the weather is with the other filters.
 /// With no city chosen it is a one-line invitation instead, and with weather
 /// switched off or unavailable it is nothing or a quiet note: the ideas below
 /// work exactly as they did before weather existed.
@@ -47,13 +48,15 @@ String weatherLine(WeatherForecast forecast, WeatherUnit unit) {
 }
 
 class WeatherStrip extends ConsumerWidget {
-  const WeatherStrip({super.key});
+  const WeatherStrip({this.reasons = const [], super.key});
+
+  /// What the weather asks of every suggestion, said here once.
+  final List<String> reasons;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final unit = ref.watch(temperatureUnitProvider);
-    final ignoring = ref.watch(ignoreWeatherProvider);
 
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -93,52 +96,65 @@ class WeatherStrip extends ConsumerWidget {
           ],
         ),
       ),
-      WeatherReady(:final forecast, :final needs) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              container: true,
-              child: Text(
-                weatherLine(forecast, unit),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+      WeatherReady(:final forecast) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  child: Text(
+                    weatherLine(forecast, unit),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            if (!ignoring)
-              for (final gap in _gaps(ref, needs))
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(gap, style: muted),
-                ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 0,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilterChip(
-                  label: const Text('Ignore the weather'),
-                  selected: ignoring,
-                  onSelected: (on) =>
-                      ref.read(ignoreWeatherProvider.notifier).state = on,
-                ),
-                TextButton(
-                  onPressed: () => refreshWeather(ref),
-                  child: const Text('Refresh weather'),
-                ),
-              ],
-            ),
-          ],
-        ),
+              IconButton(
+                tooltip: 'Refresh weather',
+                onPressed: () => refreshWeather(ref),
+                icon: const Icon(Icons.refresh, size: 20),
+              ),
+            ],
+          ),
+          for (final reason in reasons) Text(reason, style: muted),
+        ],
       ),
     };
   }
+}
 
-  List<String> _gaps(WidgetRef ref, DressingNeeds needs) {
+/// What the wardrobe has nothing for today, under the outfits.
+class WeatherGaps extends ConsumerWidget {
+  const WeatherGaps({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(weatherViewProvider);
     final items = ref.watch(ownedItemsProvider).valueOrNull;
-    if (items == null) return const [];
-    return weatherGaps(items, needs);
+    if (view is! WeatherReady ||
+        items == null ||
+        ref.watch(ignoreWeatherProvider)) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final gap in weatherGaps(items, view.needs))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              gap,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }

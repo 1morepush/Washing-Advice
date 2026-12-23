@@ -13,6 +13,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/occasion_picker.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
@@ -104,6 +105,16 @@ class WornTodayScreen extends ConsumerWidget {
               },
             ),
           ),
+          // Only once something is picked. Before that it is a question about
+          // nothing, standing between somebody tired and their clothes.
+          if (chosen > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OccasionPicker(
+                selected: state.occasion,
+                onChanged: controller.setOccasion,
+              ),
+            ),
           SafeArea(
             top: false,
             child: Padding(

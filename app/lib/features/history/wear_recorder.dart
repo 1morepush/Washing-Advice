@@ -32,7 +32,7 @@ class WearRecorder {
   /// occasion to anything reading the log.
   Future<void> recordWear(ItemId id, {String? occasion, DateTime? at}) async {
     await _recordWear(id, occasion: occasion, at: at);
-    _ref.invalidate(coWearGraphProvider);
+    _ref.invalidate(wearsProvider);
   }
 
   Future<void> _recordWear(ItemId id, {String? occasion, DateTime? at}) async {
@@ -70,7 +70,7 @@ class WearRecorder {
     // Once for the outfit, not once per garment: the graph is a fold over the
     // whole log, and anything watching it rereads the log on every
     // invalidation. Five garments in an outfit were five rereads.
-    _ref.invalidate(coWearGraphProvider);
+    _ref.invalidate(wearsProvider);
   }
 
   /// Records an observed problem with a garment.

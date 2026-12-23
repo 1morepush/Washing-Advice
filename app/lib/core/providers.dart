@@ -260,33 +260,55 @@ final wardrobeSummaryProvider = Provider<AsyncValue<WardrobeSummary>>(
   (ref) => ref.watch(ownedItemsProvider).whenData(WardrobeSummary.new),
 );
 
+/// Every wear that still counts, read once for everything derived from it.
+///
+/// This is the one to invalidate when a wear is recorded, undone or synced in:
+/// [coWearGraphProvider] and [occasionHistoryProvider] both follow it.
+///
+/// Only wears are read: nothing here wants any other event, and a wardrobe's
+/// washes and condition reports outnumber its wears several times over.
+final wearsProvider = FutureProvider<List<ItemWorn>>(
+  (ref) => ref.watch(eventLogProvider).wears(),
+);
+
 /// What the wardrobe has been observed being worn together.
 ///
 /// Derived from the event log rather than stored, so there is no second source
 /// of truth to keep in step and it applies to history the app already has —
 /// someone who has been logging wears for a month has a graph immediately.
-///
-/// Only wears are read: the graph ignores every other event, and a wardrobe's
-/// washes and condition reports outnumber its wears several times over.
 final coWearGraphProvider = FutureProvider<RelationshipGraph>(
   (ref) async =>
-      CoWearProjection.graphFrom(await ref.watch(eventLogProvider).wears()),
+      CoWearProjection.graphFrom(await ref.watch(wearsProvider.future)),
+);
+
+/// What each garment has been worn for, derived the same way.
+final occasionHistoryProvider = FutureProvider<OccasionHistory>(
+  (ref) async =>
+      OccasionHistory.fromWears(await ref.watch(wearsProvider.future)),
 );
 
 /// Suggests things to wear.
 ///
-/// Fed by [coWearGraphProvider], which closes the loop the feature was missing:
+/// Fed by [coWearGraphProvider] and [occasionHistoryProvider], which close the loop the feature was missing:
 /// the app records what is worn, and that changes what it suggests next.
-/// Before the graph resolves the builder runs without it, which is exactly its
+/// Before they resolve the builder runs without them, which is exactly its
 /// documented no-history behaviour — suggestions arrive immediately from
 /// colour and usage, then improve.
 final outfitBuilderProvider = Provider<OutfitBuilder>(
-  (ref) =>
-      OutfitBuilder(relationships: ref.watch(coWearGraphProvider).valueOrNull),
+  (ref) => OutfitBuilder(
+    relationships: ref.watch(coWearGraphProvider).valueOrNull,
+    occasions:
+        ref.watch(occasionHistoryProvider).valueOrNull ??
+        const OccasionHistory.empty(),
+  ),
 );
 
 final packingPlannerProvider = Provider<PackingPlanner>(
-  (ref) => const PackingPlanner(),
+  (ref) => PackingPlanner(
+    occasions:
+        ref.watch(occasionHistoryProvider).valueOrNull ??
+        const OccasionHistory.empty(),
+  ),
 );
 
 /// Saved outfits.

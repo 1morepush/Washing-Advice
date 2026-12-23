@@ -1,6 +1,8 @@
 /// The wardrobe list — the app's home.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,6 +40,9 @@ final expandedGroupsProvider = StateProvider<Set<String>>((ref) => {});
 /// wrongly needs a way to simply stop it, and "tap each group open every time"
 /// is not that.
 final groupDuplicatesProvider = StateProvider<bool>((ref) => true);
+
+/// The widest a tile in the grid gets before another column is added.
+const double _maxTile = 180;
 
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
@@ -493,28 +498,40 @@ class _Grid extends ConsumerWidget {
             16,
             _floatingButtonClearance,
           ),
-          sliver: SliverGrid.builder(
-            // Sized by extent rather than a fixed column count, so a tablet
-            // gets six columns and neither it nor a phone is special-cased.
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 180,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              // Taller than wide: the tile is a square well and the name and
-              // type sit beneath it, about a third of its width again.
-              childAspectRatio: 0.74,
-            ),
-            itemCount: entries.length,
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              return ItemCard(
-                item: entry.item,
-                selected: selection.contains(entry.item.id),
-                copies: entry.copies,
-                onTap: selection.isEmpty
-                    ? () => _open(context, ref, entry)
-                    : () => _toggleEntry(ref, entry),
-                onLongPress: () => _toggleEntry(ref, entry),
+          sliver: SliverLayoutBuilder(
+            builder: (context, box) {
+              // Sized by extent rather than a fixed column count, so a tablet
+              // gets six columns and neither it nor a phone is special-cased.
+              // Worked out here because the cell is a square tile plus the
+              // height of the words under it, and that height follows the text
+              // size, not the width.
+              const gap = 12.0;
+              final columns = math.max(
+                1,
+                (box.crossAxisExtent / (_maxTile + gap)).ceil(),
+              );
+              final tile =
+                  (box.crossAxisExtent - gap * (columns - 1)) / columns;
+              return SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: gap,
+                  crossAxisSpacing: gap,
+                  mainAxisExtent: tile + ItemCard.captionHeight(context),
+                ),
+                itemCount: entries.length,
+                itemBuilder: (context, index) {
+                  final entry = entries[index];
+                  return ItemCard(
+                    item: entry.item,
+                    selected: selection.contains(entry.item.id),
+                    copies: entry.copies,
+                    onTap: selection.isEmpty
+                        ? () => _open(context, ref, entry)
+                        : () => _toggleEntry(ref, entry),
+                    onLongPress: () => _toggleEntry(ref, entry),
+                  );
+                },
               );
             },
           ),

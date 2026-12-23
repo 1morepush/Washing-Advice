@@ -55,8 +55,8 @@ class ItemThumbnail extends StatelessWidget {
           dimension: size,
           child: Center(
             child: FractionallySizedBox(
-              widthFactor: 0.74,
-              heightFactor: 0.74,
+              widthFactor: size.isFinite ? 0.74 : 0.92,
+              heightFactor: size.isFinite ? 0.74 : 0.92,
               child: _Silhouette(item: item),
             ),
           ),
@@ -212,10 +212,11 @@ class _Silhouette extends StatelessWidget {
     final well = GarmentWell(
       size: size!.isFinite ? size : null,
       // 74% as in the design: the silhouette fills the tile without touching
-      // its rounded corners.
+      // its rounded corners. In a grid cell the tile is the whole picture and
+      // a photograph fills nearly all of it, so there the silhouette does too.
       child: FractionallySizedBox(
-        widthFactor: 0.74,
-        heightFactor: 0.74,
+        widthFactor: size!.isFinite ? 0.74 : 0.88,
+        heightFactor: size!.isFinite ? 0.74 : 0.88,
         child: glyph,
       ),
     );

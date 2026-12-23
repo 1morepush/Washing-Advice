@@ -112,7 +112,7 @@ class UndoRecorder {
       _ref.invalidate(itemProvider(id));
     }
     await done._alsoUndo?.call();
-    _ref.invalidate(coWearGraphProvider);
+    _ref.invalidate(wearsProvider);
   }
 }
 

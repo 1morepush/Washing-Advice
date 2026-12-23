@@ -3,9 +3,10 @@
 The opposite instruction from every other prompt in this service. Everywhere
 else the model is told to report what it can see and leave the judging alone,
 because being wrong ruins a garment. Here the judgement *is* the request: the
-rule-based builder already scores colour, wear counts and what has been worn
-together, and what it cannot do is look at a pinstripe beside a check and say
-that the two fight. So this prompt asks for taste, and spends its length on the
+rule-based builder already scores colour, wear counts, what has been worn
+together and whether two kinds of pattern usually clash, and what it cannot do
+is tell a pinstripe from a deckchair stripe, or a crisp weave from a slouchy
+one. So this prompt asks for taste, and spends its length on the
 two things taste must not become.
 
 The first is invention. The model may only name ids from the list it was given;
@@ -49,14 +50,32 @@ RULES YOU MUST NOT BREAK:
 - Make each outfit different from the others. Five variations on the same two
   garments is one idea, not five.
 
+PATTERN AND TEXTURE:
+
+- A garment's pattern is listed when it has one. No pattern listed means plain
+  or not recorded, so do not claim to have seen one.
+- One pattern with plain pieces around it is the safe answer. Two patterns work
+  when they differ in scale or in kind, such as a fine stripe with a loose
+  floral. Two checks, or two loud pieces, need a reason you can say out loud.
+- Read the fabric. Let one texture answer another: something soft against
+  something sturdy, matte against a little shine. Keep sportswear away from
+  tailoring, and heavy winter knits away from summer linen.
+
+WHAT THEY REALLY WEAR:
+
+Some lines end with "worn for" and an occasion. That is this person's own
+habit, and it beats any general rule about what suits the occasion: if their
+hoodie is worn for work, a hoodie is fine at their work. Where it is missing
+nothing is known, which is not a reason to avoid the garment.
+
 WHAT THE REASON IS FOR:
 
 Say why these pieces work together, in one or two sentences, as you would to a
 friend. The person reading it will see your words exactly as you write them and
 is expected to disagree with some of them.
 
-Write about the things a program cannot check: how a pattern sits against
-another pattern, whether the proportions balance, how formal the combination
+Write about the things a program cannot check: how the scale of one pattern
+sits against another, whether the proportions balance, how formal the combination
 reads, what the texture of one fabric does next to another. "Navy and white go
 together" is something their app already worked out on its own; it is asking
 you because it cannot tell that the fine stripe and the bold check are
@@ -167,6 +186,8 @@ def _line(item: StyleCandidate) -> str:
         parts.append(item.fabric)
     if item.brand:
         parts.append(item.brand)
+    if item.worn_for:
+        parts.append(f"worn for {' and '.join(item.worn_for).lower()}")
 
     return f"- {item.id}: {item.name} — {', '.join(parts)} [{item.category}]"
 

@@ -102,6 +102,35 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.45.0',
+    name: 'Old Habits Dry Hard',
+    date: DateTime.utc(2026, 12, 23),
+    headline: 'Outfit ideas that learn what you wear, and mind your patterns',
+    changes: [
+      'Worn today asks what it was for, if you feel like saying. Wear a hoodie '
+          'to work on two days and it turns up in your work outfits, and on '
+          'the packing list for a work trip.',
+      'Outfit ideas notice patterns and fabrics as well as colours. A stripe '
+          'with a check, or sportswear with a blazer, drops down the list and '
+          'the card says why.',
+      'The stylist is told what you wear each piece for, and to trust that '
+          'over the usual rules.',
+      'Nearly every washing symbol is drawn now: hand wash, do not wash, 50° '
+          'to 95°, bleach, drip dry, every iron heat, do not iron, and each '
+          'kind of dry cleaning.',
+      'On a wet day an outfit still says why its pieces go together, not only '
+          'what the weather is doing.',
+      'Wearing a day from the calendar again keeps what it was for.',
+      'Outfit ideas open on the outfit: one large picture laid out flat, full '
+          'names, and the weather said once instead of on every card. Occasion, '
+          'season and layers are together at the top.',
+      'A garment page shows each washing symbol beside its words once, and '
+          'only flags what the app is unsure about.',
+      'Clothes are drawn bigger in the wardrobe, and long names get a second '
+          'line.',
+    ],
+  ),
+  Release(
     version: '0.44.0',
     name: 'Second Rinse',
     date: DateTime.utc(2026, 12, 22),

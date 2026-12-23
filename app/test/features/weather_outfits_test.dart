@@ -313,6 +313,27 @@ void main() {
       }
     });
 
+    testWidgets('says what the day asks for once, not on every card', (
+      tester,
+    ) async {
+      await repository.saveAll([
+        confidentItem(id: 'tee2', name: 'Red tee', hex: '#B3261E'),
+        confidentItem(id: 'jeans2', name: 'Black jeans', type: ItemType.jeans),
+      ]);
+      final c = containerWith();
+      await pumpOutfits(tester, c);
+      final ideas = c.read(outfitSuggestionsProvider).value!;
+      expect(ideas.length, greaterThan(1));
+
+      final shared = sharedWeatherReasons(ideas);
+      expect(shared, isNotEmpty);
+      for (final reason in shared) {
+        expect(find.text(reason), findsOneWidget);
+      }
+      // One idea has nothing to repeat, so it keeps its own.
+      expect(sharedWeatherReasons([ideas.first]), isEmpty);
+    });
+
     testWidgets('says what the wardrobe lacks', (tester) async {
       await repository.delete(ItemId('mac'));
       await repository.saveAll([
@@ -356,7 +377,7 @@ void main() {
       await pumpOutfits(tester, containerWith());
       expect(source.forecastCalls, 1);
 
-      await tester.tap(find.text('Refresh weather'));
+      await tester.tap(find.byTooltip('Refresh weather'));
       await tester.pumpAndSettle();
 
       expect(source.forecastCalls, 2);

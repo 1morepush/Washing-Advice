@@ -4,8 +4,9 @@
 /// asked for. Everywhere else — a care label, a stain, a fibre — the model
 /// perceives and the core judges, because being wrong ruins a garment. Nothing
 /// here can ruin anything: the worst a bad outfit costs is a bad day, and the
-/// judgements involved (pattern against pattern, proportion, how formal a thing
-/// reads) are exactly the ones [OutfitBuilder] cannot make and a model can.
+/// judgements involved (the scale of one pattern against another, proportion, how
+/// formal a thing reads) are the ones [OutfitBuilder] cannot make and a model
+/// can.
 ///
 /// What is still not delegated is the facts. `StyleVetting` resolves every id
 /// against the real wardrobe before a single garment is drawn, so a model that
@@ -115,6 +116,15 @@ class StylistController extends StateNotifier<StylistState> {
 
     state = const StylistThinking();
 
+    OccasionHistory occasions;
+    try {
+      occasions = await _ref.read(occasionHistoryProvider.future);
+    } on Exception {
+      // A nicety, not a requirement: the stylist can work without it.
+      occasions = const OccasionHistory.empty();
+    }
+    if (!mounted) return;
+
     final StyleAnswer answer;
     try {
       answer = await _ref
@@ -128,6 +138,7 @@ class StylistController extends StateNotifier<StylistState> {
             count: request.count,
             note: note,
             suggestGaps: suggestGaps,
+            occasions: occasions,
           );
     } on ScanFailure catch (failure) {
       state = StylistFailed(failure.message, isRetryable: failure.isRetryable);

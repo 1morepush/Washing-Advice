@@ -310,7 +310,7 @@ void main() {
                 semanticLabel: 'No dryer',
               ),
               CareSymbol(
-                kind: CareSymbolKind.iron,
+                kind: CareSymbolKind.ironLow,
                 color: Colors.black,
                 semanticLabel: '',
               ),
@@ -362,7 +362,9 @@ void main() {
     test('a plain cotton label', () {
       expect(careSymbolsFor(care()), [
         CareSymbolKind.wash40,
+        CareSymbolKind.bleach,
         CareSymbolKind.tumbleDryLow,
+        CareSymbolKind.ironMedium,
       ]);
     });
 
@@ -388,8 +390,8 @@ void main() {
         CareSymbolKind.doNotBleach,
         CareSymbolKind.doNotTumbleDry,
         CareSymbolKind.dryFlat,
-        CareSymbolKind.iron,
-        CareSymbolKind.dryClean,
+        CareSymbolKind.ironLow,
+        CareSymbolKind.dryCleanP,
       ]);
     });
 
@@ -399,21 +401,59 @@ void main() {
         CareSymbolKind.doNotBleach,
         CareSymbolKind.doNotTumbleDry,
         CareSymbolKind.lineDry,
-        CareSymbolKind.iron,
+        CareSymbolKind.ironLow,
       ]);
     });
 
-    test('symbols without art are skipped, not approximated', () {
-      final hot = care(
-        wash: const WashCare(method: WashMethod.hand, maxTempC: 60),
+    test('a hand-wash label is drawn in full', () {
+      final silk = care(
+        wash: const WashCare(method: WashMethod.hand, maxTempC: 30),
+        bleach: BleachAllowance.nonChlorineOnly,
         dry: const DryCare(
-          tumbleDryAllowed: true,
+          tumbleDryAllowed: false,
           naturalDry: NaturalDryMethod.dripDry,
         ),
-        iron: const IronCare(temperature: IronTemperature.high),
-        professional: const ProfessionalCare(solvent: CleaningSolvent.wetClean),
+        iron: const IronCare(temperature: IronTemperature.none),
+        professional: const ProfessionalCare(
+          solvent: CleaningSolvent.hydrocarbon,
+          gentleCycle: true,
+        ),
       );
-      expect(careSymbolsFor(hot), [CareSymbolKind.tumbleDryLow]);
+      expect(careSymbolsFor(silk), [
+        CareSymbolKind.handWash,
+        CareSymbolKind.nonChlorineBleach,
+        CareSymbolKind.doNotTumbleDry,
+        CareSymbolKind.dripDry,
+        CareSymbolKind.doNotIron,
+        CareSymbolKind.dryCleanFGentle,
+      ]);
+    });
+
+    test('do not wash is drawn as a crossed tub', () {
+      final none = care(wash: const WashCare(method: WashMethod.doNotWash));
+      expect(careSymbolsFor(none).first, CareSymbolKind.doNotWash);
+    });
+
+    test('a machine wash with no temperature has no tub', () {
+      final silent = care(wash: const WashCare(method: WashMethod.machine));
+      expect(
+        careSymbolsFor(silent).where((k) => k.group == CareSymbolGroup.wash),
+        isEmpty,
+      );
+    });
+
+    test('an iron carries exactly the dots its heat has', () {
+      for (final heat in IronTemperature.values) {
+        final kind = careSymbolsFor(
+          care(iron: IronCare(temperature: heat)),
+        ).singleWhere((k) => k.group == CareSymbolGroup.iron);
+        expect(careArt[kind]!.fills, hasLength(heat.dots), reason: heat.name);
+      }
+    });
+
+    test('symbols come in the order a label prints them', () {
+      final groups = [for (final k in careSymbolsFor(care())) k.group.index];
+      expect(groups, [...groups]..sort());
     });
 
     test('every tumble-dry heat maps to its own dot count, never more', () {
@@ -450,37 +490,68 @@ void main() {
         expect(tubs(t, Agitation.mild), isEmpty, reason: '$t');
         expect(tubs(t, Agitation.normal), isEmpty, reason: '$t');
       }
-      for (final t in [30, 35, 39]) {
-        expect(tubs(t, Agitation.mild), [
-          CareSymbolKind.wash30Mild,
-        ], reason: '$t');
-        expect(tubs(t, Agitation.veryMild), [
-          CareSymbolKind.wash30Gentle,
-        ], reason: '$t');
-        expect(tubs(t, Agitation.normal), isEmpty, reason: '$t');
+      // Each tub from its own number up to just below the next one's.
+      const tubsFrom = {30: 39, 40: 49, 50: 59, 60: 69, 70: 94, 95: 95};
+      for (final MapEntry(key: number, value: last) in tubsFrom.entries) {
+        for (final t in {number, last}) {
+          for (final (agitation, bars) in [
+            (Agitation.normal, 0),
+            (Agitation.mild, 1),
+            (Agitation.veryMild, 2),
+          ]) {
+            final kind = tubs(t, agitation).single;
+            final art = careArt[kind]!;
+            expect(art.text!.text, '$number', reason: '$t ${agitation.name}');
+            // The bars under the tub, each its own move in the last stroke.
+            expect(
+              art.strokes.length == 2
+                  ? 0
+                  : 'M'.allMatches(art.strokes.last).length,
+              bars,
+              reason: '$t ${agitation.name}',
+            );
+          }
+        }
       }
-      for (final t in [40, 45, 59]) {
-        expect(tubs(t, Agitation.normal), [
-          CareSymbolKind.wash40,
-        ], reason: '$t');
-      }
-      expect(tubs(60, Agitation.normal), isEmpty);
     });
 
-    test('the plain P is left out when the label asks for a gentle cycle', () {
-      CareInstructions pro({required bool gentle}) => care(
-        professional: ProfessionalCare(
-          solvent: CleaningSolvent.perchloroethylene,
-          gentleCycle: gentle,
+    test('professional care shows its solvent and its bar', () {
+      List<CareSymbolKind> pro(ProfessionalCare professional) => careSymbolsFor(
+        care(professional: professional),
+      ).where((k) => k.group == CareSymbolGroup.professional).toList();
+
+      for (final solvent in CleaningSolvent.values) {
+        for (final gentle in [false, true]) {
+          final kind = pro(
+            ProfessionalCare(solvent: solvent, gentleCycle: gentle),
+          ).single;
+          expect(careArt[kind]!.text!.text, solvent.code);
+          expect(careArt[kind]!.strokes, hasLength(gentle ? 2 : 1));
+        }
+      }
+      // Allowed, but the label never said with what.
+      expect(pro(const ProfessionalCare.unspecified()), isEmpty);
+      expect(pro(const ProfessionalCare.forbidden()), [
+        CareSymbolKind.doNotDryClean,
+      ]);
+      // Forbidden wins over a solvent, except the one that is only water.
+      expect(
+        pro(
+          const ProfessionalCare(
+            solvent: CleaningSolvent.perchloroethylene,
+            doNotDryClean: true,
+          ),
         ),
+        [CareSymbolKind.doNotDryClean],
       );
       expect(
-        careSymbolsFor(pro(gentle: false)),
-        contains(CareSymbolKind.dryClean),
-      );
-      expect(
-        careSymbolsFor(pro(gentle: true)),
-        isNot(contains(CareSymbolKind.dryClean)),
+        pro(
+          const ProfessionalCare(
+            solvent: CleaningSolvent.wetClean,
+            doNotDryClean: true,
+          ),
+        ),
+        [CareSymbolKind.doNotDryClean, CareSymbolKind.wetClean],
       );
     });
 

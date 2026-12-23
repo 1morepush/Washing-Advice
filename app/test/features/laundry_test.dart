@@ -303,23 +303,16 @@ void main() {
       expect(find.text('Temperature'), findsOneWidget);
       final kinds = tester
           .widgetList<CareSymbol>(find.byType(CareSymbol))
-          .map((symbol) => symbol.kind);
+          .map((symbol) => symbol.kind.group);
       // Only wash and dry symbols belong here, not iron or dry-clean ones.
+      expect(kinds, isNotEmpty);
       expect(
         kinds,
         everyElement(
           isIn(const [
-            CareSymbolKind.wash30Gentle,
-            CareSymbolKind.wash30Mild,
-            CareSymbolKind.wash40,
-            CareSymbolKind.doNotBleach,
-            CareSymbolKind.tumbleDryNoHeat,
-            CareSymbolKind.tumbleDryLow,
-            CareSymbolKind.tumbleDryMedium,
-            CareSymbolKind.tumbleDryHigh,
-            CareSymbolKind.doNotTumbleDry,
-            CareSymbolKind.dryFlat,
-            CareSymbolKind.lineDry,
+            CareSymbolGroup.wash,
+            CareSymbolGroup.bleach,
+            CareSymbolGroup.dry,
           ]),
         ),
       );

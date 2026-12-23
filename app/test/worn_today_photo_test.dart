@@ -189,6 +189,28 @@ void main() {
       expect(moved!.lifecycle, LifecycleState.inLaundry);
     });
 
+    testWidgets('what it was for is logged, and survives undo', (tester) async {
+      setUpWith(
+        [
+          [_jumper(), _jeans()],
+        ],
+        [_navyJumper('jumper'), _blackJeans()],
+      );
+      await tester.runAsync(() => controller().start());
+      controller()
+        ..setOccasion(Occasion.work)
+        // Changing the ticks must not forget the answer.
+        ..toggle(1)
+        ..toggle(1);
+
+      await tester.runAsync(() => controller().confirm());
+      final worn = (await events.all()).whereType<ItemWorn>();
+      expect(worn.map((e) => e.occasion), ['work', 'work']);
+
+      await tester.runAsync(() => controller().undo());
+      expect(state().occasion, Occasion.work);
+    });
+
     testWidgets('an unticked match is not recorded', (tester) async {
       setUpWith(
         [

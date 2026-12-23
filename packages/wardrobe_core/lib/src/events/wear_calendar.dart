@@ -116,12 +116,19 @@ final class WornPiece {
 
 /// Everything worn on one day.
 final class WearDay {
-  const WearDay({required this.date, required this.pieces});
+  const WearDay({required this.date, required this.pieces, this.occasion});
 
   final CalendarDate date;
 
   /// Each garment once, in the order it was first logged that day.
   final List<WornPiece> pieces;
+
+  /// What the day's wears were logged for, as [ItemWorn.occasion] holds it.
+  ///
+  /// Null when nobody said, and null when they said two things: an office day
+  /// followed by the gym is not one occasion, and picking either would be
+  /// wrong about half the clothes.
+  final String? occasion;
 
   /// The pieces that can still be shown and opened.
   List<WornPiece> get present => [
@@ -183,8 +190,12 @@ final class WearCalendar {
     ]..sort((x, y) => x.occurredAt.compareTo(y.occurredAt));
 
     final grouped = <CalendarDate, Map<ItemId, _Tally>>{};
+    final noted = <CalendarDate, Set<String>>{};
     for (final wear in wears) {
       final date = CalendarDate.of(toLocal(wear.occurredAt));
+      if (wear.occasion case final String occasion) {
+        noted.putIfAbsent(date, () => {}).add(occasion);
+      }
       final tallies = grouped.putIfAbsent(date, () => {});
       final tally = tallies[wear.itemId];
       if (tally == null) {
@@ -198,6 +209,10 @@ final class WearCalendar {
       for (final MapEntry(key: date, value: tallies) in grouped.entries)
         date: WearDay(
           date: date,
+          occasion: switch (noted[date]) {
+            final names? when names.length == 1 => names.single,
+            _ => null,
+          },
           // Map iteration is insertion order, and insertion followed the sort
           // above, so this is already the order they were first logged in.
           pieces: [

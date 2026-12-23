@@ -244,15 +244,11 @@ class GarmentHero extends StatelessWidget {
     child: Hero(
       tag: 'garment-${id.value}',
       transitionOnUserGestures: true,
-      placeholderBuilder: tile == null
-          ? null
-          : (_, size, _) => SizedBox.fromSize(
-              size: size,
-              child: ColoredBox(color: tile!),
-            ),
+      placeholderBuilder: (_, size, child) =>
+          _Away(id: id, size: size, tile: tile, child: child),
       flightShuttleBuilder: (_, _, _, from, to) {
         final picture = _PictureInFlight.of(from);
-        return picture ?? (to.widget as Hero).child;
+        return _Flying(id: id, child: picture ?? (to.widget as Hero).child);
       },
       child: child,
     ),
@@ -344,5 +340,77 @@ class _PictureInFlightState extends State<_PictureInFlight> {
         ),
       ],
     ),
+  );
+}
+
+/// The garments whose pictures are in the air right now.
+final _inTheAir = ValueNotifier<Set<ItemId>>(const {});
+
+/// Marks a garment as in the air for exactly as long as its flight is drawn.
+class _Flying extends StatefulWidget {
+  const _Flying({required this.id, required this.child});
+
+  final ItemId id;
+  final Widget child;
+
+  @override
+  State<_Flying> createState() => _FlyingState();
+}
+
+class _FlyingState extends State<_Flying> {
+  // After the frame, both times: these run while widgets are being built, when
+  // nothing may ask for another to be rebuilt. One frame late shows nothing
+  // amiss, since a flight starts and ends exactly over the place it left.
+  void _afterFrame(Set<ItemId> Function() next) => WidgetsBinding.instance
+    ..addPostFrameCallback((_) => _inTheAir.value = next())
+    ..ensureVisualUpdate();
+
+  @override
+  void initState() {
+    super.initState();
+    _afterFrame(() => {..._inTheAir.value, widget.id});
+  }
+
+  @override
+  void dispose() {
+    final id = widget.id;
+    _afterFrame(() => {..._inTheAir.value}..remove(id));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// What stands in the picture's place, only while it is in the air.
+///
+/// A [Hero] keeps its stand-in after the page has opened, until a flight brings
+/// the picture home. Not every way back has one (a browser back does not), and
+/// a stand-in that trusted the flight to come left an empty tile in the
+/// wardrobe until the app was reopened. So with nothing in the air this is the
+/// picture itself.
+class _Away extends StatelessWidget {
+  const _Away({
+    required this.id,
+    required this.size,
+    required this.tile,
+    required this.child,
+  });
+
+  final ItemId id;
+  final Size size;
+  final Color? tile;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _inTheAir,
+    child: child,
+    builder: (_, flying, child) => flying.contains(id)
+        ? SizedBox.fromSize(
+            size: size,
+            child: tile == null ? null : ColoredBox(color: tile!),
+          )
+        : child!,
   );
 }

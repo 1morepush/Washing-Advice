@@ -375,7 +375,8 @@ Basket, where the washing is.
 Garments are shown by their pictures, and a picture is something to look at:
 tap one in a load, in a stage list or at the top of its page and it opens full
 screen, as photographed rather than as cut out. Pinch or double-tap to zoom,
-swipe for its other photos, and **Open garment** takes you to its page. Where a
+swipe for its other photos, pull it up or down to put it away, and **Open
+garment** takes you to its page. Where a
 tap already does something (an outfit's pieces open the garment, *What did you
 wear today?* picks it) a long-press enlarges instead.
 
@@ -1437,8 +1438,9 @@ A few decisions worth reading about:
 | 37 | Seasonal swap, outfit pictures, and when the washing will be dry | **Done** |
 | 38 | Undo for logged wears and laundry moves | **Done** |
 | 39 | Outfit ideas that learn occasions from what is worn, and judge pattern and texture; nearly every washing symbol drawn; Outfits opens on the outfit | **Done** |
+| 40 | Motion that answers a touch: a garment's picture travels to its page, photos flick and pull away, stage colours follow the finger; still under reduced motion | **Done** |
 
-Released as `0.45.0 — Old Habits Dry Hard`; the app's own **Settings → What's new**
+Released as `0.46.0 — Smooth as Silk`; the app's own **Settings → What's new**
 carries the full list, and `app/lib/features/settings/patch_notes.dart` records
 which version digit moves for what.
 

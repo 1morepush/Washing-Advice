@@ -32,6 +32,13 @@ import 'package:washing_advice/widgets/rinse_kit.dart';
 import '../support/fixtures.dart';
 import '../support/photos.dart';
 
+/// The viewer's own picture. The page it opened over stays drawn beneath it, so
+/// that pulling the picture away uncovers it.
+final _viewerImage = find.descendant(
+  of: find.byType(PhotoViewerScreen),
+  matching: find.byType(RawImage),
+);
+
 void main() {
   late MemoryImageStore store;
   late InMemoryWardrobeRepository repository;
@@ -129,9 +136,9 @@ void main() {
 
       expect(viewerClose(), findsOneWidget);
       expect(find.text('Open garment'), findsOneWidget);
-      expect(find.byType(RawImage), findsOneWidget);
+      expect(_viewerImage, findsOneWidget);
       // A screen of its own: it covers the bottom bar like the garment page.
-      expect(find.text('Outfits'), findsNothing);
+      expect(find.text('Outfits').hitTestable(), findsNothing);
     });
 
     testWidgets('close button, back and a tap on the black all return', (
@@ -256,7 +263,7 @@ void main() {
       await settleImages(tester);
 
       expect(viewerClose(), findsOneWidget);
-      expect(find.byType(RawImage), findsOneWidget);
+      expect(_viewerImage, findsOneWidget);
       expect(find.text('Open garment'), findsNothing);
     });
 

@@ -25,6 +25,7 @@ import 'saved_outfits.dart';
 import '../weather/weather_providers.dart';
 import 'stylist_section.dart';
 import 'weather_strip.dart';
+import '../../widgets/motion.dart';
 import '../history/undo.dart';
 
 /// The two views of "what to wear", in the order they are shown.
@@ -90,56 +91,59 @@ class OutfitsScreen extends ConsumerWidget {
                   // Pull to refresh re-reads the weather; the ideas are
                   // recomputed from it. Without a city there is nothing to
                   // refresh and the gesture is a harmless no-op.
-                  child: RefreshIndicator(
-                    onRefresh: () async {
-                      refreshWeather(ref);
-                      await ref.read(forecastProvider.future);
-                    },
-                    child: ListView(
-                      // Always scrollable so the gesture works on a short list.
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                      children: [
-                        WeatherStrip(reasons: shared),
-                        const SourceHeader(OutfitSource.wardrobe),
-                        ...suggestions.when(
-                          loading: () => const [
-                            SectionNote(
-                              icon: Icons.style_outlined,
-                              busy: true,
-                              title: 'Putting outfits together…',
-                            ),
-                          ],
-                          error: (error, _) => [
-                            SectionNote(
-                              icon: Icons.error_outline,
-                              title: 'Could not suggest an outfit',
-                              detail:
-                                  'Something went wrong reading your wardrobe. '
-                                  'It is still on this device — try again, and '
-                                  'if it keeps happening the detail below is '
-                                  'what to report.',
-                              technical: '$error',
-                            ),
-                          ],
-                          data: (list) => list.isEmpty
-                              ? [_Empty(occasion: request.occasion)]
-                              : [
-                                  for (final suggestion in list)
-                                    _SuggestionCard(
-                                      suggestion: suggestion,
-                                      occasion: request.occasion,
-                                      alreadySaid: shared,
-                                    ),
-                                ],
-                        ),
-                        // After the outfits, not before them: worth knowing,
-                        // but not worth pushing the first outfit off a phone.
-                        const WeatherGaps(),
-                        const SourceCaption(OutfitSource.wardrobe),
-                        const SizedBox(height: 16),
-                        const StylistSection(),
-                      ],
+                  child: Arrive(
+                    trigger: (request, ref.watch(ignoreWeatherProvider)),
+                    child: RefreshIndicator(
+                      onRefresh: () async {
+                        refreshWeather(ref);
+                        await ref.read(forecastProvider.future);
+                      },
+                      child: ListView(
+                        // Always scrollable so the gesture works on a short list.
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                        children: [
+                          WeatherStrip(reasons: shared),
+                          const SourceHeader(OutfitSource.wardrobe),
+                          ...suggestions.when(
+                            loading: () => const [
+                              SectionNote(
+                                icon: Icons.style_outlined,
+                                busy: true,
+                                title: 'Putting outfits together…',
+                              ),
+                            ],
+                            error: (error, _) => [
+                              SectionNote(
+                                icon: Icons.error_outline,
+                                title: 'Could not suggest an outfit',
+                                detail:
+                                    'Something went wrong reading your wardrobe. '
+                                    'It is still on this device — try again, and '
+                                    'if it keeps happening the detail below is '
+                                    'what to report.',
+                                technical: '$error',
+                              ),
+                            ],
+                            data: (list) => list.isEmpty
+                                ? [_Empty(occasion: request.occasion)]
+                                : [
+                                    for (final suggestion in list)
+                                      _SuggestionCard(
+                                        suggestion: suggestion,
+                                        occasion: request.occasion,
+                                        alreadySaid: shared,
+                                      ),
+                                  ],
+                          ),
+                          // After the outfits, not before them: worth knowing,
+                          // but not worth pushing the first outfit off a phone.
+                          const WeatherGaps(),
+                          const SourceCaption(OutfitSource.wardrobe),
+                          const SizedBox(height: 16),
+                          const StylistSection(),
+                        ],
+                      ),
                     ),
                   ),
                 ),

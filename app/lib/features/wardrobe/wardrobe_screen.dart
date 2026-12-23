@@ -10,6 +10,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../widgets/motion.dart';
 import '../laundry/laundry_controller.dart';
 import 'filter_sheet.dart';
 import 'wardrobe_notice.dart';
@@ -152,7 +153,15 @@ class WardrobeScreen extends ConsumerWidget {
                 allPackedAway: allPackedAway,
                 ref: ref,
               )
-            : _ItemList(items: list),
+            : Arrive(
+                // What is being shown, not the clothes themselves: a garment
+                // saved or washed should not make the whole wardrobe blink.
+                trigger: (
+                  ref.watch(wardrobeQueryProvider),
+                  ref.watch(wardrobeViewProvider),
+                ),
+                child: _ItemList(items: list),
+              ),
       ),
     );
   }

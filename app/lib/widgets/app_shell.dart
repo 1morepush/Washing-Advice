@@ -24,6 +24,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/wardrobe/wardrobe_screen.dart'
     show wardrobeSelectionProvider;
+import 'motion.dart';
 import 'rinse_kit.dart';
 
 /// One place on the bar, in the order they appear.
@@ -82,7 +83,9 @@ class AppShell extends ConsumerWidget {
         if (!didPop) shell.goBranch(0);
       },
       child: Scaffold(
-        body: shell,
+        // Swapping the places outright gave no sign of having moved. The slide
+        // follows the bar: from the right for a place further along it.
+        body: _Place(index: index, child: shell),
         bottomNavigationBar: selecting || typing
             ? null
             : RinseNavBar(
@@ -114,4 +117,32 @@ class AppShell extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Brings a place in from the side of the bar it is on.
+class _Place extends StatefulWidget {
+  const _Place({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_Place> createState() => _PlaceState();
+}
+
+class _PlaceState extends State<_Place> {
+  double _side = 1;
+
+  @override
+  void didUpdateWidget(_Place old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) _side = widget.index > old.index ? 1 : -1;
+  }
+
+  @override
+  Widget build(BuildContext context) => Arrive(
+    trigger: widget.index,
+    from: Offset(0.04 * _side, 0),
+    child: widget.child,
+  );
 }

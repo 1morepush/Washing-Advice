@@ -1,0 +1,348 @@
+/// How the app moves.
+///
+/// Motion here answers a touch or says where something went; none of it is
+/// decoration that has to be waited for. So it is short, it never blocks a
+/// tap, and all of it is gone when the phone asks for reduced motion.
+///
+///  * [Pressable] — a tile or card gives a little under the finger.
+///  * [Arrive] — content that has just been swapped fades and slides in.
+///  * [GarmentHero] — a garment's picture travels from the wardrobe to its page.
+///  * [BrowserBack] and [CalmCupertinoTransitions] — no second slide after the
+///    browser has already played its own.
+library;
+
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderImage;
+import 'package:wardrobe_core/wardrobe_core.dart';
+
+/// [duration], or nothing under reduced motion.
+Duration motion(BuildContext context, Duration duration) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+
+/// A state change under the finger: a ring, a dot, a press.
+const quick = Duration(milliseconds: 140);
+
+/// A change of content.
+const arrival = Duration(milliseconds: 240);
+
+/// Shrinks its child slightly while a finger is down on it.
+///
+/// Watches the pointer without claiming it, so whatever the child does with a
+/// tap, a long-press or a scroll is unchanged. Lets go as soon as the finger
+/// travels, because by then it is a scroll and not a press.
+class Pressable extends StatefulWidget {
+  const Pressable({required this.child, this.enabled = true, super.key});
+
+  final Widget child;
+
+  /// False for a card that does nothing when tapped: giving under the finger
+  /// is a promise that something will happen.
+  final bool enabled;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  static const _slop = 10.0;
+
+  Offset? _downAt;
+
+  void _release([Object? _]) {
+    // Still told about a finger after its card has gone: a long-press that
+    // turns the wardrobe into a selection rebuilds it mid-press.
+    if (mounted && _downAt != null) setState(() => _downAt = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return Listener(
+      onPointerDown: (event) => setState(() => _downAt = event.position),
+      onPointerMove: (event) {
+        final from = _downAt;
+        if (from != null && (event.position - from).distance > _slop) {
+          _release();
+        }
+      },
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: AnimatedScale(
+        scale: _downAt != null && !MediaQuery.disableAnimationsOf(context)
+            ? 0.965
+            : 1,
+        duration: quick,
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Fades [child] in, with a small slide, each time [trigger] changes.
+///
+/// The child is the same widget throughout, never an old copy beside a new one,
+/// so its scroll position and state are untouched. Nothing plays the first
+/// time: a screen that is opening already has a transition of its own.
+class Arrive extends StatefulWidget {
+  const Arrive({
+    required this.trigger,
+    required this.child,
+    this.from = const Offset(0, 0.015),
+    super.key,
+  });
+
+  final Object? trigger;
+
+  /// Where it slides from, as a fraction of its size.
+  final Offset from;
+  final Widget child;
+
+  @override
+  State<Arrive> createState() => _ArriveState();
+}
+
+class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: arrival,
+    value: 1,
+  );
+  late final Animation<double> _eased = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  void didUpdateWidget(Arrive old) {
+    super.didUpdateWidget(old);
+    if (old.trigger == widget.trigger) return;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    // Not from nothing: a place opened for the first time takes a moment to
+    // build, and that moment would be spent on an empty screen.
+    opacity: _eased.drive(Tween(begin: 0.3, end: 1)),
+    child: SlideTransition(
+      position: _eased.drive(Tween(begin: widget.from, end: Offset.zero)),
+      child: widget.child,
+    ),
+  );
+}
+
+/// Whether the screen is changing because the *browser* went back.
+///
+/// Swiping from the edge in Safari, or in the app saved to an iPhone's home
+/// screen, is the browser's own gesture: it slides its picture of the page
+/// away under the finger, and only then tells the app. Playing the app's
+/// transition as well shows the same page leaving twice.
+///
+/// True from the moment the browser reports it until any transition it started
+/// would have finished. Registered by the app before the router, so it has
+/// heard by the time the router acts.
+class BrowserBack extends ValueNotifier<bool> with WidgetsBindingObserver {
+  BrowserBack._() : super(false);
+
+  static final BrowserBack instance = BrowserBack._();
+
+  static const _settles = Duration(milliseconds: 700);
+  Timer? _timer;
+
+  void attach() => WidgetsBinding.instance.addObserver(this);
+
+  void detach() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    value = false;
+  }
+
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) {
+    value = true;
+    _timer?.cancel();
+    _timer = Timer(_settles, () => value = false);
+    // Heard, not handled: the router still has to act on it.
+    return Future.value(false);
+  }
+}
+
+/// The iPhone's page slide, except on a page the browser has already slid away.
+///
+/// Only the leaving direction is dropped, so opening a page, the app's own Back
+/// arrow and the drag from the edge in an installed native build all move as
+/// they always did.
+class CalmCupertinoTransitions extends CupertinoPageTransitionsBuilder {
+  const CalmCupertinoTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final slidAlready = BrowserBack.instance.value;
+    Animation<double> calm(Animation<double> of) =>
+        slidAlready && of.status == AnimationStatus.reverse
+        ? kAlwaysDismissedAnimation
+        : of;
+    return super.buildTransitions(
+      route,
+      context,
+      calm(animation),
+      calm(secondaryAnimation),
+      child,
+    );
+  }
+}
+
+/// A garment's picture, which travels between the wardrobe and its page.
+///
+/// Off in a place that is not on screen: the bottom bar keeps every place
+/// alive, and opening a garment from Laundry would otherwise fly its picture in
+/// from a wardrobe nobody is looking at. Off after a browser back too, where
+/// the page has already gone.
+class GarmentHero extends StatelessWidget {
+  const GarmentHero({
+    required this.id,
+    required this.child,
+    this.tile,
+    super.key,
+  });
+
+  final ItemId id;
+
+  /// Left in the picture's place while it is away, so a tile in the grid stays
+  /// a tile. Null leaves the place empty.
+  final Color? tile;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: BrowserBack.instance,
+    builder: (context, browserBack, child) => HeroMode(
+      enabled:
+          !browserBack &&
+          TickerMode.valuesOf(context).enabled &&
+          !MediaQuery.disableAnimationsOf(context),
+      child: child!,
+    ),
+    child: Hero(
+      tag: 'garment-${id.value}',
+      transitionOnUserGestures: true,
+      placeholderBuilder: tile == null
+          ? null
+          : (_, size, _) => SizedBox.fromSize(
+              size: size,
+              child: ColoredBox(color: tile!),
+            ),
+      flightShuttleBuilder: (_, _, _, from, to) {
+        final picture = _PictureInFlight.of(from);
+        return picture ?? (to.widget as Hero).child;
+      },
+      child: child,
+    ),
+  );
+}
+
+/// The picture already on screen, carried across as it is.
+///
+/// Building the thumbnail afresh for the flight would decode the photograph
+/// again at every size on the way, and show the drawn stand-in for the garment
+/// until that was done: the clothes would change shape in mid-air.
+class _PictureInFlight extends StatefulWidget {
+  const _PictureInFlight({
+    required this.image,
+    required this.fit,
+    required this.place,
+  });
+
+  final ui.Image image;
+  final BoxFit? fit;
+
+  /// Where the picture sits in its tile, as fractions of the tile.
+  final Rect place;
+
+  /// Null when the garment has no photograph on screen, only its drawing.
+  static Widget? of(BuildContext hero) {
+    RenderImage? found;
+    void look(RenderObject object) {
+      if (found != null) return;
+      if (object is RenderImage && object.image != null) {
+        found = object;
+      } else {
+        object.visitChildren(look);
+      }
+    }
+
+    final tile = hero.findRenderObject();
+    if (tile is! RenderBox || !tile.hasSize || tile.size.isEmpty) return null;
+    look(tile);
+    final picture = found;
+    if (picture == null) return null;
+    final at = MatrixUtils.transformRect(
+      picture.getTransformTo(tile),
+      Offset.zero & picture.size,
+    );
+    return _PictureInFlight(
+      image: picture.image!.clone(),
+      fit: picture.fit,
+      place: Rect.fromLTWH(
+        at.left / tile.size.width,
+        at.top / tile.size.height,
+        at.width / tile.size.width,
+        at.height / tile.size.height,
+      ),
+    );
+  }
+
+  @override
+  State<_PictureInFlight> createState() => _PictureInFlightState();
+}
+
+class _PictureInFlightState extends State<_PictureInFlight> {
+  @override
+  void didUpdateWidget(_PictureInFlight old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.image, widget.image)) old.image.dispose();
+  }
+
+  @override
+  void dispose() {
+    widget.image.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Stack(
+      children: [
+        Positioned(
+          left: widget.place.left * box.maxWidth,
+          top: widget.place.top * box.maxHeight,
+          width: widget.place.width * box.maxWidth,
+          height: widget.place.height * box.maxHeight,
+          child: RawImage(
+            image: widget.image,
+            fit: widget.fit,
+            filterQuality: FilterQuality.medium,
+          ),
+        ),
+      ],
+    ),
+  );
+}

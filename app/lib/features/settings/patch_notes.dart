@@ -102,6 +102,29 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.46.0',
+    name: 'Smooth as Silk',
+    date: DateTime.utc(2026, 12, 23),
+    headline: 'The app moves when you touch it, and swipes do as they are told',
+    changes: [
+      'Pull a full-screen photo up or down to put it away. Let go early and it '
+          'springs back.',
+      'A quick flick between photos always turns the page. The fastest ones '
+          'used to be ignored, here and in Sell.',
+      'Swiping between photos no longer catches halfway.',
+      'Swiping back from the edge of an iPhone screen shows the page leaving '
+          'once. The app used to play its own slide after the browser\'s.',
+      'Open a garment from the wardrobe and its picture travels to its page, '
+          'and home again when you go back.',
+      'Basket, Washing and Drying change colour along with your finger as you '
+          'swipe between them.',
+      'Cards give a little when pressed, the ring around a picked garment '
+          'draws itself in, and changing place or filter slides the new page '
+          'in.',
+      'All of it stays still if your phone is set to reduce motion.',
+    ],
+  ),
+  Release(
     version: '0.45.0',
     name: 'Old Habits Dry Hard',
     date: DateTime.utc(2026, 12, 23),

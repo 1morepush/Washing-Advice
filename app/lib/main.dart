@@ -28,6 +28,7 @@ import 'data/notifications/local_nudges.dart';
 import 'data/notifications/nudges.dart';
 import 'features/laundry/evening_nudge.dart';
 import 'features/sell/listing_controller.dart';
+import 'widgets/motion.dart';
 import 'widgets/screen_insets_scope.dart';
 
 Future<void> main() async {
@@ -215,6 +216,8 @@ class _WashingAdviceAppState extends ConsumerState<WashingAdviceApp> {
   @override
   void initState() {
     super.initState();
+    // Before the router starts listening, which it does when it is first built.
+    BrowserBack.instance.attach();
     // A reminder tapped while the app is running, or in the background, goes
     // to the screen it was for. A tap on a closed app is handled before this
     // widget exists, through `initialLocation`.
@@ -223,6 +226,7 @@ class _WashingAdviceAppState extends ConsumerState<WashingAdviceApp> {
 
   @override
   void dispose() {
+    BrowserBack.instance.detach();
     _taps?.cancel();
     _router.dispose();
     super.dispose();

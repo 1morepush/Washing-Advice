@@ -139,6 +139,8 @@ class _LaundryScreenState extends ConsumerState<LaundryScreen>
                     color: stages.colorOf(pile.stage)!,
                     onColor: stages.onColorOf(pile.stage)!,
                     selected: _tabs.animation!.value.round() == index,
+                    openness: (1 - (_tabs.animation!.value - index).abs())
+                        .clamp(0.0, 1.0),
                     compact: !large && MediaQuery.sizeOf(context).width < 400,
                     intrinsic: intrinsic,
                     onTap: () => _tabs.animateTo(index),

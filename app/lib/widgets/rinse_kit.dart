@@ -20,6 +20,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'motion.dart';
 
 /// A card: [RinseShape.cardRadius] corners, a soft shadow in Light, a fill in
 /// Dark and a hairline in AMOLED — all of it from the theme's `Card`.
@@ -42,11 +43,14 @@ class RinseCard extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: color,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(padding: padding, child: child),
+  Widget build(BuildContext context) => Pressable(
+    enabled: onTap != null,
+    child: Card(
+      color: color,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
+      ),
     ),
   );
 }
@@ -143,9 +147,9 @@ class GarmentWell extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
+      child: AnimatedContainer(
+        duration: motion(context, quick),
+        foregroundDecoration: BoxDecoration(
           borderRadius: radius,
           border: selected
               ? Border.all(
@@ -209,6 +213,7 @@ class StagePill extends StatelessWidget {
     this.onTap,
     this.compact = false,
     this.intrinsic = false,
+    this.openness,
     super.key,
   });
 
@@ -227,6 +232,10 @@ class StagePill extends StatelessWidget {
   final Color color;
   final Color onColor;
   final bool selected;
+
+  /// How far open the stage is, 0 to 1, while a swipe is between two of them,
+  /// so the colour moves with the finger. Null follows [selected].
+  final double? openness;
   final VoidCallback? onTap;
 
   Widget _maybeFlexible({required Widget child}) =>
@@ -235,7 +244,10 @@ class StagePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fg = selected ? onColor : scheme.onSurface;
+    final open = openness ?? (selected ? 1.0 : 0.0);
+    // The ink turns over in the middle rather than blending: halfway between
+    // dark and light is a grey that reads on neither pill.
+    final fg = open >= 0.5 ? onColor : scheme.onSurface;
     final style = Theme.of(
       context,
     ).textTheme.labelLarge?.copyWith(color: fg, fontWeight: FontWeight.w800);
@@ -244,7 +256,7 @@ class StagePill extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? color : scheme.surfaceContainerHighest,
+        color: Color.lerp(scheme.surfaceContainerHighest, color, open),
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -265,7 +277,7 @@ class StagePill extends StatelessWidget {
                     height: 8,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: selected ? onColor : color,
+                      color: open >= 0.5 ? onColor : color,
                     ),
                   ),
                   SizedBox(width: compact ? 4 : 6),

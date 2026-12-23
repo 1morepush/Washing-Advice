@@ -39,6 +39,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
+import '../widgets/motion.dart';
+
 /// The typeface, bundled under `assets/fonts` for every platform (nothing is
 /// fetched at run time). Weights 400, 600, 700 and 800 are shipped; anything
 /// else is drawn from the nearest.
@@ -364,6 +366,12 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: scheme.surface,
       canvasColor: scheme.surface,
       extensions: [shape, p.stages],
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          ...const PageTransitionsTheme().builders,
+          TargetPlatform.iOS: const CalmCupertinoTransitions(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,

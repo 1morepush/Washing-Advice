@@ -10,6 +10,9 @@
 //   npx http-server build/demo -p 8910 --silent &
 //   node tool/screenshots.mjs
 //
+// `ONLY=light`, `dark` or `more` takes one part of the set. The three do not
+// depend on each other, so they can be run at the same time.
+//
 // Chromium comes from the image; `playwright install` is neither needed nor
 // wanted here.
 
@@ -33,7 +36,7 @@ const VIEWPORT = { width: 420, height: 900 };
 await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+  executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium',
   args: ['--no-sandbox'],
 });
 
@@ -108,7 +111,8 @@ async function toggleView(page, { from, to }) {
   await page.waitForTimeout(1200);
 }
 
-for (const theme of ['light', 'dark']) {
+/** A fresh phone on the wardrobe, with its text made clickable. */
+async function openApp(theme) {
   const context = await browser.newContext({
     viewport: VIEWPORT,
     deviceScaleFactor: 2,
@@ -132,8 +136,20 @@ for (const theme of ['light', 'dark']) {
     if (button) button.click();
   });
   await page.waitForTimeout(800);
+  return { context, page };
+}
+
+const wants = (part) => !process.env.ONLY || process.env.ONLY === part;
+
+for (const theme of ['light', 'dark'].filter(wants)) {
+  const { context, page } = await openApp(theme);
 
   await expectBar(page);
+  // The reminder to back up and, behind it, the offer to redo old cutouts, put
+  // off the way anyone would, so the picture is of the wardrobe and not mostly
+  // of a notice.
+  await tapText(page, 'Later');
+  await tapText(page, 'No thanks');
   await shot(page, `wardrobe-${theme}`);
 
   // The list view, reached through the toggle. Both are worth showing: the
@@ -291,12 +307,6 @@ for (const theme of ['light', 'dark']) {
     await ready(page);
     await shot(page, 'calendar-day');
 
-    // What has not been worn in a year. The demo has two such garments, which
-    // is also what puts the line on the Sell tab below.
-    await page.goto(`${BASE}/#/sell/unworn`, { waitUntil: 'load' });
-    await ready(page);
-    await shot(page, 'not-worn-in-a-year');
-
     // Selling, by address as the screens above are. The demo seeds three
     // listings, one in each state, so the tab shows a draft with its price and
     // what Depop's fee leaves, one that has sat long enough to be nudged, and a
@@ -324,6 +334,63 @@ for (const theme of ['light', 'dark']) {
   await page.goto(`${BASE}/#/insights`, { waitUntil: 'load' });
   await ready(page);
   await shot(page, `insights-${theme}`);
+
+  await context.close();
+}
+
+// What lives under More, and the screens that only show something once you have
+// used them. A session of its own, because it starts a load, plans two days and
+// changes the app's colour, and none of that may leak into the pictures above.
+if (wants('more')) {
+  const { context, page } = await openApp('light');
+  const open = async (route) => {
+    await page.goto(`${BASE}/#${route}`, { waitUntil: 'load' });
+    await ready(page);
+  };
+
+  await open('/more');
+  await shot(page, 'more');
+
+  await open('/buy');
+  await tapText(page, 'Take a photo');
+  await page.waitForTimeout(2500);
+  await shot(page, 'should-i-buy');
+
+  // Two days given an outfit, so the week shows one planned and one still open.
+  await open('/plan');
+  for (const outfit of ['Office', 'Weekend']) {
+    await page.getByRole('button', { name: 'Choose' }).first().click();
+    await page.waitForTimeout(1200);
+    await tapText(page, outfit);
+  }
+  await shot(page, 'plan-the-week');
+
+  await open('/repairs');
+  await tapText(page, 'How to fix it');
+  await shot(page, 'repairs');
+
+  await open('/year');
+  await shot(page, 'year-in-review');
+
+  // A load started from the Basket, then the stage it went to, with its timer.
+  await open('/laundry');
+  // Below the fold, and a list builds a row only once it is nearly on screen.
+  await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height / 2);
+  for (let i = 0; i < 6; i++) {
+    if ((await page.getByRole('button', { name: 'Start this load' }).count()) > 0) break;
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(500);
+  }
+  await tapText(page, 'Start this load');
+  await page.waitForTimeout(1200);
+  await tapText(page, 'Washing');
+  await shot(page, 'wash-timer');
+
+  // The same wardrobe in another colour. Last, because it is remembered.
+  await open('/settings');
+  await tapText(page, 'Purple');
+  await tapText(page, 'Square');
+  await shot(page, 'your-own-look');
 
   await context.close();
 }

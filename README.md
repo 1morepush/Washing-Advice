@@ -30,6 +30,10 @@ which cycle to select on *your* machine.
 - **Say what you wore, in three taps.** At the front door, tired: tap what you
   had on and it is logged and put in the basket, no photo. An optional evening
   reminder opens that screen for you.
+- **Plan ahead.** An outfit on each day of the week with its weather, and what
+  to wash in time for it. Start a load and the app says when it will be done.
+- **In a shop? Ask whether to buy it.** Whether you own one like it, how many
+  outfits it would make, and how fussy it is to wash.
 - **Ask it anything.** "Can this go in the dryer?" answered against your own
   wardrobe, with a label reading kept apart from a guess.
 - **Sell what you no longer wear.** Photograph it, or pick a garment you own,
@@ -67,6 +71,14 @@ It runs with no API key and no account. [Jump to running it](#running-it).
 | Sell | A listing | What you wore | One day of it |
 |---|---|---|---|
 | ![Sell](app/docs/screenshots/sell.png) | ![Listing editor](app/docs/screenshots/listing-editor.png) | ![Calendar](app/docs/screenshots/calendar.png) | ![A day in the calendar](app/docs/screenshots/calendar-day.png) |
+
+| When the wash is done | Should I buy this? | Plan the week | Repairs |
+|---|---|---|---|
+| ![Wash timer](app/docs/screenshots/wash-timer.png) | ![Should I buy this?](app/docs/screenshots/should-i-buy.png) | ![Plan the week](app/docs/screenshots/plan-the-week.png) | ![Repairs](app/docs/screenshots/repairs.png) |
+
+| Year in review | Your own colour and corners | Everything under More | Add a garment |
+|---|---|---|---|
+| ![Year in review](app/docs/screenshots/year-in-review.png) | ![Appearance settings in purple](app/docs/screenshots/your-own-look.png) | ![More](app/docs/screenshots/more.png) | ![Photograph a garment](app/docs/screenshots/scan-capture.png) |
 
 These are captures of the real app — a web build of `app/lib/main_demo.dart`,
 which is the shipping code with storage, the camera and the backend

@@ -353,7 +353,7 @@ class _NewRow extends StatelessWidget {
                 image: picture,
                 size: 56,
                 fit: BoxFit.contain,
-                garmentRgb: scan.colors.value.colors.firstOrNull?.rgb,
+                cutout: true,
               ),
               const SizedBox(width: 12),
             ],

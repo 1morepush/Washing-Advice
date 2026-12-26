@@ -18,7 +18,6 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
-import '../../widgets/item_thumbnail.dart';
 import '../../widgets/status_message.dart';
 import '../laundry/laundry_controller.dart';
 import 'condition_sheet.dart';
@@ -31,9 +30,7 @@ import '../history/undo.dart';
 /// page's ink or its ground, whichever has more contrast with that tile.
 (Color, Color) _bar(BuildContext context, WardrobeItem? item) {
   final scheme = Theme.of(context).colorScheme;
-  final tile = item == null
-      ? context.rinse.well
-      : ItemThumbnail.tileFor(context, item, floor: heroFloor);
+  final tile = item == null ? context.rinse.well : context.rinse.garmentTile;
   double ratio(Color a, Color b) {
     final x = a.computeLuminance(), y = b.computeLuminance();
     return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);

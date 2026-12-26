@@ -1,6 +1,6 @@
 /// A cutout made in the browser: `web/cutout/cutout.js` decodes the
 /// photograph, runs the model and encodes the PNG; the maths between is
-/// [refineCutout].
+/// [cutOut].
 library;
 
 import 'dart:async';
@@ -69,14 +69,13 @@ class PlatformOnDeviceCutter implements OnDeviceCutter {
       if (bridge == null || !bridge.supported) return null;
 
       final decoded = await bridge.decode(imageBytes.toJS, 768, _side).toDart;
-      final input = modelInput(decoded.small.toDart, _side);
-      final output = await bridge.infer(input.toJS, _side).toDart;
-
-      final cutout = refineCutout(
+      final cutout = await cutOut(
         rgba: decoded.rgba.toDart,
         width: decoded.width,
         height: decoded.height,
-        modelOutput: output.toDart,
+        small: decoded.small.toDart,
+        infer: (input) async =>
+            (await bridge.infer(input.toJS, _side).toDart).toDart,
         side: _side,
       );
       if (cutout == null || !cutout.isPlausible) return null;

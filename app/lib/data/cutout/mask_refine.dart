@@ -9,7 +9,9 @@
 /// 2. **Tidy**: keep the regions that matter (any at least a tenth the size of
 ///    the biggest, so a pair of socks stays two socks), drop specks, and fill
 ///    small holes (a button the model saw through).
-/// 3. **Render**: erode the outline a pixel, rebuild the edge band's colour
+/// 3. **Off the board** (`board.dart`): look again at only what was found, and
+///    drop any patch of background left inside it.
+/// 4. **Render**: erode the outline a pixel, rebuild the edge band's colour
 ///    from the garment's interior so no pale fringe survives on a dark tile,
 ///    and feather the alpha lightly.
 ///
@@ -22,6 +24,8 @@ library;
 
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'board.dart';
 
 /// Guided-filter window as a fraction of the longer edge, and its regulariser.
 const double _guideRadiusFraction = 0.012;
@@ -373,10 +377,59 @@ RefinedCutout renderCutout(
   );
 }
 
-/// Every step after the model: from the photograph at its cutout size and
-/// the model's raw 320×320 answer to the finished cutout, or null when there
-/// is no subject to cut out.
-RefinedCutout? refineCutout({
+/// Asks the model about a photograph: its [modelInput] in, its raw answer out.
+typedef Infer = Future<Float32List> Function(Float32List input);
+
+/// The finished cutout of the photograph [rgba], given its picture at the
+/// model's size in [small], or null when there is no subject to cut out.
+///
+/// Usually asks the model twice: once about the photograph and once about the
+/// part of it the first answer covers (see `board.dart`).
+Future<RefinedCutout?> cutOut({
+  required Uint8List rgba,
+  required int width,
+  required int height,
+  required Uint8List small,
+  required Infer infer,
+  int side = 320,
+}) async {
+  var mask = subjectMask(
+    rgba: rgba,
+    width: width,
+    height: height,
+    modelOutput: await infer(modelInput(small, side)),
+    side: side,
+  );
+  if (mask == null) return null;
+
+  if (secondLookBox(mask, width, height) case final box?) {
+    final across = box.right - box.left, down = box.bottom - box.top;
+    final closer = cropRgba(rgba, width, box);
+    final found = subjectMask(
+      rgba: closer,
+      width: across,
+      height: down,
+      modelOutput: await infer(
+        modelInput(resizeRgba(closer, across, down, side, side), side),
+      ),
+      side: side,
+    );
+    if (found != null) {
+      final second = placeSecondLook(mask, found, box, width);
+      if (acceptSecondLook(rgba, mask, second, width, height)) mask = second;
+    }
+  }
+  return renderCutout(
+    rgba,
+    withoutGaps(rgba, mask, width, height),
+    width,
+    height,
+  );
+}
+
+/// The garment in the photograph [rgba] by the model's raw 320×320 answer
+/// about it, or null when there is no subject.
+Uint8List? subjectMask({
   required Uint8List rgba,
   required int width,
   required int height,
@@ -387,9 +440,7 @@ RefinedCutout? refineCutout({
   if (normalised == null) return null;
   final soft = upscaleMask(normalised, side, width, height);
   final mask = guidedMask(luminance(rgba, width, height), soft, width, height);
-  final tidy = tidyMask(mask, width, height);
-  if (tidy == null) return null;
-  return renderCutout(rgba, tidy, width, height);
+  return tidyMask(mask, width, height);
 }
 
 /// The model's input: [rgba] at side×side, scaled to 0..1 and normalised by

@@ -178,10 +178,10 @@ void main() {
       expect(input[2], closeTo((128 / 255 - 0.406) / 0.225, 1e-5));
     });
 
-    test('refineCutout finds no subject in an indecisive answer', () {
+    test('subjectMask finds no subject in an indecisive answer', () {
       final rgba = Uint8List(8 * 8 * 4);
       expect(
-        refineCutout(
+        subjectMask(
           rgba: rgba,
           width: 8,
           height: 8,

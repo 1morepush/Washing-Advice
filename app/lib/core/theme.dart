@@ -16,7 +16,8 @@
 /// | bg                     | `surface` (scaffold, app bar), `surfaceDim`      |
 /// | card                   | `surfaceContainerLowest` and `surfaceContainerLow` (`Card`'s default fill) |
 /// | surface2               | `surfaceContainer`, `High` and `Highest` (inputs, segmented buttons, tonal fills) |
-/// | well                   | [RinseShape.well] (garment tile background)      |
+/// | well                   | [RinseShape.well] (soft inner squares)           |
+/// | garment tile           | [RinseShape.garmentTile] (behind every garment)  |
 /// | ink                    | `onSurface`                                      |
 /// | muted                  | `onSurfaceVariant`, `outline`, `secondary`       |
 /// | line                   | `outlineVariant` (dividers, ghost buttons)       |
@@ -58,6 +59,7 @@ class _Palette {
     required this.card,
     required this.surface2,
     required this.well,
+    required this.garmentTile,
     required this.ink,
     required this.muted,
     required this.line,
@@ -88,7 +90,7 @@ class _Palette {
   final Accent hue;
 
   final Brightness brightness;
-  final Color bg, card, surface2, well;
+  final Color bg, card, surface2, well, garmentTile;
   final Color ink, muted, line, lineSoft;
   final Color accent, onAccent, accentSoft, navIcon;
   final Color basket, onBasket, wash, onWash, dry, onDry;
@@ -162,6 +164,7 @@ class _Palette {
       card: card,
       surface2: surface2,
       well: well,
+      garmentTile: garmentTile,
       ink: ink,
       muted: muted,
       line: line,
@@ -193,6 +196,7 @@ class _Palette {
     cardRadius: 22,
     tileRadius: 16,
     well: well,
+    garmentTile: garmentTile,
     lineSoft: lineSoft,
     garmentEdge: garmentEdge,
     cardShadow: cardShadow,
@@ -228,6 +232,7 @@ const _lightPalette = _Palette(
   card: Color(0xFFFFFFFF),
   surface2: Color(0xFFE2ECF4),
   well: Color(0xFFE5EEF5),
+  garmentTile: Color(0xFFB4BCC4),
   ink: Color(0xFF0F2236),
   muted: Color(0xFF5A6B7C),
   line: Color(0xFFD3DEE8),
@@ -264,6 +269,7 @@ const _darkPalette = _Palette(
   card: Color(0xFF132230),
   surface2: Color(0xFF1A2D3F),
   well: Color(0xFF182A3B),
+  garmentTile: Color(0xFF525B65),
   ink: Color(0xFFE5EEF6),
   muted: Color(0xFF93A7BA),
   line: Color(0xFF26394C),
@@ -295,6 +301,7 @@ const _amoledPalette = _Palette(
   card: _black,
   surface2: Color(0xFF0B131B),
   well: Color(0xFF0D1620),
+  garmentTile: Color(0xFF525B65),
   ink: Color(0xFFDCE7F1),
   muted: Color(0xFF8597A9),
   line: Color(0xFF1D2A37),
@@ -772,6 +779,7 @@ class RinseShape extends ThemeExtension<RinseShape> {
     required this.cardRadius,
     required this.tileRadius,
     required this.well,
+    required this.garmentTile,
     required this.lineSoft,
     required this.garmentEdge,
     required this.cardShadow,
@@ -785,8 +793,17 @@ class RinseShape extends ThemeExtension<RinseShape> {
   /// Tiles, wells, inner panels, inputs: 16. Buttons and chips are pills.
   final double tileRadius;
 
-  /// The background of a garment tile or a hero behind a garment.
+  /// The background of a soft inner square: an icon's, a price's, a track's.
   final Color well;
+
+  /// The one grey every garment is shown on, whatever colour it is.
+  ///
+  /// A cutout is transparent, so its ground decides whether it can be seen.
+  /// This is a middle grey because it is the only kind that shows a black sock
+  /// and a white shirt both (1.5:1 or more against either, held by
+  /// `item_thumbnail_test.dart`). A ground worked out per garment showed each
+  /// one a little better and made the wardrobe a patchwork.
+  final Color garmentTile;
 
   /// A hairline between rows inside a card.
   final Color lineSoft;
@@ -831,6 +848,7 @@ class RinseShape extends ThemeExtension<RinseShape> {
     double? cardRadius,
     double? tileRadius,
     Color? well,
+    Color? garmentTile,
     Color? lineSoft,
     Color? garmentEdge,
     List<BoxShadow>? cardShadow,
@@ -840,6 +858,7 @@ class RinseShape extends ThemeExtension<RinseShape> {
     cardRadius: cardRadius ?? this.cardRadius,
     tileRadius: tileRadius ?? this.tileRadius,
     well: well ?? this.well,
+    garmentTile: garmentTile ?? this.garmentTile,
     lineSoft: lineSoft ?? this.lineSoft,
     garmentEdge: garmentEdge ?? this.garmentEdge,
     cardShadow: cardShadow ?? this.cardShadow,
@@ -854,6 +873,7 @@ class RinseShape extends ThemeExtension<RinseShape> {
       cardRadius: cardRadius + (other.cardRadius - cardRadius) * t,
       tileRadius: tileRadius + (other.tileRadius - tileRadius) * t,
       well: Color.lerp(well, other.well, t)!,
+      garmentTile: Color.lerp(garmentTile, other.garmentTile, t)!,
       lineSoft: Color.lerp(lineSoft, other.lineSoft, t)!,
       garmentEdge: Color.lerp(garmentEdge, other.garmentEdge, t)!,
       cardShadow: BoxShadow.lerpList(cardShadow, other.cardShadow, t)!,
@@ -939,15 +959,6 @@ extension RinseContext on BuildContext {
   LaundryStageColors get stageColors =>
       Theme.of(this).extension<LaundryStageColors>() ??
       LaundryStageColors.light;
-}
-
-/// Whether a scheme's ground is black itself, as [AppTheme.amoled]'s is.
-///
-/// For the few colours chosen as a fraction laid over the ground, whose result
-/// depends on how much ground there is to climb from — see
-/// `ItemThumbnail._backdropFor`.
-extension TrueBlack on ColorScheme {
-  bool get hasTrueBlackGround => surface == _black;
 }
 
 /// Colours for how sure the system is about something.

@@ -21,9 +21,13 @@ import '../../widgets/rinse_kit.dart';
 import '../settings/cutouts_section.dart';
 import 'redo_cutouts_controller.dart';
 
-/// When cutouts began to be made on the phone, by 0.42.0. A photograph from
-/// before then may still carry a cutout made by an older remover.
-final recutBefore = DateTime.utc(2026, 12, 11);
+/// When cutouts stopped keeping pieces of the board, by 0.48.1. A photograph
+/// from before then may still carry a cutout made by an older remover.
+///
+/// Moving this makes the offer again to somebody who answered an earlier one,
+/// so the key it is remembered by (`SettingsStore.recutOfferClosed`) moves
+/// with it.
+final recutBefore = DateTime.utc(2026, 12, 27);
 
 /// Whether [item] shows an automatic cutout that a re-cut could improve.
 bool hasOldCutout(WardrobeItem item) {

@@ -224,8 +224,16 @@ download, or a photograph the model cannot separate) the server is asked, as
 before. On-device and server cutouts are the same pipeline, step for step, and
 match to within a pixel or two on the outline.
 
+**The board is taken off too.** A white board that does not fill the photograph
+used to come back as part of the garment, or leave a white wedge between two
+trouser legs. The model is now asked a second time about only what it found, and
+a patch in the background's colour, as flat as a board and closed in by garment,
+is dropped. Cloth has folds and a board does not, which is how a white sleeve or
+collar on a white board is kept. Every garment is then shown on the same grey,
+light enough for black and dark enough for white.
+
 When the remover improves, **Redo cutouts** (offered on the Wardrobe while it
-still shows cutouts from before 0.42.0, and always in Settings) re-cuts the whole
+still shows cutouts from before 0.48.1, and always in Settings) re-cuts the whole
 wardrobe from the stored originals, one garment at a time, with progress and a
 Cancel. It replaces a cutout only when the new one is plausible, carries on past
 a failure, waits out the server's rate limit when it has to use the server,
@@ -1468,7 +1476,7 @@ A few decisions worth reading about:
 | # | Scope | Status |
 |---|---|---|
 | 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1391 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1873 tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1899 tests |
 | 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2318 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
@@ -1581,7 +1589,8 @@ Stated plainly, because the code says so too.
   garment on a white board on carpet, which the earlier border-colour rule did
   not. It is still small: **thin straps, lace and open-weave knits, and
   white-on-white** (a white shirt on a white board) are the hard cases, and
-  photographs still work best when the garment **fills the frame**. If the model
+  photographs still work best when the garment **fills the frame**. A garment
+  hanging over three sides of a small board can still keep some of it. If the model
   cannot run, the server falls back to the older border-colour remover (set
   `CUTOUT_REMOVER=classical` to use it on purpose, which also cuts the peak to
   about 160 MB), and when neither is convincing it refuses rather than showing

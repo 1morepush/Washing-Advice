@@ -102,6 +102,22 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.48.1',
+    name: 'Mind the Gap',
+    date: DateTime.utc(2026, 12, 26),
+    headline: 'Cleaner cutouts, all on one grey',
+    changes: [
+      'Fixed: cutouts could keep part of the board, such as the white between '
+          'the legs of a pair of pants, or the whole board when the floor '
+          'showed around it.',
+      'Every garment now sits on the same grey, light enough for black and '
+          'dark enough for white. The background used to change with the '
+          'garment.',
+      'The Wardrobe offers to redo your older cutouts. Anything you tidied by '
+          'hand is left alone.',
+    ],
+  ),
+  Release(
     version: '0.48.0',
     name: 'Ironed Out',
     date: DateTime.utc(2026, 12, 23),

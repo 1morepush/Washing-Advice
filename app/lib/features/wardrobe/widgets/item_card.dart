@@ -100,7 +100,7 @@ class ItemCard extends StatelessWidget {
                   children: [
                     GarmentHero(
                       id: item.id,
-                      tile: ItemThumbnail.tileFor(context, item),
+                      tile: context.rinse.garmentTile,
                       child: ItemThumbnail(item: item, size: double.infinity),
                     ),
                     // Overlaid rather than given their own row: the picture is
@@ -130,7 +130,7 @@ class ItemCard extends StatelessWidget {
                             Icon(
                               Icons.star,
                               size: 18,
-                              color: theme.colorScheme.primary,
+                              color: context.rinse.textAccent,
                             ),
                         ],
                       ),

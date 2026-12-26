@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
+from app.services.images.board import accept_second_look, second_look_box, without_gaps
 from app.services.images.cutout import (
     Cutout,
     CutoutError,
@@ -88,12 +89,30 @@ class LearnedRemover:
     def _remove(self, image_bytes: bytes) -> Cutout:
         with self._lock:
             rgb = decode_for_cutout(image_bytes)
-            probability = self._infer(rgb)
-            mask = _refine(rgb, probability)
+            mask = self._off_the_board(rgb, _refine(rgb, self._infer(rgb)))
             cutout = render_cutout(rgb, mask)
-            del rgb, probability, mask
+            del rgb, mask
             _release_freed_memory()
             return cutout
+
+    def _off_the_board(self, rgb: Image.Image, mask: np.ndarray) -> np.ndarray:
+        """[mask] without any board the network took for garment; see `board.py`."""
+        pixels = np.asarray(rgb)
+        box = second_look_box(mask)
+        if box is not None:
+            left, top, right, bottom = box
+            closer = rgb.crop(box)
+            try:
+                found = _refine(closer, self._infer(closer))
+            except CutoutError:
+                found = None  # Nothing stood out: the first look stands.
+            if found is not None:
+                second = np.zeros_like(mask)
+                second[top:bottom, left:right] = found
+                second &= mask
+                if accept_second_look(pixels, mask, second):
+                    mask = second
+        return without_gaps(pixels, mask)
 
     # --- model ------------------------------------------------------------
 

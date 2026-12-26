@@ -555,11 +555,7 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// The contrast a garment needs against its hero tile: higher than a list
-/// tile's 1.6, because at 176 px a dim silhouette reads as a smudge.
-const heroFloor = 2.2;
-
-/// The garment large, on the soft well every garment tile sits on.
+/// The garment large, on the grey every garment tile is.
 class _Hero extends StatelessWidget {
   const _Hero({required this.item});
 
@@ -568,11 +564,9 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     height: 216,
-    color: ItemThumbnail.tileFor(context, item, floor: heroFloor),
+    color: context.rinse.garmentTile,
     alignment: Alignment.center,
-    // `backdrop: false` because the hero is itself the tile, tinted only as
-    // far as this garment needs to show (see [ItemThumbnail.tileFor]); the tint a
-    // cutout gets in a list would make a second, smaller panel inside it.
+    // `backdrop: false` because the hero is itself the tile.
     // Already on the garment's page, so the viewer has no "Open garment".
     child: EnlargeOnTap(
       item: item,

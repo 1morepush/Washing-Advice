@@ -170,3 +170,26 @@ model is copied from the server's package, which stays its one home. Nothing
 is downloaded until the first cutout. The server's remover, its fallback and
 its limits are unchanged, and still serve older app versions, native builds
 and any browser that cannot run the model.
+
+## Amendment, 0.48.1: taking the board off
+
+On a white board that does not fill the photograph, the most salient thing is
+the board, and the model returned it with the garment: the whole of it on
+carpet, or, in a photograph cropped to the board, the wedge of it between two
+trouser legs. Two steps after refinement put that right, in
+`server/app/services/images/board.py` and `app/lib/data/cutout/board.dart`:
+
+1. **A second inference** on the bounding box of the first mask, where the board
+   is now the background. It is used only if what it removes is flat.
+2. **Gap removal**: a patch inside the mask that has the background's colour, is
+   flat, is not thin, and has at most 40% of its outline open, is dropped.
+
+"Flat" is the residual of brightness after a quadratic fit for the lighting, at
+192 px, at most 1.5% of the mean. Boards measured 0.1% to 0.4% (1.05% in a
+screenshot of a real one) and white cloth 2.5% or more. At 3% a white yoke and a
+white hem were eaten; at 1.5% no garment in 22 white-on-white and patterned
+scenes lost any part. When in doubt it keeps the board, because a missing sleeve
+is worse than a piece of board. It costs one more inference, about half a second.
+
+Not solved: a garment hanging over three sides of a small board, where neither
+look sees enough board to know its colour.

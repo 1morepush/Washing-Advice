@@ -12,8 +12,6 @@
 /// picture you can save uses.
 library;
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
@@ -41,7 +39,7 @@ class OutfitPieces extends StatelessWidget {
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
-            color: outfitGround(context, items),
+            color: rinse.garmentTile,
             borderRadius: rinse.tileBorderRadius,
           ),
           child: Stack(
@@ -78,6 +76,8 @@ class OutfitPieces extends StatelessWidget {
                 child: IconButton(
                   tooltip: 'Save or send a picture',
                   onPressed: () => showOutfitPicture(context, items: items),
+                  // The page's ink: the quieter icon colour is lost on the grey.
+                  color: Theme.of(context).colorScheme.onSurface,
                   icon: const Icon(Icons.ios_share, size: 20),
                 ),
               ),
@@ -95,40 +95,6 @@ class OutfitPieces extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The one colour all of [items] are laid on.
-///
-/// The app's ordinary well unless a garment would be lost against it, as a
-/// cream blouse is. Then it is whichever of the garments' own tiles
-/// ([ItemThumbnail.tileFor]) shows the *hardest to see* of them best: one
-/// ground for the outfit, never a grey patch behind the one pale piece.
-@visibleForTesting
-Color outfitGround(BuildContext context, List<WardrobeItem> items) {
-  final garments = [
-    for (final item in items)
-      if (item.colors.value.colors case [final color, ...])
-        Color(0xFF000000 | color.rgb),
-  ];
-  double worst(Color ground) {
-    var least = double.infinity;
-    for (final garment in garments) {
-      final a = garment.computeLuminance(), b = ground.computeLuminance();
-      least = math.min(
-        least,
-        (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05),
-      );
-    }
-    return least;
-  }
-
-  var best = context.rinse.well;
-  if (worst(best) >= ItemThumbnail.legibilityFloor) return best;
-  for (final item in items) {
-    final tile = ItemThumbnail.tileFor(context, item);
-    if (worst(tile) > worst(best)) best = tile;
-  }
-  return best;
 }
 
 void _open(BuildContext context, WardrobeItem item) =>

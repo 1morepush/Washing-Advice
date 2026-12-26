@@ -38,6 +38,7 @@ class ListingThumb extends StatelessWidget {
     // box, and would otherwise square off the rounded well it sits on.
     return GarmentWell(
       size: size,
+      color: cover == null ? null : context.rinse.garmentTile,
       child: ClipRRect(
         borderRadius: context.rinse.tileBorderRadius,
         child: cover == null

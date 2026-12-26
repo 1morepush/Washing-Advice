@@ -44,7 +44,7 @@ class SettingsStore {
   static const _lastBackupGarmentsKey = 'garmentsAtLastBackup';
   static const _backupCardSnoozedKey = 'backupCardSnoozedUntil';
   static const _swapCardSnoozedKey = 'swapCardSnoozedUntil';
-  static const _recutOfferClosedKey = 'recutOfferClosed';
+  static const _recutOfferClosedKey = 'recutOfferClosed.board';
 
   final SharedPreferences _prefs;
 

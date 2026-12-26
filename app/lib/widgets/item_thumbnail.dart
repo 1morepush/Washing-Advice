@@ -16,8 +16,6 @@
 /// ([RinseShape.garmentEdge]) keeps a black sock visible on a black screen.
 library;
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
@@ -37,7 +35,7 @@ class ItemThumbnail extends StatelessWidget {
   final WardrobeItem item;
   final double size;
 
-  /// Whether to tint the space behind a cutout.
+  /// Whether to draw the garment tile ([RinseShape.garmentTile]) behind it.
   ///
   /// On by default because a cutout is transparent, and transparency takes the
   /// colour of whatever is behind it — so a white shirt on a pale card simply
@@ -72,7 +70,7 @@ class ItemThumbnail extends StatelessWidget {
       height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: _wellFor(context),
+          color: backdrop ? context.rinse.garmentTile : null,
           borderRadius: context.rinse.tileBorderRadius,
         ),
         child: Padding(
@@ -93,93 +91,6 @@ class ItemThumbnail extends StatelessWidget {
       ),
     );
   }
-
-  /// The tile colour: the plain well, or the tinted one when [backdrop].
-  Color? _wellFor(BuildContext context) =>
-      backdrop ? _backdropFor(context) : null;
-
-  /// The tile colour: the plain well unless the garment would not show on it.
-  ///
-  /// A cutout is transparent, so a white shirt on a pale well or a black sock
-  /// on a near-black one is simply not there. Rather than tinting by colour
-  /// class, which painted every dark garment a grey panel and made the grid
-  /// patchy, this measures. The garment's stored dominant colour is compared
-  /// with the well; if the two already differ by [legibilityFloor] or more the
-  /// well is used untouched, and if not the well is moved away from the garment
-  /// (lighter under a dark one, darker under a pale one) by the smallest step
-  /// that reaches the floor. Mid-tone garments therefore sit on the normal
-  /// well in every theme, and only the ones that need it get a tile that
-  /// differs from it.
-  Color _backdropFor(BuildContext context) => tileFor(context, item);
-
-  /// The tile [item] should sit on, by the rule above. Public so a large
-  /// header (the garment page's hero) can wear the same tile its thumbnail
-  /// would, instead of the plain well a dark garment is lost against.
-  static Color tileFor(
-    BuildContext context,
-    WardrobeItem item, {
-    double floor = legibilityFloor,
-  }) {
-    final colors = item.colors.value.colors;
-    final well = context.rinse.well;
-    if (colors.isEmpty) return well;
-    final garment = Color(0xFF000000 | colors.first.rgb);
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return backdropFor(
-      garment: garment,
-      well: well,
-      lighter: dark ? scheme.onSurface : const Color(0xFFFFFFFF),
-      darker: dark ? const Color(0xFF000000) : scheme.onSurface,
-      floor: floor,
-    );
-  }
-
-  /// The least contrast, as a WCAG ratio, a garment may have against its tile.
-  static const legibilityFloor = 1.6;
-
-  /// [well], moved toward [lighter] or [darker] (whichever is away from
-  /// [garment]) by the smallest step that gives [garment] [legibilityFloor]
-  /// against it; [well] itself when it already does.
-  @visibleForTesting
-  static Color backdropFor({
-    required Color garment,
-    required Color well,
-    required Color lighter,
-    required Color darker,
-    double floor = legibilityFloor,
-  }) {
-    double ratio(Color tile) {
-      final a = garment.computeLuminance(), b = tile.computeLuminance();
-      return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05);
-    }
-
-    if (ratio(well) >= floor) return well;
-
-    // The smallest step toward [target] that reaches the floor, or null when
-    // even a full step does not: a garment a hair lighter than the well cannot
-    // be made to show by darkening the well, because black is only so far.
-    ({int step, Color tile})? reach(Color target) {
-      for (var step = 1; step <= 50; step++) {
-        final tile = Color.alphaBlend(
-          target.withValues(alpha: step / 50),
-          well,
-        );
-        if (ratio(tile) >= floor) return (step: step, tile: tile);
-      }
-      return null;
-    }
-
-    // Away from the garment first; the other way only if that cannot do it,
-    // or does it in fewer steps.
-    final awayIsLighter = garment.computeLuminance() < well.computeLuminance();
-    final away = reach(awayIsLighter ? lighter : darker);
-    final back = reach(awayIsLighter ? darker : lighter);
-    if (away != null && (back == null || away.step <= back.step)) {
-      return away.tile;
-    }
-    return back?.tile ?? (awayIsLighter ? lighter : darker);
-  }
 }
 
 /// The garment's silhouette in the colour the app stored for it.
@@ -191,8 +102,8 @@ class ItemThumbnail extends StatelessWidget {
 ///
 /// With a [size] it sits on a full tile, like a photograph does; without one
 /// it is the bare glyph, for standing in inside a tile that is already there.
-/// The tile is the plain well, never the tinted backdrop: the glyph carries
-/// its own outline, so it needs no lift to stay visible.
+/// The tile is the same grey a photograph gets, so a drawn garment and a
+/// photographed one sit side by side as one set.
 class _Silhouette extends StatelessWidget {
   const _Silhouette({required this.item, this.size});
 
@@ -210,6 +121,7 @@ class _Silhouette extends StatelessWidget {
     );
     if (size == null) return Center(child: glyph);
     final well = GarmentWell(
+      color: context.rinse.garmentTile,
       size: size!.isFinite ? size : null,
       // 74% as in the design: the silhouette fills the tile without touching
       // its rounded corners. In a grid cell the tile is the whole picture and

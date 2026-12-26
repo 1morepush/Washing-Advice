@@ -79,32 +79,6 @@ void main() {
     expect(find.text(trousers.displayName), findsOneWidget);
   });
 
-  for (final (name, theme) in [
-    ('light', AppTheme.light()),
-    ('dark', AppTheme.dark()),
-  ]) {
-    testWidgets('a pale and a dark garment both show on the ground in $name', (
-      tester,
-    ) async {
-      late Color ground;
-      await pump(
-        tester,
-        Builder(
-          builder: (context) {
-            ground = outfitGround(context, [blouse, trousers]);
-            return const SizedBox();
-          },
-        ),
-        theme: theme,
-      );
-      for (final hex in [0xFFF2E8D5, 0xFF1C1C1E]) {
-        final a = Color(hex).computeLuminance() + 0.05;
-        final b = ground.computeLuminance() + 0.05;
-        expect(a > b ? a / b : b / a, greaterThan(1.3));
-      }
-    });
-  }
-
   testWidgets('wardrobe tiles stay level whether a name needs two lines', (
     tester,
   ) async {

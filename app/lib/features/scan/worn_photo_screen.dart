@@ -372,7 +372,7 @@ class _FindCard extends StatelessWidget {
               image: find.preview,
               size: 64,
               fit: BoxFit.contain,
-              garmentRgb: draft.colors.value.colors.firstOrNull?.rgb,
+              cutout: true,
             ),
             const SizedBox(width: 12),
             Expanded(

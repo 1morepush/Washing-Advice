@@ -28,8 +28,10 @@ which cycle to select on *your* machine.
   model's opinion on top, including which piece your wardrobe is missing.
   Optionally shaped by today's weather for a city you choose.
 - **Say what you wore, in three taps.** At the front door, tired: tap what you
-  had on and it is logged and put in the basket, no photo. An optional evening
+  had on and it is logged, and what needs a wash goes in the basket. An optional evening
   reminder opens that screen for you.
+- **Open it on Today.** The weather, what to put on, and what the washing is up
+  to, on one page.
 - **Plan ahead.** An outfit on each day of the week with its weather, and what
   to wash in time for it. Start a load and the app says when it will be done.
 - **In a shop? Ask whether to buy it.** Whether you own one like it, how many
@@ -76,9 +78,13 @@ It runs with no API key and no account. [Jump to running it](#running-it).
 |---|---|---|---|
 | ![Wash timer](app/docs/screenshots/wash-timer.png) | ![Should I buy this?](app/docs/screenshots/should-i-buy.png) | ![Plan the week](app/docs/screenshots/plan-the-week.png) | ![Repairs](app/docs/screenshots/repairs.png) |
 
-| Year in review | Your own colour and corners | Everything under More | Add a garment |
+| Today | What you wore | Several at once | Your own colour and corners |
 |---|---|---|---|
-| ![Year in review](app/docs/screenshots/year-in-review.png) | ![Appearance settings in purple](app/docs/screenshots/your-own-look.png) | ![More](app/docs/screenshots/more.png) | ![Photograph a garment](app/docs/screenshots/scan-capture.png) |
+| ![Today](app/docs/screenshots/today.png) | ![What you wore, and what needs a wash](app/docs/screenshots/worn-today.png) | ![Editing several garments](app/docs/screenshots/edit-several.png) | ![Appearance settings in purple](app/docs/screenshots/your-own-look.png) |
+
+| Year in review | Put away | Everything under More | Add a garment |
+|---|---|---|---|
+| ![Year in review](app/docs/screenshots/year-in-review.png) | ![Putting away what is dry](app/docs/screenshots/put-away.png) | ![More](app/docs/screenshots/more.png) | ![Photograph a garment](app/docs/screenshots/scan-capture.png) |
 
 These are captures of the real app — a web build of `app/lib/main_demo.dart`,
 which is the shipping code with storage, the camera and the backend
@@ -353,8 +359,20 @@ and a wardrobe that quietly stops matching your wardrobe is worse than no
 record at all.
 
 **What did you wear today?** sits at the top of the basket. Tap the garments;
-they are logged as worn *and* moved to the basket together. No photograph —
+they are logged as worn, and what needs a wash goes in the basket. No photograph —
 they are already in your wardrobe, so this is recognition rather than capture.
+
+**Only what is due goes in the basket.** A tee goes after one wear, trousers
+after four, jeans after six, and shoes and belts never. Each garment you pick
+says which it is ("Blue jeans · wear 2 of 6") and a tap changes it. The number is
+on the garment's page, where you can set your own. The usual numbers are
+`usualWearsBeforeWash` in the core, and every "I wore this" in the app goes
+through the same `WearLog`, which also counts one garment once a day however
+often it is tapped.
+
+**Missed a day?** Choose **Yesterday** or **Earlier** at the top, or open the
+empty day in the calendar. Clothes that have reached the wash since are offered
+too, and stay where they are.
 
 **From a photo.** Instead of tapping, take or pick one mirror photo. The app
 finds each garment, matches it against your wardrobe, and shows "You're wearing:
@@ -564,6 +582,24 @@ By category, colour, fabric, brand, season, favourites, never-worn, or items
 still waiting for a label scan — plus free text and six sort orders, including
 cost per wear.
 
+**Save** in the filter sheet keeps a search under a name, as a button at the top
+of the Wardrobe. **Clean now** shows only what is not in the wash. Saved filters
+are in a backup.
+
+### Change several at once
+
+Hold a garment in the Wardrobe, tap the others, then **Edit**: set the season,
+the brand or how often they are washed, add them to favorites, pack them away or
+delete them. Everything but deleting can be undone.
+
+### See today in one place
+
+**Today**, on the bottom bar, has the weather, what to put on (your plan for the
+day if there is one, an idea if not), the wash that is running, what is on the
+line and when it should be dry, and tomorrow. Once you have said what you are
+wearing it shows that instead. It works nothing out for itself: each card is the
+screen it came from. Settings → Layout can open the app on it.
+
 ### Suggest something to wear
 
 Pick an occasion and get outfits built from what you own and is not currently in
@@ -593,9 +629,8 @@ that they were worn together *as that outfit*. Saving and wearing are separate
 acts, because "keep this" is not "I am wearing it today".
 
 Tap **Wearing this** and every item in the outfit is logged at the same
-instant, which the app reads back as one occasion — and moved to the laundry
-basket, the same as saying what you wore at the front door, so the wardrobe
-stops offering them and nothing logs the same wear twice. Pairings that recur become
+instant, which the app reads back as one occasion, and what is due a wash goes
+in the basket, the same as saying what you wore at the front door. Pairings that recur become
 `wornWith` links, and those links feed the next round of suggestions — so the
 app gets better at your wardrobe by being used. The links are *derived* from
 the event log rather than stored, which means no second source of truth to keep
@@ -625,6 +660,13 @@ mild (14° or more) and breezy (8 km/h or more); fair otherwise. The earliest of
 the best days wins, since the nearer forecast is the surer one. Care labels
 still rule: the card says so, because some things should not dry in the sun.
 
+You are also told **before the drawer is empty**: *Down to 2 clean T-shirts*, or
+that there is enough for a full load. It counts only what is washed after every
+wear and owned in fours or more, leaves out what is already on the line, and
+**Not now** puts one away for two days. It is on Today and the Wardrobe when you
+open the app; a closed web app cannot send a reminder. The rules are `washNudges`
+in the core.
+
 ### When the wash is done
 
 Starting a load starts a timer: *Ready about 6:40 PM*. The length is a guess from
@@ -634,6 +676,9 @@ iPhone and Android app can also remind you while it is closed. A web app cannot
 without a push server, and says as much. A running wash is on one device only.
 
 ### When it will be dry
+
+**Put away** lists what is on the line by where it lives, with a tick beside each,
+so one button puts the lot back and anything still damp stays.
 
 The top of **Laundry → Drying** has a **Dry by** card: when what is hanging up
 should be dry on the line outside (only with the day's forecast, and not on a
@@ -857,10 +902,12 @@ drops data between them. It found two such bugs the first time it ran.
 ### Getting around
 
 A bar along the bottom holds the five places you move between all day:
-**Wardrobe**, **Laundry**, **Outfits**, **Sell** and **More**, which holds
-**Ask**, **Should I buy this?**, **Plan the week**, **Packing**, **Calendar**,
-**Repairs**, **Year in review**, **Insights** and **Settings**. Ask had a place on the bar
-until Sell took it; it is the first thing under More, and an old link to it
+**Wardrobe**, **Today**, **Laundry**, **Outfits** and **More**, which holds
+**Sell**, **Ask**, **Should I buy this?**, **Plan the week**, **Packing**,
+**Calendar**, **Repairs**, **Year in review**, **Insights** and **Settings**.
+There are six places and room for five, so one is always under More: Sell, unless
+you swap it in under Settings → Layout. Ask had a place on the bar once, and an
+old link to it
 still opens it. Each place keeps its own history. Go
 three screens deep in the wardrobe, switch to Laundry and back, and you are
 where you left it; tap the place you are already in to return to its first
@@ -1476,8 +1523,8 @@ A few decisions worth reading about:
 | # | Scope | Status |
 |---|---|---|
 | 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** — 1391 core tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1899 tests |
-| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2318 app tests |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** — 1917 tests |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** — 2358 app tests |
 | 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
 | 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
 | 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |
@@ -1520,8 +1567,9 @@ A few decisions worth reading about:
 | 40 | Motion that answers a touch: a garment's picture travels to its page, photos flick and pull away, stage colours follow the finger; still under reduced motion | **Done** |
 | 41 | The app made your own: accent colour, corners, text size, picture size, opening place and what is on the bottom bar | **Done** |
 | 42 | Should I buy this, a wash timer, the week planned against the forecast, repairs, a year in review, and an app icon | **Done** |
+| 43 | Today, clothes worn more than once before a wash, missed days, several garments edited at once, saved filters, and a word before the clean clothes run out | **Done** |
 
-Released as `0.48.0 — Ironed Out`; the app's own **Settings → What's new**
+Released as `0.49.0 — Worn In`; the app's own **Settings → What's new**
 carries the full list, and `app/lib/features/settings/patch_notes.dart` records
 which version digit moves for what.
 

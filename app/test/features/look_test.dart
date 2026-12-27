@@ -85,7 +85,7 @@ void main() {
       text: TextSize.larger,
       listView: true,
       opensOn: '/laundry',
-      offBar: {'/sell'},
+      offBar: {'/outfits'},
     );
 
     Future<SettingsStore> store([Map<String, Object> stored = const {}]) async {
@@ -136,7 +136,25 @@ void main() {
         opensOn: '/sell',
       ).withPlace('/sell', onBar: false);
       expect(look.opensOn, '/');
-      expect(look.withPlace('/sell', onBar: true).offBar, isEmpty);
+    });
+
+    test('the bar holds five, so a sixth waits for one to come off', () {
+      const look = Look();
+      expect(look.offBar, {'/sell'});
+      expect(look.withPlace('/sell', onBar: true), look);
+      final swapped = look
+          .withPlace('/outfits', onBar: false)
+          .withPlace('/sell', onBar: true);
+      expect(swapped.offBar, {'/outfits'});
+    });
+
+    test('a look stored before there was a Today makes room for it', () async {
+      Future<Set<String>> offBar(String json) async =>
+          (await store({'look': json})).look.offBar;
+      expect(await offBar('{"accent":"green","offBar":[]}'), {'/sell'});
+      // Not the place the app opens on.
+      expect(await offBar('{"opensOn":"/sell","offBar":[]}'), {'/today'});
+      expect(await offBar('{"offBar":["/outfits"]}'), {'/outfits'});
     });
   });
 
@@ -231,11 +249,14 @@ void main() {
       tester,
     ) async {
       await openApp(tester, at: '/settings');
-      await tapInSettings(tester, find.widgetWithText(SwitchListTile, 'Sell'));
-      expect(stored().offBar, {'/sell'});
+      await tapInSettings(
+        tester,
+        find.widgetWithText(SwitchListTile, 'Outfits'),
+      );
+      expect(stored().offBar, {'/sell', '/outfits'});
 
       await openApp(tester, look: stored());
-      expect(bar(tester), ['Wardrobe', 'Laundry', 'Outfits', 'More']);
+      expect(bar(tester), ['Wardrobe', 'Today', 'Laundry', 'More']);
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sell'));
@@ -252,7 +273,7 @@ void main() {
       expect(find.byType(MoreScreen).hitTestable(), findsOneWidget);
     });
 
-    testWidgets('all three can go, leaving a bar of two', (tester) async {
+    testWidgets('all four can go, leaving a bar of two', (tester) async {
       await openApp(tester, look: Look(offBar: optionalPlaces.keys.toSet()));
       expect(bar(tester), ['Wardrobe', 'More']);
       expect(tester.takeException(), isNull);
@@ -286,7 +307,15 @@ void main() {
     });
 
     testWidgets('the largest words fit the narrowest phone', (tester) async {
-      for (final at in ['/', '/laundry', '/outfits', '/sell', '/settings']) {
+      for (final at in [
+        '/',
+        '/today',
+        '/laundry',
+        '/laundry/worn',
+        '/outfits',
+        '/sell',
+        '/settings',
+      ]) {
         await openApp(
           tester,
           look: const Look(text: TextSize.larger, pictures: PictureSize.small),

@@ -15,7 +15,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import '../calendar/calendar_providers.dart';
 import '../calendar/calendar_words.dart';
-import '../history/undo.dart';
+import '../history/wear_log.dart';
 import '../outfits/outfit_controller.dart';
 import '../weather/weather_providers.dart';
 import 'day_picker_sheet.dart';
@@ -119,15 +119,15 @@ class _Day extends ConsumerWidget {
         if (byId.containsKey(id)) id,
     ];
     final plan = ref.read(weekPlanProvider.notifier);
-    return withUndo(
+    return wearWithUndo(
       context,
       ids: ids,
       action: () async {
-        await ref.read(outfitControllerProvider).wearItems(ids);
+        final outcome = await ref.read(outfitControllerProvider).wearItems(ids);
         await plan.clear(date);
+        return outcome;
       },
       alsoUndo: () => plan.put(date, outfit),
-      message: 'Recorded as worn together, and put in the basket.',
     );
   }
 

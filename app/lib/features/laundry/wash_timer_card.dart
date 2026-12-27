@@ -17,7 +17,12 @@ import 'wash_timers.dart';
 
 /// Every wash that is running, one row each. Nothing when none is.
 class WashTimerCard extends ConsumerStatefulWidget {
-  const WashTimerCard({super.key});
+  const WashTimerCard({
+    this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 12),
+    super.key,
+  });
+
+  final EdgeInsets padding;
 
   @override
   ConsumerState<WashTimerCard> createState() => _WashTimerCardState();
@@ -66,7 +71,7 @@ class _WashTimerCardState extends ConsumerState<WashTimerCard> {
     final canRemind = ref.watch(nudgesProvider).isSupported;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: widget.padding,
       child: RinseCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

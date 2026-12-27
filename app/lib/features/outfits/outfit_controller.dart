@@ -10,8 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
-import '../history/wear_recorder.dart';
-import '../laundry/laundry_controller.dart';
+import '../history/wear_log.dart';
 
 class OutfitController {
   const OutfitController(this._ref);
@@ -69,38 +68,31 @@ class OutfitController {
     return outfit;
   }
 
-  /// Records [ids] as worn together, and puts them in the basket.
-  ///
-  /// Both, and in that order, for the same reason "What did you wear today?"
-  /// does both. A wear recorded without the move leaves the wardrobe offering
-  /// a shirt that is on its way to the pile — and offering it again at the
-  /// front door tonight, where a second tap logs the same wear twice. Every
-  /// "wearing this" in the app now means the same thing.
-  Future<void> wearItems(
+  /// Records [ids] as worn together, and puts what is due a wash in the
+  /// basket: what every "wearing this" in the app does (see [WearLog]).
+  Future<WearOutcome> wearItems(
     Iterable<ItemId> ids, {
     String? occasion,
     DateTime? at,
-  }) async {
-    final now = at ?? DateTime.now();
-    final worn = ids.toList();
-    await _ref
-        .read(wearRecorderProvider)
-        .recordOutfit(worn, occasion: occasion, at: now);
-    await _ref
-        .read(laundryControllerProvider)
-        .move(worn, LifecycleState.inLaundry);
-  }
+  }) => _ref.read(wearLogProvider).log(ids, occasion: occasion, at: at);
 
-  /// Records the outfit as worn: every item at the same instant, into the
-  /// basket, and the outfit's own counters kept in step.
+  /// Records the outfit as worn: every item at the same instant, and the
+  /// outfit's own counters kept in step.
   ///
   /// The item events are the log; the outfit's [UsageStats] is a cache of how
   /// often this particular combination was chosen, which no per-item event can
   /// answer — the log knows the tee and the jeans were worn together, not that
   /// they were worn together *as this saved outfit*.
-  Future<void> wear(Outfit outfit) async {
+  Future<WearOutcome> wear(Outfit outfit) async {
     final now = DateTime.now();
-    await wearItems(outfit.itemIds, occasion: outfit.occasion.name, at: now);
+    final outcome = await wearItems(
+      outfit.itemIds,
+      occasion: outfit.occasion.name,
+      at: now,
+    );
+    // Every piece was logged for today already: the same day, not a second
+    // time out.
+    if (outcome.logged.isEmpty) return outcome;
 
     await _ref
         .read(outfitRepositoryProvider)
@@ -115,6 +107,7 @@ class OutfitController {
           ),
         );
     _ref.invalidate(savedOutfitsProvider);
+    return outcome;
   }
 
   /// Puts [outfit]'s own counters back to what they were before [wear], for

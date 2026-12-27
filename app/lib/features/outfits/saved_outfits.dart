@@ -19,7 +19,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import 'outfit_controller.dart';
 import 'outfit_picture.dart';
-import '../history/undo.dart';
+import '../history/wear_log.dart';
 
 class SavedOutfitsTab extends ConsumerWidget {
   const SavedOutfitsTab({super.key});
@@ -156,14 +156,11 @@ class _SavedCard extends ConsumerWidget {
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
-                onPressed: () => withUndo(
+                onPressed: () => wearWithUndo(
                   context,
                   ids: outfit.itemIds,
                   action: () => controller.wear(outfit),
                   alsoUndo: () => controller.unwear(outfit),
-                  message:
-                      'Recorded ${outfit.name} as worn, and put it in the '
-                      'basket.',
                 ),
                 icon: const Icon(Icons.checkroom_outlined, size: 18),
                 label: const Text('Wearing this'),
@@ -195,15 +192,17 @@ Future<String?> askForOutfitName(
   BuildContext context, {
   required String title,
   String initial = '',
-}) => _askForName(context, title: title, initial: initial);
+  String? hint,
+}) => _askForName(context, title: title, initial: initial, hint: hint);
 
 Future<String?> _askForName(
   BuildContext context, {
   required String title,
   String initial = '',
+  String? hint,
 }) => showDialog<String>(
   context: context,
-  builder: (_) => _NameDialog(title: title, initial: initial),
+  builder: (_) => _NameDialog(title: title, initial: initial, hint: hint),
 );
 
 /// The dialog owns its controller.
@@ -215,10 +214,11 @@ Future<String?> _askForName(
 /// render tree down with it. Tying the lifetime to a `State` is the only
 /// version that cannot get this wrong.
 class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.title, required this.initial});
+  const _NameDialog({required this.title, required this.initial, this.hint});
 
   final String title;
   final String initial;
+  final String? hint;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -241,9 +241,9 @@ class _NameDialogState extends State<_NameDialog> {
     content: TextField(
       controller: _controller,
       autofocus: true,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         labelText: 'Name',
-        hintText: 'Saturday, work Mondays, the good jeans…',
+        hintText: widget.hint ?? 'Saturday, work Mondays, the good jeans…',
       ),
       onSubmitted: (value) => Navigator.of(context).pop(value),
     ),

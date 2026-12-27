@@ -24,7 +24,7 @@ import '../sell/list/listing_clock.dart';
 import '../outfits/saved_outfits.dart' show askForOutfitName;
 import 'calendar_providers.dart';
 import 'calendar_words.dart';
-import '../history/undo.dart';
+import '../history/wear_log.dart';
 
 class CalendarDayScreen extends ConsumerWidget {
   const CalendarDayScreen({required this.slug, super.key});
@@ -63,7 +63,10 @@ class CalendarDayScreen extends ConsumerWidget {
                   data: (calendar) {
                     final day = calendar.on(date);
                     return day == null
-                        ? _NothingThisDay(date: date)
+                        ? _NothingThisDay(
+                            date: date,
+                            canAdd: !date.isAfter(today),
+                          )
                         : _Day(day: day, isToday: date == today);
                   },
                 ),
@@ -72,19 +75,39 @@ class CalendarDayScreen extends ConsumerWidget {
 }
 
 class _NothingThisDay extends StatelessWidget {
-  const _NothingThisDay({required this.date});
+  const _NothingThisDay({required this.date, required this.canAdd});
 
   final CalendarDate date;
+
+  /// Not for a day that has not happened.
+  final bool canAdd;
 
   @override
   Widget build(BuildContext context) => EmptyView(
     icon: Icons.calendar_today_outlined,
     title: 'Nothing logged',
     message: 'No wears are on record for this day.',
-    action: OutlinedButton(
-      onPressed: () => context.backOr('/calendar'),
-      child: const Text('Back to the calendar'),
-    ),
+    action: canAdd
+        ? _AddToDay(date: date)
+        : OutlinedButton(
+            onPressed: () => context.backOr('/calendar'),
+            child: const Text('Back to the calendar'),
+          ),
+  );
+}
+
+/// Opens "What did you wear?" on [date].
+class _AddToDay extends StatelessWidget {
+  const _AddToDay({required this.date, this.label = 'Add what you wore'});
+
+  final CalendarDate date;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.tonalIcon(
+    onPressed: () => context.push('/laundry/worn?day=${dateSlug(date)}'),
+    icon: const Icon(Icons.add),
+    label: Text(label),
   );
 }
 
@@ -136,6 +159,8 @@ class _Day extends ConsumerWidget {
             label: const Text('Save as an outfit'),
           ),
         ],
+        const SizedBox(height: 12),
+        _AddToDay(date: day.date, label: 'Add something else you wore'),
       ],
     );
   }
@@ -152,15 +177,10 @@ class _Day extends ConsumerWidget {
     // this screen, so the wear lands on the day the calendar thinks it is.
     final at = ref.read(listingClockProvider)();
     final outfits = ref.read(outfitControllerProvider);
-    await withUndo(
+    await wearWithUndo(
       context,
       ids: ids,
       action: () => outfits.wearItems(ids, occasion: day.occasion, at: at),
-      message: items.length == 1
-          ? '1 garment in the basket. Logged as worn today, and ready '
-                'for the next wash.'
-          : '${items.length} garments in the basket. Logged as worn '
-                'today, and ready for the next wash.',
     );
   }
 

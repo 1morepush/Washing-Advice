@@ -42,6 +42,7 @@ final class WardrobeItem {
     this.pattern,
     this.careLabel,
     this.ownCare,
+    this.wearsBeforeWash,
     this.photos = PhotoSet.empty,
     this.lifecycle = LifecycleState.active,
     this.condition = ConditionAssessment.pristine,
@@ -113,6 +114,13 @@ final class WardrobeItem {
   /// stays empty for garments that have one; when it is set, it is because the
   /// person holding the garment knows something the photograph does not.
   final CareConstraint? ownCare;
+
+  /// How many wears this garment gets before a wash, when its owner has said.
+  ///
+  /// Null leaves it to the usual number for its type, and 0 means that wearing
+  /// it never sends it to the basket. Read through `wearLimit`, in
+  /// `wears_before_wash.dart`.
+  final int? wearsBeforeWash;
 
   final PhotoSet photos;
   final LifecycleState lifecycle;
@@ -301,6 +309,8 @@ final class WardrobeItem {
     CareProfile? care,
     Confident<CareConstraint>? careLabel,
     CareConstraint? ownCare,
+    int? wearsBeforeWash,
+    bool clearWearsBeforeWash = false,
 
     /// Removes what the user said about washing this garment.
     ///
@@ -340,6 +350,9 @@ final class WardrobeItem {
         care: care ?? this.care,
         careLabel: careLabel ?? this.careLabel,
         ownCare: clearOwnCare ? null : (ownCare ?? this.ownCare),
+        wearsBeforeWash: clearWearsBeforeWash
+            ? null
+            : (wearsBeforeWash ?? this.wearsBeforeWash),
         photos: photos ?? this.photos,
         lifecycle: lifecycle ?? this.lifecycle,
         condition: condition ?? this.condition,
@@ -381,6 +394,7 @@ final class WardrobeItem {
         if (careLabel != null)
           'careLabel': careLabel!.toJson((c) => c.toJson()),
         if (ownCare != null) 'ownCare': ownCare!.toJson(),
+        if (wearsBeforeWash != null) 'wearsBeforeWash': wearsBeforeWash,
         'photos': photos.toJson(),
         'lifecycle': lifecycle.name,
         'condition': condition.toJson(),
@@ -441,6 +455,7 @@ final class WardrobeItem {
         ownCare: json['ownCare'] == null
             ? null
             : CareConstraint.fromJson(json['ownCare']! as Map<String, Object?>),
+        wearsBeforeWash: (json['wearsBeforeWash'] as num?)?.toInt(),
         careLabel: json['careLabel'] == null
             ? null
             : Confident.fromJson(

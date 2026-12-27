@@ -136,7 +136,7 @@ class RepairsScreen extends ConsumerWidget {
                                 action: () => ref
                                     .read(laundryControllerProvider)
                                     .move([item.id], LifecycleState.active),
-                                message:
+                                message: () =>
                                     '${item.displayName} is back in your '
                                     'wardrobe.',
                               ),
@@ -298,7 +298,8 @@ class _JobState extends ConsumerState<_Job> {
                     action: () => ref.read(laundryControllerProvider).move([
                       item.id,
                     ], LifecycleState.beingRepaired),
-                    message: '${item.displayName} is set aside until mended.',
+                    message: () =>
+                        '${item.displayName} is set aside until mended.',
                   ),
                   child: const Text('Set aside'),
                 ),

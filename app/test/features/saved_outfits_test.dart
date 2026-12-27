@@ -156,12 +156,11 @@ void main() {
     final worn = (await events.all()).whereType<ItemWorn>().toList();
     expect(worn, hasLength(2));
     expect(worn.map((e) => e.occurredAt).toSet(), hasLength(1));
-    // And went to the basket, so the app stops offering them and does not
-    // log the same wear twice at the front door tonight.
-    for (final id in ['tee', 'jeans']) {
-      final stored = await repository.byId(ItemId(id));
-      expect(stored?.lifecycle, LifecycleState.inLaundry, reason: id);
-    }
+    // The tee went to the basket; the jeans have more wears in them.
+    final tee = await repository.byId(const ItemId('tee'));
+    final jeans = await repository.byId(const ItemId('jeans'));
+    expect(tee?.lifecycle, LifecycleState.inLaundry);
+    expect(jeans?.lifecycle, LifecycleState.active);
   });
 
   testWidgets('saving is separate from wearing', (tester) async {

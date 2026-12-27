@@ -130,12 +130,12 @@ void main() {
       await tester.longPress(find.text('Cotton tee 0'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nothing here can go in the wash'), findsOneWidget);
+      expect(find.text('Nothing to wash here'), findsOneWidget);
       expect(
         tester
             .widget<FilledButton>(
               find.ancestor(
-                of: find.text('Nothing here can go in the wash'),
+                of: find.text('Nothing to wash here'),
                 matching: find.byType(FilledButton),
               ),
             )

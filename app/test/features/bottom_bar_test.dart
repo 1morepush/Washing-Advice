@@ -34,6 +34,7 @@ import 'package:washing_advice/features/sell/listing_editor_screen.dart';
 import 'package:washing_advice/features/sell/new_listing_screen.dart';
 import 'package:washing_advice/features/sell/sell_screen.dart';
 import 'package:washing_advice/features/settings/settings_screen.dart';
+import 'package:washing_advice/features/today/today_screen.dart';
 import 'package:washing_advice/features/wardrobe/item_detail_screen.dart';
 import 'package:washing_advice/features/wardrobe/wardrobe_screen.dart';
 import 'package:washing_advice/main.dart';
@@ -122,25 +123,24 @@ void main() {
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((d) => d.label)
         .toList();
-    expect(destinations, ['Wardrobe', 'Laundry', 'Outfits', 'Sell', 'More']);
+    expect(destinations, ['Wardrobe', 'Today', 'Laundry', 'Outfits', 'More']);
     expect(find.byTooltip('Open navigation menu'), findsNothing);
     expect(find.byType(Drawer), findsNothing);
   });
 
-  testWidgets('Sell has the seat Ask had, and Ask is not on the bar', (
+  testWidgets('Sell gave Today its seat, and Ask is not on the bar', (
     tester,
   ) async {
     await open(tester);
 
-    expect(place('Sell'), findsOneWidget);
+    expect(place('Today'), findsOneWidget);
+    expect(place('Sell'), findsNothing);
     expect(place('Ask'), findsNothing);
-    // In the order the bar names them: the fourth place, before More.
-    expect(AppDestination.sell.index, 3);
     expect(AppDestination.values.map((d) => d.label), isNot(contains('Ask')));
   });
 
   group('every place the drawer had is still reachable', () {
-    testWidgets('Wardrobe, Laundry, Outfits and Sell from the bar', (
+    testWidgets('Wardrobe, Today, Laundry and Outfits from the bar', (
       tester,
     ) async {
       await open(tester);
@@ -152,8 +152,8 @@ void main() {
       await tapPlace(tester, 'Outfits');
       expect(find.byType(OutfitsScreen), findsOneWidget);
 
-      await tapPlace(tester, 'Sell');
-      expect(find.byType(SellScreen), findsOneWidget);
+      await tapPlace(tester, 'Today');
+      expect(find.byType(TodayScreen), findsOneWidget);
 
       await tapPlace(tester, 'Wardrobe');
       expect(find.byType(WardrobeScreen), findsOneWidget);
@@ -311,7 +311,7 @@ void main() {
       // The place it belongs to is the one lit.
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        1,
+        2,
       );
 
       await systemBack(tester);
@@ -404,18 +404,21 @@ void main() {
       expect(container.exists(databaseProvider), isFalse);
     });
 
-    testWidgets('Back from Sell goes to the first place', (tester) async {
+    testWidgets('Back from Sell goes to More, which opened it', (tester) async {
       await open(tester);
-      await tapPlace(tester, 'Sell');
+      await tapPlace(tester, 'More');
+      await tester.tap(find.widgetWithText(ListTile, 'Sell'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SellScreen).hitTestable(), findsOneWidget);
 
       await systemBack(tester);
 
-      expect(find.byType(WardrobeScreen), findsOneWidget);
+      expect(find.byType(MoreScreen).hitTestable(), findsOneWidget);
     });
   });
 
   group('Ask is opened from More', () {
-    testWidgets('More lists Ask first, and opens it over the bar', (
+    testWidgets('More lists what is off the bar, then Ask, over the bar', (
       tester,
     ) async {
       await open(tester);
@@ -430,6 +433,7 @@ void main() {
           )
           .map((tile) => (tile.title! as Text).data);
       expect(titles, [
+        'Sell',
         'Ask',
         'Should I buy this?',
         'Plan the week',
@@ -565,9 +569,9 @@ void main() {
         expect(tester.takeException(), isNull);
         for (final label in [
           'Wardrobe',
+          'Today',
           'Laundry',
           'Outfits',
-          'Sell',
           'More',
         ]) {
           expect(place(label), findsOneWidget);

@@ -39,6 +39,8 @@ class SettingsStore {
   static const _lookKey = 'look';
   static const _weekPlanKey = 'weekPlan';
   static const _washTimersKey = 'washTimers';
+  static const _savedFiltersKey = 'savedFilters';
+  static const _nudgesSnoozedKey = 'washNudgesSnoozed';
   static const _washReminderKey = 'washReminder';
   static const _lastBackupKey = 'lastBackupAt';
   static const _lastBackupGarmentsKey = 'garmentsAtLastBackup';
@@ -180,6 +182,58 @@ class SettingsStore {
   Future<void> setWeekPlan(WeekPlan plan) =>
       _writeProfile(_weekPlanKey, plan.isEmpty ? null : plan.toJson());
 
+  /// Searches kept under a name.
+  List<SavedFilter> get savedFilters =>
+      _savedFilters(_prefs.getString(_savedFiltersKey));
+
+  static List<SavedFilter> _savedFilters(String? stored) {
+    if (stored == null) return const [];
+    try {
+      return [
+        for (final entry in jsonDecode(stored) as List<Object?>)
+          ?SavedFilter.tryFromJson(entry),
+      ];
+    } on FormatException {
+      return const [];
+    } on TypeError {
+      return const [];
+    }
+  }
+
+  Future<void> setSavedFilters(List<SavedFilter> filters) => _write(
+    _savedFiltersKey,
+    filters.isEmpty
+        ? null
+        : jsonEncode([for (final filter in filters) filter.toJson()]),
+  );
+
+  /// The wash nudges put away with "Not now", and until when, by their key.
+  Map<String, DateTime> get washNudgesSnoozed {
+    final stored = _prefs.getString(_nudgesSnoozedKey);
+    if (stored == null) return const {};
+    try {
+      return {
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(stored) as Map<String, Object?>).entries)
+          key: ?DateTime.tryParse('$value'),
+      };
+    } on FormatException {
+      return const {};
+    } on TypeError {
+      return const {};
+    }
+  }
+
+  Future<void> setWashNudgesSnoozed(Map<String, DateTime> until) => _write(
+    _nudgesSnoozedKey,
+    until.isEmpty
+        ? null
+        : jsonEncode({
+            for (final MapEntry(:key, :value) in until.entries)
+              key: value.toUtc().toIso8601String(),
+          }),
+  );
+
   /// The washes that are running. Not in a backup: by the time one is restored
   /// they are over.
   List<WashTimer> get washTimers {
@@ -277,6 +331,11 @@ class SettingsStore {
     }
     if (_prefs.containsKey(_lookKey)) out[_lookKey] = look.toJson();
     if (!weekPlan.isEmpty) out[_weekPlanKey] = weekPlan.toJson();
+    if (savedFilters.isNotEmpty) {
+      out[_savedFiltersKey] = [
+        for (final filter in savedFilters) filter.toJson(),
+      ];
+    }
     return out;
   }
 
@@ -345,6 +404,12 @@ class SettingsStore {
     );
     await profile(_lookKey, settings[_lookKey], Look.fromJson);
     await profile(_weekPlanKey, settings[_weekPlanKey], WeekPlan.fromJson);
+    if (settings[_savedFiltersKey] case final List<Object?> filters
+        when wanted(_savedFiltersKey) &&
+            _savedFilters(jsonEncode(filters)).isNotEmpty) {
+      await _prefs.setString(_savedFiltersKey, jsonEncode(filters));
+      applied++;
+    }
     return applied;
   }
 

@@ -28,9 +28,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
-import '../history/wear_recorder.dart';
-import 'laundry_controller.dart';
+import '../calendar/calendar_providers.dart';
 import '../history/undo.dart';
+import '../history/wear_log.dart';
 
 /// One garment offered as something you might have worn.
 final class WornCandidate {
@@ -48,32 +48,97 @@ final class WornCandidate {
 
 final class WornTodayState {
   const WornTodayState({
+    required this.day,
     this.candidates = const [],
     this.selected = const {},
+    this.already = const [],
+    this.changed = const {},
     this.saving = false,
-    this.saved = 0,
+    this.done,
     this.occasion,
   });
 
-  /// Clean garments, likeliest first.
+  /// The day being written down: today, or one that was missed.
+  final CalendarDate day;
+
+  /// The garments it could have been, likeliest first.
   final List<WornCandidate> candidates;
 
   final Set<ItemId> selected;
 
+  /// Garments with a wear on [day] already, which are not offered again.
+  final List<WardrobeItem> already;
+
+  /// Garments whose place after this was changed by hand: into the basket when
+  /// the app would have kept them out, or the other way round.
+  final Set<ItemId> changed;
+
   final bool saving;
 
-  /// How many were logged, once it is done.
-  final int saved;
+  /// What was logged, once it is done.
+  final WearOutcome? done;
 
   /// What it was all worn for, if they said. Never required: a wear with no
   /// occasion is worth far more than one nobody logged.
   final Occasion? occasion;
 
-  bool get isDone => saved > 0;
+  bool get isDone => done != null;
+
+  /// The garments picked, those due a wash first.
+  ///
+  /// By what the app makes of them and not by where they are going, so that a
+  /// tap changes one garment's place and not the order of them all.
+  List<WardrobeItem> get picked {
+    final all = [
+      for (final candidate in candidates)
+        if (selected.contains(candidate.item.id)) candidate.item,
+    ];
+    return [
+      for (final item in all)
+        if (_due(item)) item,
+      for (final item in all)
+        if (!_due(item)) item,
+    ];
+  }
+
+  /// Whether [item] goes in the basket when this is logged.
+  ///
+  /// Only something hanging in the wardrobe can: a garment in the wash already
+  /// has been there since, and stays where it is.
+  bool goesToBasket(WardrobeItem item) =>
+      item.lifecycle == LifecycleState.active &&
+      _due(item) != changed.contains(item.id);
+
+  bool _due(WardrobeItem item) {
+    // Washed since the day in question, so that wear is behind it.
+    final washed = item.usage.lastWashedAt?.toLocal();
+    if (washed != null && !CalendarDate.of(washed).isBefore(day)) {
+      return item.isDueForWash;
+    }
+    return item.isDueAfterNextWear;
+  }
+
+  WornTodayState copyWith({
+    List<WornCandidate>? candidates,
+    Set<ItemId>? selected,
+    Set<ItemId>? changed,
+    bool? saving,
+    WearOutcome? done,
+  }) => WornTodayState(
+    day: day,
+    candidates: candidates ?? this.candidates,
+    selected: selected ?? this.selected,
+    already: already,
+    changed: changed ?? this.changed,
+    saving: saving ?? this.saving,
+    done: done ?? this.done,
+    occasion: occasion,
+  );
 }
 
 class WornTodayController extends StateNotifier<WornTodayState> {
-  WornTodayController(this._ref) : super(const WornTodayState()) {
+  WornTodayController(this._ref)
+    : super(WornTodayState(day: _ref.read(calendarTodayProvider))) {
     ready = _load();
   }
 
@@ -84,22 +149,39 @@ class WornTodayController extends StateNotifier<WornTodayState> {
   /// Exposed because the ranking is the whole feature, and a test that
   /// asserted on it before the load finished would be asserting on an empty
   /// list — which passes for the wrong reason far too easily.
-  late final Future<void> ready;
+  late Future<void> ready;
 
   RelationshipGraph _graph = RelationshipGraph.empty();
-  List<WardrobeItem> _clean = const [];
+  List<WardrobeItem> _offered = const [];
+
+  bool get _isToday => state.day == _ref.read(calendarTodayProvider);
+
+  /// Writes down another day instead. What was picked is let go: it was the
+  /// answer to a different question.
+  Future<void> setDay(CalendarDate day) {
+    if (state.saving || state.isDone || day == state.day) return ready;
+    state = WornTodayState(day: day);
+    return ready = _load();
+  }
 
   Future<void> _load() async {
-    // Only what is in the wardrobe. A garment already in the basket cannot
-    // have been worn today and put back in the basket, and offering it would
-    // spend the top of the list on answers that are already recorded.
+    final day = state.day;
     final items = await _ref
         .read(wardrobeRepositoryProvider)
         .query(const WardrobeQuery.everyday());
-    _clean = [
+    // Today, a garment in the basket cannot have been what you had on, and
+    // offering it would spend the top of the list on answers already recorded.
+    // For a day that was missed it is one of the likeliest: worn, dropped in
+    // the wash, and never written down.
+    final possible = [
       for (final item in items)
-        if (item.lifecycle == LifecycleState.active) item,
+        if (item.lifecycle == LifecycleState.active ||
+            !_isToday && item.lifecycle.isInLaundryCycle)
+          item,
     ];
+    final worn = await _ref.read(wearLogProvider).wornOn(day, [
+      for (final item in items) item.id,
+    ]);
 
     try {
       _graph = await _ref.read(coWearGraphProvider.future);
@@ -109,11 +191,23 @@ class WornTodayController extends StateNotifier<WornTodayState> {
       _graph = RelationshipGraph.empty();
     }
 
-    if (!mounted) return;
-    state = WornTodayState(candidates: _rank(const {}), selected: const {});
+    // Somebody may have moved on to another day while this one was read.
+    if (!mounted || state.day != day) return;
+    _offered = [
+      for (final item in possible)
+        if (!worn.contains(item.id)) item,
+    ];
+    state = WornTodayState(
+      day: day,
+      candidates: _rank(const {}),
+      already: [
+        for (final item in items)
+          if (worn.contains(item.id)) item,
+      ],
+    );
   }
 
-  /// Orders the clean wardrobe by how likely each garment is to be the answer.
+  /// Orders what could have been worn by how likely each garment is to be the answer.
   List<WornCandidate> _rank(Set<ItemId> selected) {
     final neighbours = <ItemId>{
       for (final id in selected)
@@ -122,7 +216,7 @@ class WornTodayController extends StateNotifier<WornTodayState> {
 
     final scored =
         [
-          for (final item in _clean)
+          for (final item in _offered)
             (
               item: item,
               withPicked:
@@ -175,33 +269,50 @@ class WornTodayController extends StateNotifier<WornTodayState> {
   void setOccasion(Occasion? occasion) {
     if (state.saving || state.isDone) return;
     state = WornTodayState(
+      day: state.day,
       candidates: state.candidates,
       selected: state.selected,
+      already: state.already,
+      changed: state.changed,
       occasion: occasion,
     );
   }
 
-  Undoable? _done;
-  Occasion? _doneFor;
+  /// Sends [id] to the basket when it was staying, or keeps it when it was
+  /// going.
+  void changePlace(ItemId id) {
+    if (state.saving || state.isDone) return;
+    final changed = {...state.changed};
+    if (!changed.remove(id)) changed.add(id);
+    state = state.copyWith(changed: changed);
+  }
+
+  Undoable? _undoable;
+  WornTodayState? _before;
 
   /// Takes back what [commit] logged, and goes back to the list with the same
   /// garments picked: the likeliest reason to undo is one wrong tap.
   Future<void> undo() async {
-    final done = _done;
-    if (done == null) return;
-    _done = null;
+    final done = _undoable;
+    final before = _before;
+    if (done == null || before == null) return;
+    _undoable = null;
     await _ref.read(undoRecorderProvider).undo(done);
     if (!mounted) return;
-    await _load();
+    state = WornTodayState(day: before.day);
+    await (ready = _load());
     if (!mounted) return;
     final picked = {
-      for (final item in _clean)
-        if (done.ids.contains(item.id)) item.id,
+      for (final item in _offered)
+        if (before.selected.contains(item.id)) item.id,
     };
     state = WornTodayState(
+      day: state.day,
       candidates: _rank(picked),
       selected: picked,
-      occasion: _doneFor,
+      already: state.already,
+      changed: before.changed,
+      occasion: before.occasion,
     );
   }
 
@@ -211,51 +322,58 @@ class WornTodayController extends StateNotifier<WornTodayState> {
 
     final selected = {...state.selected};
     if (!selected.remove(id)) selected.add(id);
-
-    state = WornTodayState(
+    state = state.copyWith(
       candidates: _rank(selected),
       selected: selected,
-      saving: false,
-      occasion: state.occasion,
+      // Its place is asked afresh if it is picked again.
+      changed: {...state.changed}..remove(id),
     );
   }
 
-  /// Records the wear and puts them in the basket.
+  /// Records the wear, and puts what is due a wash in the basket.
   ///
   /// Both, because they are one event to the person doing it. Recording the
-  /// wear without moving the garment leaves the wardrobe claiming a shirt is
-  /// available to wear when it is in a heap; moving it without recording the
-  /// wear loses the only evidence that it was worn at all, which is what cost
-  /// per wear and every fading judgement rest on.
+  /// wear without moving a dirty shirt leaves the wardrobe claiming it is
+  /// there to wear when it is in a heap; moving it without recording the wear
+  /// loses the only evidence that it was worn at all, which is what cost per
+  /// wear and every fading judgement rest on.
   Future<void> commit() async {
     if (state.saving || state.selected.isEmpty) return;
-    final ids = state.selected.toList();
-    final occasion = state.occasion;
-    _doneFor = occasion;
+    final now = state;
+    _before = now;
+    final ids = now.selected.toList();
+    state = now.copyWith(saving: true);
 
-    state = WornTodayState(
-      candidates: state.candidates,
-      selected: state.selected,
-      saving: true,
-      occasion: occasion,
-    );
-
-    // The wear first. `recordOutfit` stamps them all with one instant, which
-    // is what makes them a single occasion to the co-wear graph — the thing
-    // that puts the right garments on screen next time.
-    _done = await _ref.read(undoRecorderProvider).track(ids, () async {
-      await _ref
-          .read(wearRecorderProvider)
-          .recordOutfit(ids, occasion: occasion?.name);
-      await _ref
-          .read(laundryControllerProvider)
-          .move(ids, LifecycleState.inLaundry);
+    final basket = {
+      for (final item in now.picked)
+        if (now.goesToBasket(item)) item.id,
+    };
+    var outcome = const WearOutcome();
+    _undoable = await _ref.read(undoRecorderProvider).track(ids, () async {
+      // One instant for all of it, which is what makes them a single occasion
+      // to the co-wear graph: the thing that puts the right garments on screen
+      // next time.
+      outcome = await _ref
+          .read(wearLogProvider)
+          .log(
+            ids,
+            occasion: now.occasion?.name,
+            at: wornAt(now.day, today: _ref.read(calendarTodayProvider)),
+            wash: basket,
+            keep: now.selected.difference(basket),
+          );
     });
 
     if (!mounted) return;
-    state = WornTodayState(candidates: const [], saved: ids.length);
+    state = now.copyWith(candidates: const [], done: outcome);
   }
 }
+
+/// When on [day] a wear written down now happened: this moment for today, and
+/// noon for a day that is over, which is the one time that is that day
+/// wherever it is read.
+DateTime? wornAt(CalendarDate day, {required CalendarDate today}) =>
+    day == today ? null : DateTime(day.year, day.month, day.day, 12);
 
 final wornTodayControllerProvider =
     StateNotifierProvider.autoDispose<WornTodayController, WornTodayState>(

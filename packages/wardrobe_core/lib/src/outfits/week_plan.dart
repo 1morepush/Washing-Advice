@@ -7,8 +7,8 @@
 library;
 
 import '../events/wear_calendar.dart';
+import '../laundry/wears_before_wash.dart';
 import '../shared/ids.dart';
-import '../wardrobe/model/item_attributes.dart';
 import '../wardrobe/model/lifecycle.dart';
 import '../wardrobe/model/wardrobe_item.dart';
 
@@ -133,16 +133,21 @@ List<PlanWarning> planWarnings(
   final dates = plan.days.keys.where((d) => !d.isBefore(today)).toList()
     ..sort();
   final warnings = <PlanWarning>[];
-  final planned = <ItemId>{};
+  final planned = <ItemId, int>{};
 
   for (final date in dates) {
     final before = date.plusDays(-1);
     final by = before.isBefore(today) ? today : before;
     for (final id in plan.days[date]!.itemIds) {
       final item = byId[id];
-      final again = !planned.add(id);
+      final wears = planned.update(id, (n) => n + 1, ifAbsent: () => 1);
+      final again = wears > 1;
       final problem = _problemWith(item) ??
-          (again && washedAfterEachWear(item!) ? PlanProblem.wornBefore : null);
+          // Fresh from the wash, or with the wears it has left, whichever the
+          // plan has not used up yet.
+          (again && wears > (item!.wearsLeft ?? wears)
+              ? PlanProblem.wornBefore
+              : null);
       if (problem == null) continue;
       // A garment in the basket is one job however many days want it.
       if (again && problem != PlanProblem.wornBefore) continue;
@@ -171,13 +176,7 @@ PlanProblem? _problemWith(WardrobeItem? item) => switch (item?.lifecycle) {
       _ => PlanProblem.gone,
     };
 
-/// Worn next to the skin on the top half, so nobody wears it twice running.
-/// Jeans, coats and shoes are worn for days, and warning about those would
-/// teach people to skip the warnings.
-bool washedAfterEachWear(WardrobeItem item) => switch (item.category) {
-      ItemCategory.top ||
-      ItemCategory.fullBody ||
-      ItemCategory.activewear =>
-        true,
-      _ => false,
-    };
+/// Whether it goes in the wash each time it is worn, so nobody wears it twice
+/// running. Jeans, coats and shoes are worn for days, and warning about those
+/// would teach people to skip the warnings.
+bool washedAfterEachWear(WardrobeItem item) => item.wearLimit == 1;

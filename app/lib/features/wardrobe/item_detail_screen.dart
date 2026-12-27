@@ -21,9 +21,9 @@ import '../../widgets/back_navigation.dart';
 import '../../widgets/status_message.dart';
 import '../laundry/laundry_controller.dart';
 import 'condition_sheet.dart';
+import 'delete_garments.dart';
 import 'item_details.dart';
 import 'report_wear_sheet.dart';
-import 'shared_photos.dart';
 import '../history/undo.dart';
 
 /// The bar's colour and the colour of its icons: the hero's tile, and the
@@ -246,64 +246,7 @@ Future<void> _confirmAndDelete(
   if (confirmed != true) return;
   if (!context.mounted) return;
 
-  // Every file this item ever produced: the originals and any cutout made
-  // from them. Left behind, they are bytes nothing will ever read again —
-  // and on a platform that already has a storage-quota problem, an orphaned
-  // photo per deleted item is exactly the kind of thing that adds up.
-  //
-  // Except a file another garment still shows: the photo of a person is stored
-  // once for every garment found in it. Sell listings hold their own copies.
-  final images = ref.read(imageStoreProvider);
-  final shared = await urisHeldByOthers(
-    ref.read(wardrobeRepositoryProvider),
-    item,
-  );
-  for (final photo in item.photos.photos) {
-    if (!shared.contains(photo.uri)) await images.delete(photo.uri);
-    if (photo.cutoutUri case final String cutoutUri
-        when !shared.contains(cutoutUri)) {
-      await images.delete(cutoutUri);
-    }
-  }
-
-  // A garment that no longer exists cannot stay in a saved outfit — the same
-  // cleanup retiring an item already relies on, including dropping an outfit
-  // left with fewer than two members.
-  await ref.read(outfitRepositoryProvider).removeItem(item.id);
-
-  // Set directly rather than through `transitionTo`: deletion is not a
-  // lifecycle transition anything should be able to refuse, and a duplicate
-  // that had already been marked donated must still be deletable. The photo
-  // paths go with the files — a row nothing will show has no use for them.
-  final now = DateTime.now();
-  await ref
-      .read(wardrobeRepositoryProvider)
-      .save(
-        item.copyWith(
-          lifecycle: LifecycleState.removed,
-          photos: PhotoSet.empty,
-          updatedAt: now,
-        ),
-      );
-  await ref
-      .read(eventLogProvider)
-      .append(
-        LifecycleChanged(
-          id: EventId(ref.read(idGeneratorProvider).next()),
-          itemId: item.id,
-          occurredAt: now,
-          recordedAt: now,
-          to: LifecycleState.removed,
-        ),
-      );
-
-  ref
-    ..invalidate(itemProvider(item.id))
-    ..invalidate(ownedItemsProvider)
-    ..invalidate(ownedCountProvider)
-    ..invalidate(wearsProvider)
-    ..invalidate(savedOutfitsProvider)
-    ..invalidate(knownBrandsProvider);
+  await deleteGarments(ProviderScope.containerOf(context), [item]);
 
   if (!context.mounted) return;
   context.go('/');
@@ -321,7 +264,7 @@ Future<void> _moveSeasonally(
     context,
     ids: [item.id],
     action: () => ref.read(laundryControllerProvider).move([item.id], to),
-    message: to == LifecycleState.stored
+    message: () => to == LifecycleState.stored
         ? '${item.name} is packed away. It is under Packed away on '
               'the Wardrobe.'
         : '${item.name} is back in the wardrobe.',

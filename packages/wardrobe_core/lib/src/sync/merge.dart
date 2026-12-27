@@ -210,6 +210,8 @@ extension MergeItems on WardrobeItem {
       // it back counts as saying something. "Whichever side has one" would
       // bring a withdrawn correction back on the next sync.
       ownCare: corrected('ownCare', ownCare, other.ownCare),
+      wearsBeforeWash:
+          plain('wearsBeforeWash', wearsBeforeWash, other.wearsBeforeWash),
       // The care profile follows its own provenance, exactly as it does when a
       // label meets a rule. A `tagScan` profile from one device beats a
       // `careRule` profile from another without consulting a clock.

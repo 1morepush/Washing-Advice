@@ -199,10 +199,10 @@ void main() {
 
       // The confirmation the Worn today flow gives.
       expect(
-        find.textContaining('4 garments in the basket. Logged as worn today'),
+        find.textContaining('1 in the basket, 3 good to wear again'),
         findsOneWidget,
       );
-      // And, as everywhere else a wear is recorded, into the basket.
+      // And, as everywhere else a wear is recorded, the tee into the basket.
       final tee = await h.wardrobe.byId(const ItemId('tee'));
       expect(tee!.lifecycle, LifecycleState.inLaundry);
     });

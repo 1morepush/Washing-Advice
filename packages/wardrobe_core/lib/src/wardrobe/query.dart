@@ -243,6 +243,67 @@ final class WardrobeQuery {
         offset: offset ?? this.offset,
       );
 
+  /// What a saved filter keeps: the choices a person makes, by name. Paging and
+  /// dates are left out, since both are about one moment.
+  Map<String, Object?> toJson() => {
+        if (kinds.isNotEmpty) 'kinds': _names(kinds),
+        if (categories.isNotEmpty) 'categories': _names(categories),
+        if (types.isNotEmpty) 'types': _names(types),
+        if (colorClasses.isNotEmpty) 'colorClasses': _names(colorClasses),
+        if (brands.isNotEmpty) 'brands': brands.toList()..sort(),
+        if (countries.isNotEmpty) 'countries': countries.toList()..sort(),
+        if (seasons.isNotEmpty) 'seasons': _names(seasons),
+        if (fibers.isNotEmpty) 'fibers': _names(fibers),
+        if (lifecycleStates.isNotEmpty) 'states': _names(lifecycleStates),
+        if (tags.isNotEmpty) 'tags': tags.toList()..sort(),
+        if (text case final String text when text.trim().isNotEmpty)
+          'text': text.trim(),
+        if (favoritesOnly) 'favoritesOnly': true,
+        if (neverWorn) 'neverWorn': true,
+        if (needsCareTagScan) 'needsCareTagScan': true,
+        if (sort != WardrobeSort.recentlyAdded) 'sort': sort.name,
+      };
+
+  /// Reads what [toJson] wrote. A name this version does not know is left out
+  /// rather than losing the rest.
+  static WardrobeQuery fromJson(Map<String, Object?> json) {
+    Set<T> pick<T extends Enum>(String key, List<T> values) {
+      final byName = values.asNameMap();
+      return {
+        if (json[key] case final List<Object?> names)
+          for (final name in names)
+            if (byName[name] case final T value) value,
+      };
+    }
+
+    Set<String> words(String key) => {
+          if (json[key] case final List<Object?> all)
+            ...all.whereType<String>(),
+        };
+
+    return WardrobeQuery(
+      kinds: pick('kinds', ItemKind.values),
+      categories: pick('categories', ItemCategory.values),
+      types: pick('types', ItemType.values),
+      colorClasses: pick('colorClasses', ColorClass.values),
+      brands: words('brands'),
+      countries: words('countries'),
+      seasons: pick('seasons', Season.values),
+      fibers: pick('fibers', Fiber.values),
+      lifecycleStates: pick('states', LifecycleState.values),
+      tags: words('tags'),
+      text: json['text'] is String ? json['text']! as String : null,
+      favoritesOnly: json['favoritesOnly'] == true,
+      neverWorn: json['neverWorn'] == true,
+      needsCareTagScan: json['needsCareTagScan'] == true,
+      sort: WardrobeSort.values.asNameMap()[json['sort']] ??
+          WardrobeSort.recentlyAdded,
+    );
+  }
+
+  static List<String> _names(Set<Enum> values) =>
+      [for (final value in values) value.name]..sort();
+
   /// Clears every filter, keeping sort and paging.
   WardrobeQuery cleared() => WardrobeQuery(
         sort: sort,
@@ -306,3 +367,28 @@ final class WardrobeQuery {
 
 bool _setEquals<T>(Set<T> a, Set<T> b) =>
     a.length == b.length && a.containsAll(b);
+
+/// A query somebody keeps under a name.
+final class SavedFilter {
+  const SavedFilter({required this.name, required this.query});
+
+  final String name;
+  final WardrobeQuery query;
+
+  Map<String, Object?> toJson() => {'name': name, 'query': query.toJson()};
+
+  /// Null for anything that does not read as one.
+  static SavedFilter? tryFromJson(Object? json) => switch (json) {
+        {'name': final String name, 'query': final Map<String, Object?> query}
+            when name.trim().isNotEmpty =>
+          SavedFilter(name: name, query: WardrobeQuery.fromJson(query)),
+        _ => null,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is SavedFilter && other.name == name && other.query == query;
+
+  @override
+  int get hashCode => Object.hash(name, query);
+}

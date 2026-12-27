@@ -17,39 +17,51 @@ import '../../widgets/occasion_picker.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
+import '../calendar/calendar_providers.dart';
+import '../calendar/calendar_words.dart';
+import '../history/wear_log.dart';
 import 'worn_today_controller.dart';
 import '../wardrobe/wardrobe_screen.dart' show groupDuplicatesProvider;
 
-class WornTodayScreen extends ConsumerWidget {
-  const WornTodayScreen({super.key});
+class WornTodayScreen extends ConsumerStatefulWidget {
+  const WornTodayScreen({this.day, super.key});
+
+  /// The day to write down, when it is not today.
+  final CalendarDate? day;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WornTodayScreen> createState() => _WornTodayScreenState();
+}
+
+class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.day case final CalendarDate day) {
+      Future.microtask(() {
+        if (mounted) {
+          ref.read(wornTodayControllerProvider.notifier).setDay(day);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(wornTodayControllerProvider);
     final controller = ref.read(wornTodayControllerProvider.notifier);
     final theme = Theme.of(context);
+    final today = ref.watch(calendarTodayProvider);
+    final isToday = state.day == today;
 
-    if (state.isDone) {
+    if (state.done case final WearOutcome done) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Worn today')),
-        body: StatusMessage(
-          icon: Icons.check_circle_outline,
-          title: state.saved == 1
-              ? '1 garment in the basket'
-              : '${state.saved} garments in the basket',
-          detail: 'Logged as worn today, and ready for the next wash.',
-          action: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              TextButton(onPressed: controller.undo, child: const Text('Undo')),
-              FilledButton(
-                onPressed: () => context.go('/laundry'),
-                child: const Text('Done'),
-              ),
-            ],
-          ),
+        appBar: AppBar(title: Text(wornTitle(state.day, today))),
+        body: WornDone(
+          outcome: done,
+          day: state.day,
+          today: today,
+          onUndo: controller.undo,
         ),
       );
     }
@@ -58,29 +70,35 @@ class WornTodayScreen extends ConsumerWidget {
     final tiles = _tiles(state, grouping: ref.watch(groupDuplicatesProvider));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Worn today')),
+      appBar: AppBar(title: Text(wornTitle(state.day, today))),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-            child: Text(
-              state.candidates.isEmpty
-                  ? 'Nothing in the wardrobe to put in the basket.'
-                  : 'Tap what you had on. The list reorders as you go — what '
-                        'you usually wear together comes to the top.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          _DayRow(
+            day: state.day,
+            today: today,
+            onChanged: controller.setDay,
+            onPhoto: () => context.push(
+              isToday
+                  ? '/laundry/worn/photo'
+                  : '/laundry/worn/photo?day=${dateSlug(state.day)}',
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                onPressed: () => context.push('/laundry/worn/photo'),
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('From a photo'),
+              child: Text(
+                state.candidates.isEmpty && state.already.isEmpty
+                    ? 'Nothing in the wardrobe to pick from.'
+                    : state.already.isEmpty
+                    ? 'Tap what you had on. What you usually wear together '
+                          'comes to the top.'
+                    : 'Already down for ${isToday ? 'today' : 'this day'}: '
+                          '${_names(state.already)}. Tap anything else you '
+                          'had on.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
@@ -107,7 +125,8 @@ class WornTodayScreen extends ConsumerWidget {
           ),
           // Only once something is picked. Before that it is a question about
           // nothing, standing between somebody tired and their clothes.
-          if (chosen > 0)
+          if (chosen > 0) ...[
+            _Places(state: state, onChange: controller.changePlace),
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: OccasionPicker(
@@ -115,6 +134,7 @@ class WornTodayScreen extends ConsumerWidget {
                 onChanged: controller.setOccasion,
               ),
             ),
+          ],
           SafeArea(
             top: false,
             child: Padding(
@@ -125,21 +145,207 @@ class WornTodayScreen extends ConsumerWidget {
                   onPressed: chosen == 0 || state.saving
                       ? null
                       : controller.commit,
-                  icon: const Icon(Icons.local_laundry_service_outlined),
-                  // Names both halves of what happens, because one of them is
-                  // invisible: the garment moving is obvious, the wear being
-                  // recorded is not, and it is the half that feeds cost per
-                  // wear and everything downstream of it.
+                  icon: const Icon(Icons.checkroom_outlined),
+                  // Says how many go in the basket, because that half is no
+                  // longer all of them.
                   label: Text(
                     chosen == 0
                         ? 'Pick what you wore'
-                        : chosen == 1
-                        ? 'Log 1 and put it in the basket'
-                        : 'Log $chosen and put them in the basket',
+                        : logLabel(
+                            chosen,
+                            state.picked.where(state.goesToBasket).length,
+                          ),
                   ),
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _names(List<WardrobeItem> items) => items.length > 3
+      ? '${items.length} garments'
+      : [for (final item in items) item.displayName].join(', ');
+}
+
+/// "Log 3, 1 to the basket".
+String logLabel(int picked, int toBasket) => toBasket == 0
+    ? 'Log $picked as worn'
+    : toBasket == picked
+    ? 'Log $picked, into the basket'
+    : 'Log $picked, $toBasket to the basket';
+
+String wornTitle(CalendarDate day, CalendarDate today) =>
+    day == today ? 'Worn today' : 'What you wore';
+
+/// Which day this is about, and the way to answer it with a photo.
+class _DayRow extends StatelessWidget {
+  const _DayRow({
+    required this.day,
+    required this.today,
+    required this.onChanged,
+    required this.onPhoto,
+  });
+
+  final CalendarDate day;
+  final CalendarDate today;
+  final ValueChanged<CalendarDate> onChanged;
+  final VoidCallback onPhoto;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(day.year, day.month, day.day),
+      firstDate: DateTime(today.year - 5),
+      lastDate: DateTime(today.year, today.month, today.day),
+      helpText: 'Which day?',
+    );
+    if (picked != null) onChanged(CalendarDate.of(picked));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final yesterday = today.plusDays(-1);
+    final other = day != today && day != yesterday;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          for (final (label, date) in [
+            ('Today', today),
+            ('Yesterday', yesterday),
+          ]) ...[
+            ChoiceChip(
+              label: Text(label),
+              selected: day == date,
+              onSelected: (_) => onChanged(date),
+            ),
+            const SizedBox(width: 8),
+          ],
+          ChoiceChip(
+            label: Text(other ? dayTitle(day, relativeTo: today) : 'Earlier'),
+            selected: other,
+            onSelected: (_) => _pick(context),
+          ),
+          const SizedBox(width: 8),
+          ActionChip(
+            avatar: const Icon(Icons.camera_alt_outlined, size: 18),
+            // Short, so that all four fit beside each other on a phone.
+            label: const Text('Photo'),
+            tooltip: 'From a photo',
+            onPressed: onPhoto,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where each picked garment goes once it is logged: the basket, or back in the
+/// wardrobe for another wear. One tap changes it.
+class _Places extends StatelessWidget {
+  const _Places({required this.state, required this.onChange});
+
+  final WornTodayState state;
+  final ValueChanged<ItemId> onChange;
+
+  static String _place(WardrobeItem item, {required bool basket}) {
+    if (basket) return 'basket';
+    if (item.lifecycle != LifecycleState.active) return 'in the wash already';
+    final limit = item.wearLimit;
+    final wear = item.usage.wearsSinceWash + 1;
+    return limit == null || wear > limit ? 'stays' : 'wear $wear of $limit';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text(
+            'Ticked goes in the basket. Tap to change.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              for (final item in state.picked)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(
+                      '${item.displayName} · '
+                      '${_place(item, basket: state.goesToBasket(item))}',
+                    ),
+                    selected: state.goesToBasket(item),
+                    onSelected: item.lifecycle == LifecycleState.active
+                        ? (_) => onChange(item.id)
+                        : null,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What was logged and where it all is now. Shared with the photo way in.
+class WornDone extends StatelessWidget {
+  const WornDone({
+    required this.outcome,
+    required this.day,
+    required this.today,
+    required this.onUndo,
+    super.key,
+  });
+
+  final WearOutcome outcome;
+  final CalendarDate day;
+  final CalendarDate today;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final basket = outcome.basket.length;
+    final logged = outcome.logged.length;
+    return StatusMessage(
+      icon: Icons.check_circle_outline,
+      title: logged == 1 ? '1 garment logged' : '$logged garments logged',
+      detail: [
+        day == today
+            ? 'Worn today.'
+            : 'Worn on ${dayTitle(day, relativeTo: today)}.',
+        if (basket > 0)
+          basket == logged
+              ? 'In the basket, ready for the next wash.'
+              : '$basket in the basket.',
+        if (outcome.kept > 0)
+          outcome.kept == logged
+              ? 'Still good to wear again.'
+              : '${outcome.kept} still good to wear again.',
+      ].join(' '),
+      action: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.center,
+        children: [
+          TextButton(onPressed: onUndo, child: const Text('Undo')),
+          FilledButton(
+            onPressed: () => context.go('/laundry'),
+            child: const Text('Done'),
           ),
         ],
       ),

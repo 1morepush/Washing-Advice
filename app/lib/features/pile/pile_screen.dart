@@ -447,7 +447,7 @@ class _AddToWashState extends ConsumerState<_AddToWash> {
             alsoUndo: () async {
               if (mounted) setState(() => _added = false);
             },
-            message: count == 1
+            message: () => count == 1
                 ? '1 garment put in the basket.'
                 : '$count garments put in the basket.',
           );

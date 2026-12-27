@@ -102,6 +102,30 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.49.0',
+    name: 'Worn In',
+    date: DateTime.utc(2026, 12, 27),
+    headline: 'Only dirty clothes go in the basket, and a page for today',
+    changes: [
+      'Logging what you wore puts only what is due a wash in the basket. A tee '
+          'goes after one wear, jeans after six, shoes never. Change it with a '
+          'tap when you log, or for good on the garment\u2019s page.',
+      'What did you wear? now works for yesterday or any earlier day, and from '
+          'an empty day in the calendar.',
+      'New: Today. The weather, what to put on, the wash that is running, what '
+          'is dry, and tomorrow. It has Sell\u2019s place on the bottom bar; '
+          'Sell is now first under More. Settings, Layout swaps them back.',
+      'Hold a garment in the Wardrobe to pick several, then Edit: season, '
+          'brand, favorites, how often they are washed, pack away or delete.',
+      'Save a filter and it becomes a button on the Wardrobe. There is a new '
+          'filter too: Clean now.',
+      'You are told when clean T-shirts, socks and the like are running out, '
+          'or when there is enough for a full load.',
+      'Put away shows what goes back where, and lets you leave out what is '
+          'still damp.',
+    ],
+  ),
+  Release(
     version: '0.48.1',
     name: 'Mind the Gap',
     date: DateTime.utc(2026, 12, 26),

@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
@@ -16,16 +17,23 @@ import '../../widgets/occasion_picker.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
+import '../calendar/calendar_providers.dart';
 import '../scan/scan_parts.dart';
+import 'worn_today_controller.dart' show wornAt;
 import 'worn_today_photo_controller.dart';
+import 'worn_today_screen.dart' show WornDone;
 
 class WornTodayPhotoScreen extends ConsumerWidget {
-  const WornTodayPhotoScreen({super.key});
+  const WornTodayPhotoScreen({this.day, super.key});
+
+  /// The day the photo is of, when it is not today.
+  final CalendarDate? day;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(wornTodayPhotoControllerProvider);
     final controller = ref.read(wornTodayPhotoControllerProvider.notifier);
+    final today = ref.watch(calendarTodayProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('From a photo')),
@@ -40,7 +48,12 @@ class WornTodayPhotoScreen extends ConsumerWidget {
           heading: true,
           gap: 24,
         ),
-        WornPhase.result => _Result(state: state, controller: controller),
+        WornPhase.result => _Result(
+          state: state,
+          controller: controller,
+          onConfirm: () =>
+              controller.confirm(at: wornAt(day ?? today, today: today)),
+        ),
         WornPhase.failed => StatusMessage(
           icon: Icons.error_outline,
           title: 'That did not work',
@@ -55,24 +68,11 @@ class WornTodayPhotoScreen extends ConsumerWidget {
                   child: const Text('Start again'),
                 ),
         ),
-        WornPhase.done => StatusMessage(
-          icon: Icons.check_circle_outline,
-          title: state.saved == 1
-              ? '1 garment in the basket'
-              : '${state.saved} garments in the basket',
-          detail: 'Logged as worn today, and ready for the next wash.',
-          action: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              TextButton(onPressed: controller.undo, child: const Text('Undo')),
-              FilledButton(
-                onPressed: () => context.go('/laundry'),
-                child: const Text('Done'),
-              ),
-            ],
-          ),
+        WornPhase.done => WornDone(
+          outcome: state.done!,
+          day: day ?? today,
+          today: today,
+          onUndo: controller.undo,
         ),
       },
     );
@@ -146,10 +146,15 @@ class _Start extends StatelessWidget {
 }
 
 class _Result extends StatelessWidget {
-  const _Result({required this.state, required this.controller});
+  const _Result({
+    required this.state,
+    required this.controller,
+    required this.onConfirm,
+  });
 
   final WornTodayPhotoState state;
   final WornTodayPhotoController controller;
+  final VoidCallback onConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -236,16 +241,10 @@ class _Result extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: chosen == 0 || state.saving
-                    ? null
-                    : controller.confirm,
-                icon: const Icon(Icons.local_laundry_service_outlined),
+                onPressed: chosen == 0 || state.saving ? null : onConfirm,
+                icon: const Icon(Icons.checkroom_outlined),
                 label: Text(
-                  chosen == 0
-                      ? 'Tick what you wore'
-                      : chosen == 1
-                      ? 'Log 1 and put it in the basket'
-                      : 'Log $chosen and put them in the basket',
+                  chosen == 0 ? 'Tick what you wore' : 'Log $chosen as worn',
                 ),
               ),
             ),

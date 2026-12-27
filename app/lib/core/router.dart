@@ -11,6 +11,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../features/buy/buy_screen.dart';
 import '../features/calendar/calendar_day_screen.dart';
 import '../features/calendar/calendar_screen.dart';
+import '../features/calendar/calendar_words.dart' show parseDateSlug;
 import '../features/chat/chat_screen.dart';
 import '../features/insights/insights_screen.dart';
 import '../features/laundry/laundry_screen.dart';
@@ -34,6 +35,7 @@ import '../features/sell/new_listing_screen.dart';
 import '../features/sell/sell_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/stains/stain_screen.dart';
+import '../features/today/today_screen.dart';
 import '../features/wardrobe/seasonal_swap_screen.dart';
 import '../features/wardrobe/edit_item_screen.dart';
 import '../features/wardrobe/item_detail_screen.dart';
@@ -45,7 +47,7 @@ import '../widgets/photo_viewer.dart';
 
 /// Builds the app's router.
 ///
-/// Two kinds of destination. The five places on the bottom bar are the
+/// Two kinds of destination. The places the bottom bar can hold are the
 /// branches of one `StatefulShellRoute`: each keeps its own stack, and Back
 /// from them goes to the first place and then leaves the app. Everything else
 /// — a garment, a listing being written, a scan, a stain, Ask, Packing,
@@ -73,6 +75,10 @@ GoRouter buildRouter({String initialLocation = '/'}) {
   return _router(initialLocation);
 }
 
+/// The day a `?day=2026-03-04` asks about, or null for today.
+CalendarDate? _day(GoRouterState state) =>
+    parseDateSlug(state.uri.queryParameters['day'] ?? '');
+
 GoRouter _router(String initialLocation) => GoRouter(
   initialLocation: initialLocation,
   routes: [
@@ -83,6 +89,11 @@ GoRouter _router(String initialLocation) => GoRouter(
         StatefulShellBranch(
           routes: [
             GoRoute(path: '/', builder: (_, _) => const WardrobeScreen()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
           ],
         ),
         StatefulShellBranch(
@@ -103,11 +114,12 @@ GoRouter _router(String initialLocation) => GoRouter(
                 // stack is the same.
                 GoRoute(
                   path: 'worn',
-                  builder: (_, _) => const WornTodayScreen(),
+                  builder: (_, state) => WornTodayScreen(day: _day(state)),
                   routes: [
                     GoRoute(
                       path: 'photo',
-                      builder: (_, _) => const WornTodayPhotoScreen(),
+                      builder: (_, state) =>
+                          WornTodayPhotoScreen(day: _day(state)),
                     ),
                   ],
                 ),

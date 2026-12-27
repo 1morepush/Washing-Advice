@@ -56,8 +56,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(ringed(), 1);
+    // On the tile; the chip below draws its own tick and not an icon.
     expect(find.byIcon(Icons.check), findsOneWidget);
-    expect(find.text('Log 1 and put it in the basket'), findsOneWidget);
+    expect(find.text('Log 1, into the basket'), findsOneWidget);
 
     ChoiceChip work() =>
         tester.widget(find.widgetWithText(ChoiceChip, Occasion.work.label));

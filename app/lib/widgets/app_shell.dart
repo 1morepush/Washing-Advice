@@ -1,10 +1,11 @@
 /// Navigation between the app's top-level places.
 ///
 /// A bottom bar of five, because the places someone moves between all day —
-/// the wardrobe, the washing, what to wear, what is up for sale — belong under
-/// a thumb, and a menu behind an icon hid every one of them. Ask, Packing,
-/// Insights and Settings are used far less often and live one tap away under
-/// More.
+/// the wardrobe, today, the washing, what to wear — belong under a thumb, and a
+/// menu behind an icon hid every one of them. There are six places and room for
+/// five, so one is always under More: Sell, until somebody chooses otherwise.
+/// Ask, Packing, Insights and Settings are used far less often and live there
+/// too.
 ///
 /// Each place keeps its own history: the shell is a `StatefulShellRoute`, so
 /// switching away and back finds the screen, its stack and its scroll where
@@ -32,6 +33,7 @@ import 'rinse_kit.dart';
 /// One place on the bar, in the order they appear.
 enum AppDestination {
   wardrobe('Wardrobe', '/', Icons.checkroom_outlined, Icons.checkroom),
+  today('Today', '/today', Icons.today_outlined, Icons.today),
   laundry(
     'Laundry',
     '/laundry',

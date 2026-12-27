@@ -82,7 +82,7 @@ async function tapText(page, text) {
  * between them. Same two lookups as `tapText`, for the same reason.
  */
 async function expectBar(page) {
-  for (const label of ['Wardrobe', 'Laundry', 'Outfits', 'Sell', 'More']) {
+  for (const label of ['Wardrobe', 'Today', 'Laundry', 'Outfits', 'More']) {
     // The destination as the bar exposes it: a tab or a button whose name
     // *starts with* the label as a whole word (Flutter appends "Tab 2 of 5"),
     // so neither a screen title that happens to say "Sell" nor a longer label
@@ -130,13 +130,17 @@ async function openApp(theme) {
   await page.goto(`${BASE}/`, { waitUntil: 'load' });
   await ready(page);
 
-  // Turn on the accessibility tree so text is clickable.
+  await makeClickable(page);
+  return { context, page };
+}
+
+/** Turns on the accessibility tree, which is what makes text clickable. */
+async function makeClickable(page) {
   await page.evaluate(() => {
     const button = document.querySelector('flt-semantics-placeholder');
     if (button) button.click();
   });
   await page.waitForTimeout(800);
-  return { context, page };
 }
 
 const wants = (part) => !process.env.ONLY || process.env.ONLY === part;
@@ -351,6 +355,36 @@ if (wants('more')) {
   await open('/more');
   await shot(page, 'more');
 
+  await open('/today');
+  await shot(page, 'today');
+
+  // Two garments that go different ways once logged: one to the basket, one
+  // good for another wear.
+  await open('/laundry/worn');
+  // The trainers first: the rest are lower down until what they are worn with
+  // brings them up.
+  for (const garment of ['White trainers', 'Black tailored trousers', 'Cream silk blouse']) {
+    await tapText(page, garment);
+  }
+  await shot(page, 'worn-today');
+
+  // Picking several: held, because that is how it is started. On a page of its
+  // own, since a press is only seen as held until the text is made clickable.
+  const several = await context.newPage();
+  await several.goto(`${BASE}/`, { waitUntil: 'load' });
+  await ready(several);
+  await several.waitForTimeout(1500);
+  await several.mouse.move(100, 480);
+  await several.mouse.down();
+  await several.waitForTimeout(1000);
+  await several.mouse.up();
+  await several.waitForTimeout(500);
+  await makeClickable(several);
+  await tapText(several, 'Cream silk blouse');
+  await tapText(several, 'Edit');
+  await shot(several, 'edit-several');
+  await several.close();
+
   await open('/buy');
   await tapText(page, 'Take a photo');
   await page.waitForTimeout(2500);
@@ -385,6 +419,12 @@ if (wants('more')) {
   await page.waitForTimeout(1200);
   await tapText(page, 'Washing');
   await shot(page, 'wash-timer');
+
+  await open('/laundry');
+  await tapText(page, 'Drying');
+  await tapText(page, 'Put away');
+  await page.waitForTimeout(800);
+  await shot(page, 'put-away');
 
   // The same wardrobe in another colour. Last, because it is remembered.
   await open('/settings');

@@ -100,7 +100,7 @@ class DryByCard extends ConsumerWidget {
       lines.add(
         _Line(
           place: place,
-          text: _when(context, doneAt, now),
+          text: dryWhen(context, doneAt, now),
           detail: [
             if (items.length > 1 && estimate.slowest != null)
               '${estimate.slowest!.name} takes longest',
@@ -201,7 +201,7 @@ class _Line extends StatelessWidget {
 }
 
 /// `dry now`, `about 4:30 PM`, `tomorrow about 9:00 AM`.
-String _when(BuildContext context, DateTime doneAt, DateTime now) {
+String dryWhen(BuildContext context, DateTime doneAt, DateTime now) {
   if (!doneAt.isAfter(now)) return 'should be dry now';
   final time = MaterialLocalizations.of(
     context,

@@ -18,6 +18,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import 'saved_filters.dart';
 import 'wardrobe_screen.dart';
 
 /// Opens the filter sheet, applying changes as they are made.
@@ -28,6 +29,10 @@ Future<void> showFilterSheet(BuildContext context) => showModalBottomSheet(
   builder: (context) =>
       const FractionallySizedBox(heightFactor: 0.85, child: FilterSheet()),
 );
+
+/// Whether [query] shows only what can be worn right now.
+bool cleanOnly(WardrobeQuery query) =>
+    query.lifecycleStates.singleOrNull == LifecycleState.active;
 
 class FilterSheet extends ConsumerWidget {
   const FilterSheet({super.key});
@@ -65,6 +70,7 @@ class FilterSheet extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
             children: [
+              const _SavedSection(),
               _Section(
                 title: 'Category',
                 child: _ChipGroup<ItemCategory>(
@@ -123,6 +129,17 @@ class FilterSheet extends ConsumerWidget {
                   runSpacing: 8,
                   children: [
                     FilterChip(
+                      label: const Text('Clean now'),
+                      selected: cleanOnly(query),
+                      onSelected: (on) => update(
+                        (q) => q.copyWith(
+                          lifecycleStates: on
+                              ? const {LifecycleState.active}
+                              : WardrobeScreen.baseline.lifecycleStates,
+                        ),
+                      ),
+                    ),
+                    FilterChip(
                       label: const Text('Favorites'),
                       selected: query.favoritesOnly,
                       onSelected: (on) =>
@@ -159,16 +176,59 @@ class FilterSheet extends ConsumerWidget {
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const _ResultCount(),
-              ),
+            child: Row(
+              children: [
+                if (query != WardrobeScreen.baseline) ...[
+                  FilledButton.tonalIcon(
+                    onPressed: () => saveCurrentFilter(context, ref),
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    label: const Text('Save'),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const _ResultCount(),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The filters kept under a name: tap to use one, or its cross to let it go.
+class _SavedSection extends ConsumerWidget {
+  const _SavedSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = ref.watch(savedFiltersProvider);
+    if (saved.isEmpty) return const SizedBox.shrink();
+    final query = ref.watch(wardrobeQueryProvider);
+
+    return _Section(
+      title: 'Saved',
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final filter in saved)
+            InputChip(
+              label: Text(filter.name),
+              selected: filter.query == query,
+              onSelected: (_) =>
+                  ref.read(wardrobeQueryProvider.notifier).state = filter.query,
+              onDeleted: () =>
+                  ref.read(savedFiltersProvider.notifier).remove(filter),
+              deleteButtonTooltipMessage: 'Delete ${filter.name}',
+            ),
+        ],
+      ),
     );
   }
 }

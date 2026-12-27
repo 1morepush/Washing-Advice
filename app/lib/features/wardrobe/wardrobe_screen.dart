@@ -13,7 +13,9 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/motion.dart';
 import '../laundry/laundry_controller.dart';
+import 'bulk_edit.dart';
 import 'filter_sheet.dart';
+import 'saved_filters.dart';
 import 'wardrobe_notice.dart';
 import 'widgets/item_card.dart';
 import 'widgets/item_tile.dart';
@@ -97,12 +99,9 @@ class WardrobeScreen extends ConsumerWidget {
             // lifecycle filter in `.owned()` is the default view, and badging
             // it as an active filter would show "1" to someone who has set
             // nothing.
-            count: ref
-                .watch(wardrobeQueryProvider)
-                .copyWith(
-                  lifecycleStates: WardrobeScreen.baseline.lifecycleStates,
-                )
-                .activeFilterCount,
+            count:
+                ref.watch(wardrobeQueryProvider).activeFilterCount +
+                (cleanOnly(ref.watch(wardrobeQueryProvider)) ? 1 : 0),
             onPressed: () => showFilterSheet(context),
           ),
         ],
@@ -373,7 +372,13 @@ class _QuickFilters extends ConsumerWidget {
     final owned = ref.watch(everydayCountProvider).valueOrNull;
     final notifier = ref.read(wardrobeQueryProvider.notifier);
 
-    final allOn = query.categories.isEmpty && !query.needsCareTagScan;
+    final saved = ref.watch(savedFiltersProvider);
+    final inUse = saved.where((filter) => filter.query == query).firstOrNull;
+    final allOn =
+        query.categories.isEmpty &&
+        !query.needsCareTagScan &&
+        !cleanOnly(query) &&
+        inUse == null;
     final packed = ref.watch(packedAwayCountProvider).valueOrNull ?? 0;
     final packedAway =
         query.lifecycleStates.length == 1 &&
@@ -396,6 +401,18 @@ class _QuickFilters extends ConsumerWidget {
               ),
             ),
           ),
+          for (final filter in saved) ...[
+            const SizedBox(width: 8),
+            ChoiceChip(
+              avatar: const Icon(Icons.bookmark_outline, size: 18),
+              label: Text(filter.name),
+              selected: filter == inUse,
+              // Tapped again, back to everything: a saved filter is a whole
+              // view, and not one more condition on the last one.
+              onSelected: (on) =>
+                  notifier.state = on ? filter.query : WardrobeScreen.baseline,
+            ),
+          ],
           for (final category in _categories) ...[
             const SizedBox(width: 8),
             ChoiceChip(
@@ -640,8 +657,7 @@ void toggleWardrobeSelection(WidgetRef ref, ItemId id) {
 ///
 /// Everything a selection cannot use is gone: the navigation bar, the search box, the
 /// filter button and both floating buttons. What is left says how many are
-/// picked, how to take them all, how to stop, and the one action worth doing in
-/// bulk.
+/// picked, how to take them all, how to stop, and what to do with them.
 class _SelectionScaffold extends ConsumerWidget {
   const _SelectionScaffold({required this.selection, required this.items});
 
@@ -683,33 +699,65 @@ class _SelectionScaffold extends ConsumerWidget {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: FilledButton.icon(
-            onPressed: washable.isEmpty
-                ? null
-                : () async {
-                    final laundry = ref.read(laundryControllerProvider);
-                    await withUndo(
-                      context,
-                      ids: washable,
-                      action: () =>
-                          laundry.move(washable, LifecycleState.inLaundry),
-                      message: washable.length == 1
-                          ? '1 garment put in the basket.'
-                          : '${washable.length} garments put in the basket.',
-                    );
-                    clear();
-                  },
-            icon: const Icon(Icons.local_laundry_service_outlined),
-            label: Text(
-              washable.isEmpty
-                  ? 'Nothing here can go in the wash'
-                  : 'Put ${washable.length} in the wash',
+          child: _SelectionActions(
+            onEdit: () async {
+              final picked = [
+                for (final item in items)
+                  if (selection.contains(item.id)) item,
+              ];
+              if (picked.isEmpty) return;
+              if (await editSeveral(context, picked)) clear();
+            },
+            wash: FilledButton.icon(
+              onPressed: washable.isEmpty
+                  ? null
+                  : () async {
+                      final laundry = ref.read(laundryControllerProvider);
+                      await withUndo(
+                        context,
+                        ids: washable,
+                        action: () =>
+                            laundry.move(washable, LifecycleState.inLaundry),
+                        message: () => washable.length == 1
+                            ? '1 garment put in the basket.'
+                            : '${washable.length} garments put in the basket.',
+                      );
+                      clear();
+                    },
+              icon: const Icon(Icons.local_laundry_service_outlined),
+              label: Text(
+                washable.isEmpty
+                    ? 'Nothing to wash here'
+                    : 'Put ${washable.length} in the wash',
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The basket, which is what picking several is mostly for, and beside it
+/// everything else that can be done to them.
+class _SelectionActions extends StatelessWidget {
+  const _SelectionActions({required this.wash, required this.onEdit});
+
+  final Widget wash;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: wash),
+      const SizedBox(width: 8),
+      FilledButton.tonalIcon(
+        onPressed: onEdit,
+        icon: const Icon(Icons.edit_outlined),
+        label: const Text('Edit'),
+      ),
+    ],
+  );
 }
 
 class _SearchField extends StatefulWidget {

@@ -114,4 +114,21 @@ void main() {
       const CalendarDate(2027, 1, 2),
     );
   });
+
+  test('jeans on their last wear before a wash cannot be planned twice', () {
+    final found = warnings(
+      const WeekPlan()
+          .withDay(monday, wearing(['jeans']))
+          .withDay(thursday, wearing(['jeans'])),
+      [
+        buildItem(
+          id: 'jeans',
+          type: ItemType.jeans,
+          usage: const UsageStats(timesWorn: 5, wearsSinceWash: 5),
+        ),
+      ],
+    );
+    expect(found.single.problem, PlanProblem.wornBefore);
+    expect(found.single.date, thursday);
+  });
 }

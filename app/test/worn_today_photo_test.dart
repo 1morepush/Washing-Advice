@@ -184,9 +184,11 @@ void main() {
         reason: 'one outfit, one instant',
       );
       expect(state().phase, WornPhase.done);
-      expect(state().saved, 2);
-      final moved = await repository.byId(const ItemId('jumper'));
-      expect(moved!.lifecycle, LifecycleState.inLaundry);
+      expect(state().done?.logged.length, 2);
+      // Neither is due a wash after one wear, so both stay where they are.
+      final jumper = await repository.byId(const ItemId('jumper'));
+      expect(jumper!.usage.timesWorn, 1);
+      expect(jumper.lifecycle, LifecycleState.active);
     });
 
     testWidgets('what it was for is logged, and survives undo', (tester) async {

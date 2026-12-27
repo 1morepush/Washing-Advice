@@ -129,15 +129,14 @@ void main() {
     expect(logged, hasLength(2));
     // One instant, so the log reads as one outfit rather than two coincidences.
     expect(logged.map((e) => e.occurredAt).toSet(), hasLength(1));
-    expect(find.textContaining('worn together'), findsOneWidget);
+    expect(find.textContaining('Recorded as worn'), findsOneWidget);
   });
 
-  testWidgets('and puts them in the basket, as every other wear does', (
+  testWidgets('and puts what is due a wash in the basket, and only that', (
     tester,
   ) async {
-    // Otherwise the wardrobe keeps offering a shirt that is on its way to the
-    // pile — and "What did you wear today?" offers it again tonight, where a
-    // second tap logs the same wear twice.
+    // A worn tee left in the wardrobe is offered again tomorrow; jeans put in
+    // the basket after one wear are washed five times too often.
     await repository.saveAll([
       confidentItem(id: 'tee', name: 'Cream tee', hex: '#F2E8D5'),
       confidentItem(id: 'jeans', name: 'Navy jeans', type: ItemType.jeans),
@@ -147,11 +146,14 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Wearing this').first);
     await tester.pumpAndSettle();
 
-    for (final id in ['tee', 'jeans']) {
-      final stored = await repository.byId(ItemId(id));
-      expect(stored?.lifecycle, LifecycleState.inLaundry, reason: id);
-    }
-    expect(find.textContaining('basket'), findsOneWidget);
+    Future<LifecycleState?> where(String id) async =>
+        (await repository.byId(ItemId(id)))?.lifecycle;
+    expect(await where('tee'), LifecycleState.inLaundry);
+    expect(await where('jeans'), LifecycleState.active);
+    expect(
+      find.textContaining('1 in the basket, 1 good to wear again'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a tagged item overrides the occasion default', (tester) async {

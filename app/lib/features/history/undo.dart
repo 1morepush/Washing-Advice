@@ -123,6 +123,9 @@ const undoWindow = Duration(seconds: 7);
 
 /// Runs [action] over [ids], then says [message] with an Undo beside it.
 ///
+/// [message] is asked for once the action is done, since only then is it known
+/// what it did.
+///
 /// Everything it needs from [context] is taken before the action starts, so it
 /// still works when the action removes the widget that was tapped, which a row
 /// leaving its pile does every time.
@@ -130,7 +133,7 @@ Future<void> withUndo(
   BuildContext context, {
   required Iterable<ItemId> ids,
   required Future<void> Function() action,
-  required String message,
+  required String Function() message,
   Future<void> Function()? alsoUndo,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -141,7 +144,7 @@ Future<void> withUndo(
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
-      content: Text(message),
+      content: Text(message()),
       duration: undoWindow,
       persist: false,
       action: done.isEmpty

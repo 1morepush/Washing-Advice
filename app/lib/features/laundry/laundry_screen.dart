@@ -28,6 +28,7 @@ import '../pile/widgets/load_card.dart';
 import 'dry_by_card.dart';
 import 'drying_days_card.dart';
 import 'laundry_controller.dart';
+import 'put_away_sheet.dart';
 import 'wash_timer_card.dart';
 import 'wash_timers.dart';
 import '../history/undo.dart';
@@ -463,7 +464,7 @@ class _StartLoadState extends ConsumerState<_StartLoad> {
                 await timers.add(timer);
               },
               alsoUndo: () => timers.remove(timer.id),
-              message: count == 1
+              message: () => count == 1
                   ? '1 garment in the wash. $ready'
                   : '$count garments in the wash. $ready',
             );
@@ -594,7 +595,7 @@ class _Items extends ConsumerWidget {
       context,
       ids: ids,
       action: () => laundry.move(ids, to),
-      message: switch (to) {
+      message: () => switch (to) {
         LifecycleState.beingDried => 'Moved to drying: $what.',
         LifecycleState.inLaundry => 'Back in the basket: $what.',
         _ => 'Back in the wardrobe: $what.',
@@ -621,7 +622,11 @@ class _Items extends ConsumerWidget {
                   backgroundColor: stages.colorOf(next.$3),
                   foregroundColor: stages.onColorOf(next.$3),
                 ),
-                onPressed: () => _move(context, ref, items, next.$3),
+                // Off the line there is something to check first: what goes
+                // back where, and whether all of it is dry.
+                onPressed: () => pile == _Pile.drying
+                    ? showPutAway(context, items)
+                    : _move(context, ref, items, next.$3),
                 icon: Icon(next.$2),
                 label: Text('${next.$1} — all ${items.length}'),
               ),

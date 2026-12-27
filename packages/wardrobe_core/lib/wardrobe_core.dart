@@ -57,7 +57,9 @@ export 'src/laundry/model/laundry_load.dart';
 export 'src/laundry/model/laundry_record.dart';
 export 'src/laundry/sorting/laundry_sorter.dart';
 export 'src/laundry/sorting/separation_rules.dart';
+export 'src/laundry/wash_nudges.dart';
 export 'src/laundry/wash_timer.dart';
+export 'src/laundry/wears_before_wash.dart';
 // Machines: profiles and translation into concrete settings.
 export 'src/machines/model/dryer_profile.dart';
 export 'src/machines/model/machine_setting.dart';

@@ -77,7 +77,7 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
           await laundry.move(pack, LifecycleState.stored);
           await laundry.move(back, LifecycleState.active);
         },
-        message: '$said.',
+        message: () => '$said.',
       );
       _left.clear();
     } on Object {

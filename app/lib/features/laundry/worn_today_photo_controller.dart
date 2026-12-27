@@ -22,11 +22,10 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../data/api/ai_gateway.dart';
 import '../../data/capture/image_capture_source.dart';
-import '../history/wear_recorder.dart';
+import '../history/wear_log.dart';
 import '../scan/cutout_preview.dart';
 import '../scan/worn_matching.dart';
 import '../scan/worn_photo_controller.dart';
-import 'laundry_controller.dart';
 import '../history/undo.dart';
 
 enum Certainty {
@@ -66,7 +65,7 @@ final class WornTodayPhotoState {
     this.phase = WornPhase.idle,
     this.sightings = const [],
     this.selected = const {},
-    this.saved = 0,
+    this.done,
     this.message,
     this.isRetryable = true,
     this.waking = false,
@@ -79,7 +78,9 @@ final class WornTodayPhotoState {
 
   /// Indices into [sightings] that will be recorded.
   final Set<int> selected;
-  final int saved;
+
+  /// What was logged, once it is.
+  final WearOutcome? done;
   final String? message;
   final bool isRetryable;
   final bool waking;
@@ -97,7 +98,7 @@ final class WornTodayPhotoState {
     phase: phase ?? this.phase,
     sightings: sightings,
     selected: selected ?? this.selected,
-    saved: saved,
+    done: done,
     message: message,
     isRetryable: isRetryable,
     waking: waking ?? this.waking,
@@ -320,13 +321,16 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
     state = state.copy(selected: selected);
   }
 
-  /// Records the ticked garments as worn and puts them in the basket.
+  /// Records the ticked garments as worn, and puts what is due a wash in the
+  /// basket.
   ///
   /// The same two steps as Worn today's own Log button, for the same reason:
   /// the wear is the record, and moving the garment keeps the wardrobe from
   /// claiming it is available. One occasion, so the co-wear graph sees an
   /// outfit.
-  Future<void> confirm() async {
+  ///
+  /// [at] is when, for a day that was missed; null for now.
+  Future<void> confirm({DateTime? at}) async {
     final ids = <ItemId>{
       for (final i in state.selected)
         if (state.sightings[i].item case final WardrobeItem item) item.id,
@@ -336,14 +340,12 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
     final generation = _generation;
     final occasion = state.occasion?.name;
     state = state.copy(saving: true);
+    var outcome = const WearOutcome();
     try {
       _done = await _ref.read(undoRecorderProvider).track(ids, () async {
-        await _ref
-            .read(wearRecorderProvider)
-            .recordOutfit(ids, occasion: occasion);
-        await _ref
-            .read(laundryControllerProvider)
-            .move(ids, LifecycleState.inLaundry);
+        outcome = await _ref
+            .read(wearLogProvider)
+            .log(ids, occasion: occasion, at: at);
       });
     } on Exception {
       if (_stale(generation)) return;
@@ -365,7 +367,7 @@ class WornTodayPhotoController extends StateNotifier<WornTodayPhotoState> {
       selected: state.selected,
       occasion: state.occasion,
     );
-    state = WornTodayPhotoState(phase: WornPhase.done, saved: ids.length);
+    state = WornTodayPhotoState(phase: WornPhase.done, done: outcome);
   }
 
   Undoable? _done;

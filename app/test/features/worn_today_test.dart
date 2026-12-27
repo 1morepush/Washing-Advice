@@ -263,7 +263,7 @@ void main() {
 
       await controller().commit();
 
-      expect(state().saved, 1);
+      expect(state().done?.logged.length, 1);
       expect(state().isDone, isTrue);
     });
 

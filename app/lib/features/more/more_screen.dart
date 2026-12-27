@@ -36,7 +36,10 @@ class MoreScreen extends ConsumerWidget {
                 _Place(
                   icon: place.icon,
                   title: place.label,
-                  subtitle: 'Moved here from the bottom bar',
+                  subtitle: switch (place) {
+                    AppDestination.sell => 'Listings, prices and what sold',
+                    _ => 'Moved here from the bottom bar',
+                  },
                   route: place.route,
                   onBar: true,
                 ),

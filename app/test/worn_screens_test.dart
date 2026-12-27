@@ -324,7 +324,7 @@ void main() {
       expect(find.text('Not in your wardrobe — add it?'), findsOneWidget);
       expect(find.text('Mustard hat'), findsOneWidget);
       expect(find.text('Add it to my wardrobe'), findsOneWidget);
-      expect(find.text('Log 1 and put it in the basket'), findsOneWidget);
+      expect(find.text('Log 1 as worn'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

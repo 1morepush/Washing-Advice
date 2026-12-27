@@ -131,7 +131,7 @@ void main() {
                   action: () => container
                       .read(laundryControllerProvider)
                       .move(ids, LifecycleState.inLaundry),
-                  message: 'In the basket.',
+                  message: () => 'In the basket.',
                 ),
                 child: const Text('Go'),
               ),

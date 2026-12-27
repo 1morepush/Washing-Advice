@@ -98,11 +98,17 @@ class LayoutSection extends ConsumerWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(name),
-            subtitle: look.offBar.contains(route)
-                ? const Text('Under More')
-                : null,
+            subtitle: !look.offBar.contains(route)
+                ? null
+                : Text(
+                    look.hasRoomOnBar
+                        ? 'Under More'
+                        : 'Under More. The bar is full: take one off first.',
+                  ),
             value: !look.offBar.contains(route),
-            onChanged: (on) => _use(ref, look.withPlace(route, onBar: on)),
+            onChanged: look.offBar.contains(route) && !look.hasRoomOnBar
+                ? null
+                : (on) => _use(ref, look.withPlace(route, onBar: on)),
           ),
         const SizedBox(height: 8),
         TextButton(

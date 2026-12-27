@@ -15,7 +15,8 @@ import '../../widgets/confidence_chip.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/photo_viewer.dart';
-import '../history/wear_recorder.dart';
+import '../history/wear_log.dart';
+import '../laundry/wash_after_sheet.dart';
 import '../laundry/laundry_controller.dart';
 import 'care_text.dart';
 import '../../data/images/image_store.dart';
@@ -183,6 +184,14 @@ class ItemDetails extends StatelessWidget {
           children: [
             _Fact(label: 'Worn', value: '${item.usage.timesWorn} times'),
             _Fact(label: 'Washed', value: '${item.usage.timesWashed} times'),
+            _Fact(
+              label: 'Goes in the wash',
+              value: washAfterStatus(item),
+              action: TextButton(
+                onPressed: () => changeWashAfter(context, item),
+                child: const Text('Change'),
+              ),
+            ),
             if (item.costPerWear case final double cost)
               // With the currency it was recorded in. A bare "4.99" is not a
               // number anyone can act on, and assuming the user's local
@@ -229,12 +238,10 @@ class _WoreItButtonState extends ConsumerState<_WoreItButton> {
             setState(() => _saving = true);
             final messenger = ScaffoldMessenger.of(context);
             try {
-              await withUndo(
+              await wearWithUndo(
                 context,
                 ids: [widget.id],
-                action: () =>
-                    ref.read(wearRecorderProvider).recordWear(widget.id),
-                message: 'Counted as worn.',
+                action: () => ref.read(wearLogProvider).log([widget.id]),
               );
             } on Object catch (error) {
               messenger.showSnackBar(
@@ -358,7 +365,7 @@ class _Actions extends ConsumerWidget {
                 action: () => ref.read(laundryControllerProvider).move([
                   item.id,
                 ], LifecycleState.inLaundry),
-                message: '${item.displayName} is in the basket.',
+                message: () => '${item.displayName} is in the basket.',
               );
               if (context.mounted) context.go('/laundry');
             },

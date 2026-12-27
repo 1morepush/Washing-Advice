@@ -75,10 +75,19 @@ enum TextSize {
 /// The places that can be taken off the bottom bar. The wardrobe is home and
 /// More is where the others go, so those two stay.
 const optionalPlaces = {
+  '/today': 'Today',
   '/laundry': 'Laundry',
   '/outfits': 'Outfits',
   '/sell': 'Sell',
 };
+
+/// How many places the bar has room for: a sixth would break "Wardrobe" inside
+/// the word on a small phone.
+const placesOnBar = 5;
+
+/// Off the bar until somebody says otherwise. One has to be, and selling is not
+/// a thing done every day.
+const _offBar = {'/sell'};
 
 final class Look {
   const Look({
@@ -88,7 +97,7 @@ final class Look {
     this.text = TextSize.standard,
     this.listView = false,
     this.opensOn = '/',
-    this.offBar = const {},
+    this.offBar = _offBar,
   });
 
   /// Reads what was stored, one choice at a time: a value this build does not
@@ -98,12 +107,19 @@ final class Look {
     T pick<T extends Enum>(String key, List<T> values, T fallback) =>
         values.asNameMap()[json[key]] ?? fallback;
 
-    final offBar = {
+    final opensOn = json['opensOn'];
+    final chosen = {
       if (json['offBar'] case final List<Object?> routes)
         for (final route in routes)
           if (route is String && optionalPlaces.containsKey(route)) route,
     };
-    final opensOn = json['opensOn'];
+    // Stored before there was a Today, when all the places fitted. One of them
+    // has to go under More now, and it is never the one the app opens on.
+    final offBar = chosen.isNotEmpty
+        ? chosen
+        : opensOn == '/sell'
+        ? {'/today'}
+        : _offBar;
     return Look(
       accent: pick('accent', Accent.values, Accent.blue),
       corners: pick('corners', Corners.values, Corners.round),
@@ -162,14 +178,22 @@ final class Look {
     offBar: offBar ?? this.offBar,
   );
 
+  /// Whether another place fits on the bar.
+  bool get hasRoomOnBar =>
+      optionalPlaces.length + 2 - offBar.length < placesOnBar;
+
   /// With the place at [route] on the bar or off it.
+  ///
+  /// Nothing changes when the bar is full: something has to come off first.
   ///
   /// Taking away the place the app opens on puts the opening back to the
   /// wardrobe, rather than opening somewhere the bar does not show.
-  Look withPlace(String route, {required bool onBar}) => copyWith(
-    offBar: onBar ? ({...offBar}..remove(route)) : {...offBar, route},
-    opensOn: !onBar && opensOn == route ? '/' : opensOn,
-  );
+  Look withPlace(String route, {required bool onBar}) => onBar && !hasRoomOnBar
+      ? this
+      : copyWith(
+          offBar: onBar ? ({...offBar}..remove(route)) : {...offBar, route},
+          opensOn: !onBar && opensOn == route ? '/' : opensOn,
+        );
 
   @override
   bool operator ==(Object other) =>

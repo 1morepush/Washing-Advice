@@ -293,7 +293,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(viewerClose(), findsNothing);
       expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.text('Log 1 and put it in the basket'), findsOneWidget);
+      expect(find.text('Log 1, into the basket'), findsOneWidget);
 
       await tester.longPress(thumbOf('Stone chinos'));
       await settleImages(tester);

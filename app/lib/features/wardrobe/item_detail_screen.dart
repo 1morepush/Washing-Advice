@@ -18,6 +18,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
+import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 import '../laundry/laundry_controller.dart';
 import 'condition_sheet.dart';
@@ -63,130 +64,142 @@ class ItemDetailScreen extends ConsumerWidget {
         : null;
     final item = known == null ? read : AsyncData<WardrobeItem?>(known);
 
-    return Scaffold(
-      appBar: AppBar(
-        // The well the garment sits on, so the bar and the hero beneath it
-        // read as one header rather than two bands with a seam between.
-        backgroundColor: _bar(context, item.valueOrNull).$1,
-        // Icons in whichever of the page's ink and ground reads better on the
-        // tile: a lifted tile under a dark garment is light enough that the
-        // usual pale icons would fade into it.
-        foregroundColor: _bar(context, item.valueOrNull).$2,
-        leading: backLeading(context, '/'),
-        // The name is a heading in the body, under the picture, where it has
-        // the whole width and as many lines as it needs (see [ItemDetails]);
-        // repeating it here would only say it twice. While the item is still
-        // loading the bar says what the page is.
-        title: item.valueOrNull == null ? const Text('Item') : null,
-        // Two icons, not five. Everything else moved into the body as a
-        // labelled button, because five unlabelled glyphs squeezed the
-        // garment's own name down to "Charco…" and left the most useful
-        // actions unguessable — a scrubbing brush does not read as "ask about
-        // a spill". The navigation menu this app used to have was
-        // dropped for the same reason: unlabelled glyphs hide things.
-        actions: [
-          if (item.valueOrNull case final WardrobeItem value) ...[
-            IconButton(
-              onPressed: () => context.push('/item/${id.value}/edit'),
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit',
+    // The name is a heading in the body, under the picture, where it has
+    // the whole width and as many lines as it needs (see [ItemDetails]);
+    // repeating it here would only say it twice. While the item is still
+    // loading the bar says what the page is.
+    final title = item.valueOrNull == null ? const Text('Item') : null;
+    // Two icons, not five. Everything else moved into the body as a
+    // labelled button, because five unlabelled glyphs squeezed the
+    // garment's own name down to "Charco…" and left the most useful
+    // actions unguessable — a scrubbing brush does not read as "ask about
+    // a spill". The navigation menu this app used to have was
+    // dropped for the same reason: unlabelled glyphs hide things.
+    final actions = [
+      if (item.valueOrNull case final WardrobeItem value) ...[
+        IconButton(
+          onPressed: () => context.push('/item/${id.value}/edit'),
+          icon: const Icon(Icons.edit_outlined),
+          tooltip: 'Edit',
+        ),
+        // Behind an overflow menu rather than an icon beside the others:
+        // this is the one action here with no undo, and it should never
+        // be one accidental tap away from "Edit".
+        PopupMenuButton<String>(
+          onSelected: (choice) => switch (choice) {
+            'wear' => showReportWearSheet(context, value),
+            'check' => showConditionSheet(context, value),
+            'pack' => _moveSeasonally(
+              context,
+              ref,
+              value,
+              LifecycleState.stored,
             ),
-            // Behind an overflow menu rather than an icon beside the others:
-            // this is the one action here with no undo, and it should never
-            // be one accidental tap away from "Edit".
-            PopupMenuButton<String>(
-              onSelected: (choice) => switch (choice) {
-                'wear' => showReportWearSheet(context, value),
-                'check' => showConditionSheet(context, value),
-                'pack' => _moveSeasonally(
-                  context,
-                  ref,
-                  value,
-                  LifecycleState.stored,
+            'unpack' => _moveSeasonally(
+              context,
+              ref,
+              value,
+              LifecycleState.active,
+            ),
+            _ => _confirmAndDelete(context, ref, value),
+          },
+          itemBuilder: (menuContext) => [
+            const PopupMenuItem(
+              value: 'wear',
+              child: Row(
+                children: [
+                  Icon(Icons.report_problem_outlined),
+                  SizedBox(width: 12),
+                  Flexible(child: Text('Report wear')),
+                ],
+              ),
+            ),
+            // Beside reporting it by hand rather than instead of it. The
+            // form is exact and the camera is quick, and somebody who has
+            // just found a hole should not have to photograph it to say so.
+            const PopupMenuItem(
+              value: 'check',
+              child: Row(
+                children: [
+                  Icon(Icons.photo_camera_outlined),
+                  SizedBox(width: 12),
+                  Flexible(child: Text('Check for wear')),
+                ],
+              ),
+            ),
+            // Out of the everyday wardrobe and the outfit ideas until the
+            // season comes round, without being deleted. Only from the
+            // wardrobe itself: something in the wash is not to hand to
+            // pack.
+            if (value.lifecycle == LifecycleState.active)
+              const PopupMenuItem(
+                value: 'pack',
+                child: Row(
+                  children: [
+                    Icon(Icons.inventory_2_outlined),
+                    SizedBox(width: 12),
+                    Flexible(child: Text('Pack away')),
+                  ],
                 ),
-                'unpack' => _moveSeasonally(
-                  context,
-                  ref,
-                  value,
-                  LifecycleState.active,
+              ),
+            if (value.lifecycle == LifecycleState.stored)
+              const PopupMenuItem(
+                value: 'unpack',
+                child: Row(
+                  children: [
+                    Icon(Icons.unarchive_outlined),
+                    SizedBox(width: 12),
+                    Flexible(child: Text('Bring back')),
+                  ],
                 ),
-                _ => _confirmAndDelete(context, ref, value),
-              },
-              itemBuilder: (menuContext) => [
-                const PopupMenuItem(
-                  value: 'wear',
-                  child: Row(
-                    children: [
-                      Icon(Icons.report_problem_outlined),
-                      SizedBox(width: 12),
-                      Flexible(child: Text('Report wear')),
-                    ],
+              ),
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.delete_outline,
+                    color: Theme.of(menuContext).colorScheme.error,
                   ),
-                ),
-                // Beside reporting it by hand rather than instead of it. The
-                // form is exact and the camera is quick, and somebody who has
-                // just found a hole should not have to photograph it to say so.
-                const PopupMenuItem(
-                  value: 'check',
-                  child: Row(
-                    children: [
-                      Icon(Icons.photo_camera_outlined),
-                      SizedBox(width: 12),
-                      Flexible(child: Text('Check for wear')),
-                    ],
-                  ),
-                ),
-                // Out of the everyday wardrobe and the outfit ideas until the
-                // season comes round, without being deleted. Only from the
-                // wardrobe itself: something in the wash is not to hand to
-                // pack.
-                if (value.lifecycle == LifecycleState.active)
-                  const PopupMenuItem(
-                    value: 'pack',
-                    child: Row(
-                      children: [
-                        Icon(Icons.inventory_2_outlined),
-                        SizedBox(width: 12),
-                        Flexible(child: Text('Pack away')),
-                      ],
-                    ),
-                  ),
-                if (value.lifecycle == LifecycleState.stored)
-                  const PopupMenuItem(
-                    value: 'unpack',
-                    child: Row(
-                      children: [
-                        Icon(Icons.unarchive_outlined),
-                        SizedBox(width: 12),
-                        Flexible(child: Text('Bring back')),
-                      ],
-                    ),
-                  ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_outline,
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      'Delete',
+                      style: TextStyle(
                         color: Theme.of(menuContext).colorScheme.error,
                       ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          'Delete',
-                          style: TextStyle(
-                            color: Theme.of(menuContext).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
-        ],
-      ),
+        ),
+      ],
+    ];
+
+    return Scaffold(
+      // Beside the picture rather than above it, the bar is the page's own
+      // colour, and keeps to the width of what is under it.
+      appBar: itemPageIsWide(context)
+          ? ReadableAppBar(
+              leading: backLeading(context, '/'),
+              title: title,
+              actions: actions,
+              width: itemPageWidth,
+            )
+          : AppBar(
+              // The well the garment sits on, so the bar and the hero beneath it
+              // read as one header rather than two bands with a seam between.
+              backgroundColor: _bar(context, item.valueOrNull).$1,
+              // Icons in whichever of the page's ink and ground reads better on the
+              // tile: a lifted tile under a dark garment is light enough that the
+              // usual pale icons would fade into it.
+              foregroundColor: _bar(context, item.valueOrNull).$2,
+              leading: backLeading(context, '/'),
+              title: title,
+              actions: actions,
+            ),
       body: item.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => StatusMessage.failure(

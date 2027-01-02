@@ -18,6 +18,7 @@ import 'bulk_review.dart';
 import 'crop_screen.dart';
 import 'scan_parts.dart';
 import 'shot_tile.dart';
+import '../../widgets/wide_layout.dart';
 
 class BulkScanScreen extends ConsumerWidget {
   const BulkScanScreen({super.key});
@@ -30,7 +31,8 @@ class BulkScanScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          width: twoPaneWidth,
           leading: backLeading(context, '/', onLeave: controller.reset),
           title: const AppBarTitle('Add several garments'),
         ),
@@ -82,189 +84,192 @@ class _Collecting extends StatelessWidget {
     final theme = Theme.of(context);
     final current = state.current;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ScanHeading(
-                state.isEmpty
-                    ? 'Nothing photographed yet'
-                    : '${state.garmentCount} '
-                          '${state.garmentCount == 1 ? 'garment' : 'garments'}, '
-                          '${state.photoCount} photos',
-                body:
-                    'Photograph each garment and its care label, then tap Next '
-                    'garment and start the following one. Nothing is sent '
-                    'until you submit the lot, so you can work through a '
-                    'whole pile without waiting.',
-              ),
-              const SizedBox(height: 8),
-              if (state.done.isNotEmpty) ...[
-                const SectionLabel(
-                  'Finished',
-                  padding: EdgeInsets.fromLTRB(4, 8, 4, 8),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final (index, garment) in state.done.indexed)
-                      Chip(
-                        avatar: Icon(
-                          garment.hasCareTag
-                              ? Icons.local_offer_outlined
-                              : Icons.checkroom_outlined,
-                          size: 16,
-                        ),
-                        label: Text(
-                          '${index + 1} · ${garment.shots.length} '
-                          '${garment.shots.length == 1 ? 'photo' : 'photos'}',
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ],
-              // Offered here rather than in Settings. It is a property of the
-              // session somebody is in the middle of — documenting a wardrobe
-              // against adding a garment — not a preference they hold, and a
-              // switch two screens away would be found by nobody standing over
-              // a pile.
-              Card(
-                child: SwitchListTile(
-                  value: state.onePerGarment,
-                  onChanged: controller.setOnePerGarment,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  title: Text(
-                    'One photo per garment',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  subtitle: const Text(
-                    'For getting a whole wardrobe recorded. Each photo '
-                    'becomes its own garment, so it is shoot, shoot, shoot — '
-                    'no back, no label, no tap in between.',
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
+    final take = FilledButton.icon(
+      onPressed: controller.capture,
+      icon: const Icon(Icons.camera_alt_outlined),
+      label: const Text('Take a photo'),
+    );
+    final import = IconButton(
+      onPressed: controller.importAsGarments,
+      icon: const Icon(Icons.photo_library_outlined),
+      tooltip: 'Import photos — one garment each',
+    );
+    final undo = IconButton(
+      onPressed: controller.discardLast,
+      icon: const Icon(Icons.undo),
+      tooltip: 'Remove the last photo',
+    );
+    final next = FilledButton.tonalIcon(
+      // Disabled with nothing in hand: an empty garment is one more thing to
+      // explain in the review list. Disabled in one-tap mode too, where a
+      // photograph has already finished its garment and this would only ever
+      // say what just happened.
+      onPressed: current.isEmpty || state.onePerGarment
+          ? null
+          : controller.nextGarment,
+      icon: const Icon(Icons.playlist_add),
+      label: const FitLabel('Next garment'),
+    );
+    final submit = FilledButton.icon(
+      onPressed: state.isEmpty ? null : controller.submit,
+      icon: const Icon(Icons.auto_awesome_outlined),
+      label: Text('Submit ${state.garmentCount}'),
+    );
 
-              SectionLabel(
-                state.onePerGarment
-                    ? 'Next garment'
-                    : current.isEmpty
-                    ? 'This garment'
-                    : 'This garment · ${current.shots.length} '
-                          '${current.shots.length == 1 ? 'photo' : 'photos'}',
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-              ),
-              if (state.onePerGarment)
-                Text(
-                  'Every photo is a garment. Add the backs and the care '
-                  'labels later, whenever you get to them.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                )
-              else if (current.isEmpty)
-                Text(
-                  'Take the front, the back if it differs, and the care label.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                )
-              else
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final (index, shot) in current.shots.indexed)
-                      ShotTile(
-                        compact: true,
-                        shot: shot,
-                        onRole: (role) => controller.setRole(index, role),
-                        onCrop: () async {
-                          final cropped = await showCropper(
-                            context,
-                            shot.image,
-                          );
-                          if (cropped != null) {
-                            controller.replaceShot(index, cropped);
-                          }
-                        },
-                      ),
-                  ],
-                ),
-              if (current.hasCareTag) ...[
-                const SizedBox(height: 12),
-                NoteRow(
-                  icon: Icons.check_circle_outline,
-                  color: theme.colorScheme.primary,
-                  bottomPadding: 0,
-                  text:
-                      'The care label is in here, so it will be read with '
-                      'this garment.',
-                ),
-              ],
-            ],
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          ScanHeading(
+            state.isEmpty
+                ? 'Nothing photographed yet'
+                : '${state.garmentCount} '
+                      '${state.garmentCount == 1 ? 'garment' : 'garments'}, '
+                      '${state.photoCount} photos',
+            body:
+                'Photograph each garment and its care label, then tap Next '
+                'garment and start the following one. Nothing is sent '
+                'until you submit the lot, so you can work through a '
+                'whole pile without waiting.',
           ),
-        ),
+          const SizedBox(height: 8),
+          if (state.done.isNotEmpty) ...[
+            const SectionLabel(
+              'Finished',
+              padding: EdgeInsets.fromLTRB(4, 8, 4, 8),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (index, garment) in state.done.indexed)
+                  Chip(
+                    avatar: Icon(
+                      garment.hasCareTag
+                          ? Icons.local_offer_outlined
+                          : Icons.checkroom_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      '${index + 1} · ${garment.shots.length} '
+                      '${garment.shots.length == 1 ? 'photo' : 'photos'}',
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+          ],
+          // Offered here rather than in Settings. It is a property of the
+          // session somebody is in the middle of — documenting a wardrobe
+          // against adding a garment — not a preference they hold, and a
+          // switch two screens away would be found by nobody standing over
+          // a pile.
+          CappedWidth(
+            width: 600,
+            child: Card(
+              child: SwitchListTile(
+                value: state.onePerGarment,
+                onChanged: controller.setOnePerGarment,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                title: Text(
+                  'One photo per garment',
+                  style: theme.textTheme.titleSmall,
+                ),
+                subtitle: const Text(
+                  'For getting a whole wardrobe recorded. Each photo '
+                  'becomes its own garment, so it is shoot, shoot, shoot — '
+                  'no back, no label, no tap in between.',
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          SectionLabel(
+            state.onePerGarment
+                ? 'Next garment'
+                : current.isEmpty
+                ? 'This garment'
+                : 'This garment · ${current.shots.length} '
+                      '${current.shots.length == 1 ? 'photo' : 'photos'}',
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          ),
+          if (state.onePerGarment)
+            Text(
+              'Every photo is a garment. Add the backs and the care '
+              'labels later, whenever you get to them.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else if (current.isEmpty)
+            Text(
+              'Take the front, the back if it differs, and the care label.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final (index, shot) in current.shots.indexed)
+                  ShotTile(
+                    compact: true,
+                    shot: shot,
+                    onRole: (role) => controller.setRole(index, role),
+                    onCrop: () async {
+                      final cropped = await showCropper(context, shot.image);
+                      if (cropped != null) {
+                        controller.replaceShot(index, cropped);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          if (current.hasCareTag) ...[
+            const SizedBox(height: 12),
+            NoteRow(
+              icon: Icons.check_circle_outline,
+              color: theme.colorScheme.primary,
+              bottomPadding: 0,
+              text:
+                  'The care label is in here, so it will be read with '
+                  'this garment.',
+            ),
+          ],
+        ],
+      ),
+      actions: [
         ScanActionBar(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: controller.capture,
-                    icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Take a photo'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                IconButton(
-                  onPressed: controller.importAsGarments,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  tooltip: 'Import photos — one garment each',
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: controller.discardLast,
-                  icon: const Icon(Icons.undo),
-                  tooltip: 'Remove the last photo',
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    // Disabled with nothing in hand: an empty garment is
-                    // one more thing to explain in the review list. Gone
-                    // entirely in one-tap mode, where a photograph has
-                    // already finished its garment and this would only
-                    // ever say what just happened.
-                    onPressed: current.isEmpty || state.onePerGarment
-                        ? null
-                        : controller.nextGarment,
-                    icon: const Icon(Icons.playlist_add),
-                    label: const FitLabel('Next garment'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: state.isEmpty ? null : controller.submit,
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    label: Text('Submit ${state.garmentCount}'),
-                  ),
-                ),
-              ],
-            ),
+            if (isWide(context))
+              ButtonGroup(children: [take, next, submit, import, undo])
+            else ...[
+              Row(
+                children: [
+                  Expanded(child: take),
+                  const SizedBox(width: 12),
+                  import,
+                  const SizedBox(width: 4),
+                  undo,
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: next),
+                  const SizedBox(width: 12),
+                  Expanded(child: submit),
+                ],
+              ),
+            ],
           ],
         ),
       ],
@@ -286,7 +291,8 @@ class _Processing extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Center(
-      child: Padding(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 480 + 64),
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,

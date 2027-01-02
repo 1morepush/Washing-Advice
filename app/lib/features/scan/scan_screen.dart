@@ -23,6 +23,7 @@ import 'scan_controller.dart';
 import 'scan_review.dart';
 import 'shot_tile.dart';
 import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 class ScanScreen extends ConsumerWidget {
   const ScanScreen({super.key});
@@ -35,7 +36,8 @@ class ScanScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          width: twoPaneWidth,
           leading: backLeading(context, '/', onLeave: controller.reset),
           title: const AppBarTitle('Scan a garment'),
         ),

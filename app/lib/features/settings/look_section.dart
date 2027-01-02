@@ -11,6 +11,7 @@ import '../../core/look.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/wide_layout.dart';
 
 /// Stores [look], then shows it.
 Future<void> _use(WidgetRef ref, Look look) async {
@@ -93,7 +94,7 @@ class LayoutSection extends ConsumerWidget {
           chosen: look.opensOn,
           onChosen: (route) => _use(ref, look.copyWith(opensOn: route)),
         ),
-        const _Heading('On the bottom bar'),
+        _Heading(isWide(context) ? 'On the side bar' : 'On the bottom bar'),
         for (final MapEntry(key: route, value: name) in optionalPlaces.entries)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

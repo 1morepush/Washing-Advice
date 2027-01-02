@@ -26,6 +26,7 @@ import 'editor_text.dart';
 import 'fields.dart';
 import 'net_sentence.dart';
 import 'sold_price_dialog.dart';
+import '../../../widgets/wide_layout.dart';
 
 class StatusSection extends ConsumerStatefulWidget {
   const StatusSection({
@@ -232,9 +233,8 @@ class _StatusSectionState extends ConsumerState<StatusSection> {
     ];
   }
 
-  /// A button across the whole card: the one thing to do next.
-  static Widget _wide(Widget button) =>
-      SizedBox(width: double.infinity, child: button);
+  /// The button for the one thing to do next.
+  static Widget _wide(Widget button) => ButtonGroup(children: [button]);
 
   /// `under a day`, `1 day`, `16 days`.
   static String _days(Duration duration) {

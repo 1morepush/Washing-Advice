@@ -27,6 +27,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../data/api/ai_gateway.dart' show ScanFailure;
 import '../../data/capture/image_capture_source.dart' show CaptureFailure;
+import '../../widgets/device_word.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/rinse_kit.dart';
 import '../scan/scan_parts.dart' show ScanActionBar;
@@ -35,6 +36,7 @@ import 'start/listing_wait.dart';
 import 'start/photo_checklist.dart';
 import 'start/photo_set.dart';
 import 'start/start_listing.dart';
+import '../../widgets/wide_layout.dart';
 
 /// Where a new listing starts: photographing the thing to sell.
 const newFromPhotosRoute = '/sell/new';
@@ -167,7 +169,7 @@ class _NewListingScreenState extends ConsumerState<NewListingScreen> {
       // Not the server: the phone could not keep the draft. Trying again can
       // work, and so can writing it by hand, which is the same kind of save.
       _fail(
-        'The listing could not be saved on this phone. $error',
+        'The listing could not be saved on this $deviceWord. $error',
         retryable: true,
       );
     }
@@ -185,7 +187,7 @@ class _NewListingScreenState extends ConsumerState<NewListingScreen> {
     } on Exception catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _say('The listing could not be saved on this phone. $error');
+      _say('The listing could not be saved on this $deviceWord. $error');
     }
   }
 
@@ -241,24 +243,40 @@ class _NewListingScreenState extends ConsumerState<NewListingScreen> {
     );
   }
 
+  Widget get _writeBar => _WriteBar(
+    hasCover: _photos.hasCover,
+    enabled: _photos.hasCover && !_camera,
+    onWrite: _write,
+  );
+
+  /// The shots, and in a wide window the button under them: across the bottom
+  /// of it the button was nowhere near the last photograph.
+  Widget _checklist(BuildContext context) {
+    final list = PhotoChecklist(
+      photos: _photos,
+      busy: _camera,
+      onTake: _take,
+      onRemove: _remove,
+      onAddMore: _addMore,
+    );
+    return isWide(context)
+        ? ActionPage(width: wideWidth, body: list, actions: [_writeBar])
+        : list;
+  }
+
   // --- Screen -------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) => LeaveScope(
     onLeave: _leave,
     child: Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: wideWidth,
         leading: backLeading(context, '/sell', onLeave: _leave),
         title: const AppBarTitle('New listing'),
       ),
       body: switch (_phase) {
-        _Phase.collecting => PhotoChecklist(
-          photos: _photos,
-          busy: _camera,
-          onTake: _take,
-          onRemove: _remove,
-          onAddMore: _addMore,
-        ),
+        _Phase.collecting => _checklist(context),
         _Phase.writing => const ListingWait(
           title: 'Writing the listing…',
           detail:
@@ -277,12 +295,8 @@ class _NewListingScreenState extends ConsumerState<NewListingScreen> {
       // body, so that a message about a photograph floats above it instead of
       // over it: a note that covered the one button on the screen for four
       // seconds would be a note about something else.
-      bottomNavigationBar: _phase == _Phase.collecting
-          ? _WriteBar(
-              hasCover: _photos.hasCover,
-              enabled: _photos.hasCover && !_camera,
-              onWrite: _write,
-            )
+      bottomNavigationBar: _phase == _Phase.collecting && !isWide(context)
+          ? _writeBar
           : null,
     ),
   );
@@ -311,11 +325,14 @@ class _WriteBar extends StatelessWidget {
         if (!hasCover)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Take the cover photo to write the listing.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(
+                'Take the cover photo to write the listing.',
+                textAlign: isWide(context) ? TextAlign.start : TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
@@ -328,13 +345,14 @@ class _WriteBar extends StatelessWidget {
               context,
             ).clamp(maxScaleFactor: 1.3),
           ),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: enabled ? onWrite : null,
-              icon: const Icon(Icons.auto_awesome_outlined),
-              label: const Text('Write the listing'),
-            ),
+          child: ButtonGroup(
+            children: [
+              FilledButton.icon(
+                onPressed: enabled ? onWrite : null,
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('Write the listing'),
+              ),
+            ],
           ),
         ),
       ],
@@ -391,26 +409,30 @@ class _Failed extends StatelessWidget {
             // Offered only where trying again could work: a photograph the
             // server will never read is not helped by sending it again.
             if (retryable) ...[
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: busy ? null : onTryAgain,
-                  child: const Text('Try again'),
-                ),
+              ButtonGroup(
+                alignment: WrapAlignment.center,
+                children: [
+                  FilledButton(
+                    onPressed: busy ? null : onTryAgain,
+                    child: const Text('Try again'),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
             ],
-            SizedBox(
-              width: double.infinity,
-              child: retryable
-                  ? FilledButton.tonal(
-                      onPressed: busy ? null : onWriteItMyself,
-                      child: const Text('Write it myself'),
-                    )
-                  : FilledButton(
-                      onPressed: busy ? null : onWriteItMyself,
-                      child: const Text('Write it myself'),
-                    ),
+            ButtonGroup(
+              alignment: WrapAlignment.center,
+              children: [
+                retryable
+                    ? FilledButton.tonal(
+                        onPressed: busy ? null : onWriteItMyself,
+                        child: const Text('Write it myself'),
+                      )
+                    : FilledButton(
+                        onPressed: busy ? null : onWriteItMyself,
+                        child: const Text('Write it myself'),
+                      ),
+              ],
             ),
           ],
         ),

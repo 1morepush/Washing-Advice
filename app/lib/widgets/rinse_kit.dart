@@ -544,12 +544,12 @@ const double readableWidth = 760;
 /// in a different place each time and so have to be shorter still.
 const double messageWidth = 480;
 
-/// What is left either side of [readableWidth] in a space [width] across, for a
+/// What is left either side of [content] in a space [width] across, for a
 /// list that builds its rows as they are needed and so sets its own padding.
-EdgeInsets readableMargin(double width) =>
-    EdgeInsets.symmetric(horizontal: math.max(0, width - readableWidth) / 2);
+EdgeInsets readableMargin(double width, {double content = readableWidth}) =>
+    EdgeInsets.symmetric(horizontal: math.max(0, width - content) / 2);
 
-/// A `ListView` whose content stops at [readableWidth] and sits in the middle.
+/// A `ListView` whose content stops at [width] and sits in the middle.
 ///
 /// The list itself still fills the window, with the spare width taken up by its
 /// padding. Narrowing the list instead would leave margins where a mouse wheel
@@ -559,6 +559,7 @@ class ReadableList extends StatelessWidget {
     required this.children,
     this.padding = EdgeInsets.zero,
     this.physics,
+    this.width = readableWidth,
     super.key,
   });
 
@@ -566,12 +567,16 @@ class ReadableList extends StatelessWidget {
   final EdgeInsets padding;
   final ScrollPhysics? physics;
 
+  /// [readableWidth] for one column of cards or words, `wideWidth` for a page
+  /// that puts cards side by side.
+  final double width;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       return ListView(
         physics: physics,
-        padding: padding + readableMargin(constraints.maxWidth),
+        padding: padding + readableMargin(constraints.maxWidth, content: width),
         children: children,
       );
     },
@@ -581,15 +586,20 @@ class ReadableList extends StatelessWidget {
 /// Caps and centres one block of a wider page, where the rest (a picture
 /// across the top, say) goes edge to edge. For a whole screen, [ReadableList].
 class ReadableBody extends StatelessWidget {
-  const ReadableBody({required this.child, super.key});
+  const ReadableBody({
+    required this.child,
+    this.width = readableWidth,
+    super.key,
+  });
 
   final Widget child;
+  final double width;
 
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: readableWidth),
+      constraints: BoxConstraints(maxWidth: width),
       child: child,
     ),
   );

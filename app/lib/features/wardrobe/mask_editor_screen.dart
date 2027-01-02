@@ -23,6 +23,7 @@ import 'cutout_controller.dart';
 import 'mask_edit.dart';
 import 'mask_editor_parts.dart';
 import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The paint surface itself.
 ///
@@ -41,7 +42,8 @@ class MaskEditorScreen extends ConsumerWidget {
     final item = ref.watch(itemProvider(id));
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: wideWidth,
         leading: backLeading(context, '/item/${id.value}'),
         title: const AppBarTitle('Tidy the cutout'),
       ),
@@ -418,101 +420,118 @@ class _EditorState extends ConsumerState<_Editor> {
       original.height.toDouble(),
     );
 
-    return Column(
-      children: [
+    final words = [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        // Full width and start-aligned, like the crop screen's note: the
+        // column centres anything narrower than it.
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(
+            _mode == MaskMode.add
+                ? 'Paint over anything the app removed by mistake.'
+                : 'Paint over anything left behind that is not the garment.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+      if (_notice case final String notice)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          // Full width and start-aligned, like the crop screen's note: the
-          // column centres anything narrower than it.
-          child: SizedBox(
-            width: double.infinity,
-            child: Text(
-              _mode == MaskMode.add
-                  ? 'Paint over anything the app removed by mistake.'
-                  : 'Paint over anything left behind that is not the garment.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 16,
+                color: theme.colorScheme.error,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  notice,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+    final canvas = Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final geometry = MaskGeometry.fit(imageSize, constraints.biggest);
+
+            return Listener(
+              key: maskCanvasKey,
+              // Raw pointer events rather than a gesture recogniser: there
+              // is nothing here to disambiguate against, and a recogniser
+              // would swallow the first few millimetres of every stroke
+              // while it decided.
+              onPointerDown: (event) => _begin(event.localPosition, geometry),
+              onPointerMove: (event) => _extend(event.localPosition, geometry),
+              onPointerUp: (_) => _end(),
+              onPointerCancel: (_) => _end(),
+              child: CustomPaint(
+                painter: MaskPainter(
+                  original: original,
+                  cutout: _cutout,
+                  strokes: _strokes,
+                  live: () => _live,
+                  geometry: geometry,
+                  imageSize: imageSize,
+                  repaint: _revision,
+                  checker: theme.colorScheme.surfaceContainerHighest,
+                ),
+                size: Size.infinite,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    final controls = MaskControls(
+      mode: _mode,
+      brush: _brush,
+      canUndo: _strokes.isNotEmpty || _passes.isNotEmpty,
+      saving: _saving,
+      refining: _refining,
+      onMode: (mode) => setState(() => _mode = mode),
+      onBrush: (width) => setState(() => _brush = width),
+      onUndo: _undo,
+      onRefine: _refine,
+      onCancel: () => context.backOr('/item/${widget.item.id.value}'),
+      onSave: _save,
+    );
+
+    // The tools beside the picture, where there is width to spare and the
+    // picture needs the height.
+    if (isWide(context)) {
+      return ReadableBody(
+        width: wideWidth,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            canvas,
+            SizedBox(
+              width: 380,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(
+                  children: [...words, const SizedBox(height: 16), controls],
+                ),
               ),
             ),
-          ),
+          ],
         ),
-        if (_notice case final String notice)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: theme.colorScheme.error,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    notice,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final geometry = MaskGeometry.fit(
-                  imageSize,
-                  constraints.biggest,
-                );
-
-                return Listener(
-                  key: maskCanvasKey,
-                  // Raw pointer events rather than a gesture recogniser: there
-                  // is nothing here to disambiguate against, and a recogniser
-                  // would swallow the first few millimetres of every stroke
-                  // while it decided.
-                  onPointerDown: (event) =>
-                      _begin(event.localPosition, geometry),
-                  onPointerMove: (event) =>
-                      _extend(event.localPosition, geometry),
-                  onPointerUp: (_) => _end(),
-                  onPointerCancel: (_) => _end(),
-                  child: CustomPaint(
-                    painter: MaskPainter(
-                      original: original,
-                      cutout: _cutout,
-                      strokes: _strokes,
-                      live: () => _live,
-                      geometry: geometry,
-                      imageSize: imageSize,
-                      repaint: _revision,
-                      checker: theme.colorScheme.surfaceContainerHighest,
-                    ),
-                    size: Size.infinite,
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        MaskControls(
-          mode: _mode,
-          brush: _brush,
-          canUndo: _strokes.isNotEmpty || _passes.isNotEmpty,
-          saving: _saving,
-          refining: _refining,
-          onMode: (mode) => setState(() => _mode = mode),
-          onBrush: (width) => setState(() => _brush = width),
-          onUndo: _undo,
-          onRefine: _refine,
-          onCancel: () => context.backOr('/item/${widget.item.id.value}'),
-          onSave: _save,
-        ),
-      ],
-    );
+      );
+    }
+    return Column(children: [...words, canvas, controls]);
   }
 }

@@ -23,6 +23,7 @@ import '../../widgets/status_message.dart';
 import '../history/undo.dart';
 import '../laundry/laundry_controller.dart';
 import '../weather/weather_providers.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The swap the week's weather suggests, or null without a forecast or when
 /// the week sits between the seasons.
@@ -103,6 +104,7 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
 
     return Scaffold(
       appBar: ReadableAppBar(
+        width: twoPaneWidth,
         leading: backLeading(context, '/more'),
         title: const AppBarTitle('Seasonal swap'),
       ),
@@ -122,73 +124,92 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
           return SafeArea(
             top: false,
             child: ReadableList(
+              width: twoPaneWidth,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                SegmentedButton<SwapSeason>(
-                  segments: const [
-                    ButtonSegment(
-                      value: SwapSeason.cold,
-                      icon: Icon(Icons.ac_unit),
-                      label: Text('Getting colder'),
-                    ),
-                    ButtonSegment(
-                      value: SwapSeason.warm,
-                      icon: Icon(Icons.wb_sunny_outlined),
-                      label: Text('Getting warmer'),
-                    ),
-                  ],
-                  selected: {season},
-                  onSelectionChanged: (picked) => setState(() {
-                    _season = picked.single;
-                    _left.clear();
-                  }),
+                CappedWidth(
+                  width: 420,
+                  child: SegmentedButton<SwapSeason>(
+                    segments: const [
+                      ButtonSegment(
+                        value: SwapSeason.cold,
+                        icon: Icon(Icons.ac_unit),
+                        label: Text('Getting colder'),
+                      ),
+                      ButtonSegment(
+                        value: SwapSeason.warm,
+                        icon: Icon(Icons.wb_sunny_outlined),
+                        label: Text('Getting warmer'),
+                      ),
+                    ],
+                    selected: {season},
+                    onSelectionChanged: (picked) => setState(() {
+                      _season = picked.single;
+                      _left.clear();
+                    }),
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  suggested == null
-                      ? 'Garments with seasons set move by those; otherwise '
-                            'only the obvious ones do: shorts and sandals, '
-                            'coats and heavy knits.'
-                      : suggested == SwapSeason.cold
-                      ? 'The week ahead is cold. Garments with seasons set '
-                            'move by those; otherwise only the obvious ones.'
-                      : 'The week ahead is warm. Garments with seasons set '
-                            'move by those; otherwise only the obvious ones.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                Prose(
+                  child: Text(
+                    suggested == null
+                        ? 'Garments with seasons set move by those; otherwise '
+                              'only the obvious ones do: shorts and sandals, '
+                              'coats and heavy knits.'
+                        : suggested == SwapSeason.cold
+                        ? 'The week ahead is cold. Garments with seasons set '
+                              'move by those; otherwise only the obvious ones.'
+                        : 'The week ahead is warm. Garments with seasons set '
+                              'move by those; otherwise only the obvious ones.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 if (plan.isEmpty)
-                  RinseCard(
-                    child: Text(
-                      'Nothing to swap for ${season.label.toLowerCase()}. To '
-                      'include a garment, set its seasons on its edit page.',
+                  CappedWidth(
+                    child: RinseCard(
+                      child: Text(
+                        'Nothing to swap for ${season.label.toLowerCase()}. To '
+                        'include a garment, set its seasons on its edit page.',
+                      ),
                     ),
                   )
                 else ...[
-                  if (plan.packAway.isNotEmpty)
-                    _Group(
-                      title: 'Pack away (${plan.packAway.length})',
-                      items: plan.packAway,
-                      left: _left,
-                      onToggle: _toggle,
-                    ),
-                  if (plan.bringBack.isNotEmpty)
-                    _Group(
-                      title: 'Bring back (${plan.bringBack.length})',
-                      items: plan.bringBack,
-                      left: _left,
-                      onToggle: _toggle,
-                    ),
+                  CardColumns(
+                    gap: 0,
+                    maxColumns: 2,
+                    columnOf: (index, _) => index,
+                    children: [
+                      if (plan.packAway.isNotEmpty)
+                        _Group(
+                          title: 'Pack away (${plan.packAway.length})',
+                          items: plan.packAway,
+                          left: _left,
+                          onToggle: _toggle,
+                        ),
+                      if (plan.bringBack.isNotEmpty)
+                        _Group(
+                          title: 'Bring back (${plan.bringBack.length})',
+                          items: plan.bringBack,
+                          left: _left,
+                          onToggle: _toggle,
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
-                  FilledButton.icon(
-                    key: const ValueKey('swap'),
-                    onPressed: chosen == 0 || _moving
-                        ? null
-                        : () => _swap(plan),
-                    icon: const Icon(Icons.swap_vert),
-                    label: Text('Swap ${_things(chosen)}'),
+                  ButtonGroup(
+                    children: [
+                      FilledButton.icon(
+                        key: const ValueKey('swap'),
+                        onPressed: chosen == 0 || _moving
+                            ? null
+                            : () => _swap(plan),
+                        icon: const Icon(Icons.swap_vert),
+                        label: Text('Swap ${_things(chosen)}'),
+                      ),
+                    ],
                   ),
                 ],
               ],

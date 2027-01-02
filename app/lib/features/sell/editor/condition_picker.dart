@@ -14,6 +14,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import 'edit_session.dart';
 import 'fields.dart';
+import '../../../widgets/wide_layout.dart';
 
 class ConditionPicker extends StatelessWidget {
   const ConditionPicker({
@@ -71,34 +72,33 @@ class ConditionPicker extends StatelessWidget {
     );
   }
 
-  Future<void> _showMeanings(BuildContext context) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (context) => SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    "Depop's conditions",
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                for (final condition in DepopCondition.values)
-                  ListTile(
-                    title: Text(condition.label),
-                    subtitle: Text(condition.meaning),
-                  ),
-                const SizedBox(height: 8),
-              ],
+  Future<void> _showMeanings(BuildContext context) => showSheet<void>(
+    context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (context) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                "Depop's conditions",
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
             ),
-          ),
+            for (final condition in DepopCondition.values)
+              ListTile(
+                title: Text(condition.label),
+                subtitle: Text(condition.meaning),
+              ),
+            const SizedBox(height: 8),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

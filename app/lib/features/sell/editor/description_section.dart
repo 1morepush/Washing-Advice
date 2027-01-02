@@ -21,6 +21,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../../widgets/rinse_kit.dart';
 import 'editor_text.dart';
 import 'fields.dart';
+import '../../../widgets/wide_layout.dart';
 
 class DescriptionSection extends StatelessWidget {
   const DescriptionSection({required this.listing, super.key});
@@ -49,7 +50,7 @@ class DescriptionSection extends StatelessWidget {
       title: 'Description',
       intro:
           'This is what you paste into Depop, exactly as it will read. It '
-          'is built from the details below, so change them there.',
+          'is built from the details ${isWide(context) ? 'you fill in' : 'below'}, so change them there.',
       children: [
         InsetPanel(
           child: text.isEmpty
@@ -79,13 +80,14 @@ class DescriptionSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: text.isEmpty ? null : () => _copy(context, text),
-            icon: const Icon(Icons.copy_outlined),
-            label: const Text('Copy description'),
-          ),
+        ButtonGroup(
+          children: [
+            FilledButton.icon(
+              onPressed: text.isEmpty ? null : () => _copy(context, text),
+              icon: const Icon(Icons.copy_outlined),
+              label: const Text('Copy description'),
+            ),
+          ],
         ),
       ],
     );

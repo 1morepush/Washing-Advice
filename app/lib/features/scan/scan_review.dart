@@ -15,6 +15,7 @@ import '../../widgets/rinse_kit.dart';
 import 'scan_controller.dart';
 import 'scan_parts.dart';
 import 'save_button.dart';
+import '../../widgets/wide_layout.dart';
 
 class ScanReview extends StatelessWidget {
   const ScanReview({required this.state, required this.controller, super.key});
@@ -26,26 +27,30 @@ class ScanReview extends StatelessWidget {
   Widget build(BuildContext context) {
     final draft = state.draft;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          // Bounded, because this is a heading and a heading that grows
+          // without limit is not a heading. The server now trims a
+          // runaway name, but this screen is the one that showed a
+          // four-hundred-character one filling the phone and pushing
+          // every other reading off the bottom — the place a name is
+          // *drawn* should not depend on something upstream having
+          // behaved.
+          Text(
+            draft.displayName,
+            style: Theme.of(context).textTheme.headlineSmall,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 16),
+          CardColumns(
+            gap: 16,
+            maxColumns: 2,
             children: [
-              // Bounded, because this is a heading and a heading that grows
-              // without limit is not a heading. The server now trims a
-              // runaway name, but this screen is the one that showed a
-              // four-hundred-character one filling the phone and pushing
-              // every other reading off the bottom — the place a name is
-              // *drawn* should not depend on something upstream having
-              // behaved.
-              Text(
-                draft.displayName,
-                style: Theme.of(context).textTheme.headlineSmall,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 16),
               GroupCard(
                 children: [
                   _Reading(
@@ -75,17 +80,23 @@ class ScanReview extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-              // Before the care card, because it changes how that card should
-              // be read.
-              if (state.label != null || state.labelUnread)
-                _LabelOutcome(read: state.label != null),
-              _CareSummary(item: draft),
-              if (state.diagnostics case final ScanDiagnostics diagnostics)
-                _Diagnostics(diagnostics: diagnostics),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Before the care card, because it changes how that card should
+                  // be read.
+                  if (state.label != null || state.labelUnread)
+                    _LabelOutcome(read: state.label != null),
+                  _CareSummary(item: draft),
+                  if (state.diagnostics case final ScanDiagnostics diagnostics)
+                    _Diagnostics(diagnostics: diagnostics),
+                ],
+              ),
             ],
           ),
-        ),
+        ],
+      ),
+      actions: [
         SafeArea(
           top: false,
           child: Padding(
@@ -99,7 +110,7 @@ class ScanReview extends StatelessWidget {
                   child: const Text('Retake'),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
+                RowFill(
                   child: SaveButton(
                     onSave: (_) => controller.save(),
                     label: 'Add to wardrobe',

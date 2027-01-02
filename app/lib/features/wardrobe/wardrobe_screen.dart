@@ -24,6 +24,7 @@ import 'wardrobe_notice.dart';
 import 'widgets/item_card.dart';
 import 'widgets/item_tile.dart';
 import '../history/undo.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The garments currently picked out, if any.
 ///
@@ -84,7 +85,8 @@ class WardrobeScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: wideWidth,
         title: const Text('Wardrobe'),
         actions: [
           _ViewToggle(
@@ -111,15 +113,34 @@ class WardrobeScreen extends ConsumerWidget {
                 (cleanOnly(ref.watch(wardrobeQueryProvider)) ? 1 : 0),
             onPressed: () => showFilterSheet(context),
           ),
+          // Up with the other buttons where there is room for a word: floating,
+          // it was in the far corner of the window, over the last garment.
+          if (isWide(context)) ...[
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Add garments',
+              child: FilledButton.icon(
+                onPressed: () => _chooseHowToAdd(context),
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: const Text('Add'),
+              ),
+            ),
+            const SizedBox(width: 16),
+          ],
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
-          child: _SearchField(
-            query: ref.watch(wardrobeQueryProvider),
-            focusRequest: ref.watch(wardrobeSearchRequestProvider),
-            onChanged: (text) => ref
-                .read(wardrobeQueryProvider.notifier)
-                .update((q) => q.copyWith(text: text)),
+          child: ReadableBody(
+            width: wideWidth,
+            child: CappedWidth(
+              child: _SearchField(
+                query: ref.watch(wardrobeQueryProvider),
+                focusRequest: ref.watch(wardrobeSearchRequestProvider),
+                onChanged: (text) => ref
+                    .read(wardrobeQueryProvider.notifier)
+                    .update((q) => q.copyWith(text: text)),
+              ),
+            ),
           ),
         ),
       ),
@@ -127,15 +148,17 @@ class WardrobeScreen extends ConsumerWidget {
       // which said what it did without a long press. Sorting a pile of washing
       // used to be a second, labelled button here; it is a laundry job and
       // lives on the Laundry tab now.
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'add-item',
-        onPressed: () => _chooseHowToAdd(context),
-        tooltip: 'Add garments',
-        icon: const Icon(Icons.add_a_photo_outlined),
-        // Said in a word, as in the design: a bare camera glyph does not tell
-        // a first-time user that this is where the wardrobe gets filled.
-        label: const Text('Add'),
-      ),
+      floatingActionButton: isWide(context)
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'add-item',
+              onPressed: () => _chooseHowToAdd(context),
+              tooltip: 'Add garments',
+              icon: const Icon(Icons.add_a_photo_outlined),
+              // Said in a word, as in the design: a bare camera glyph does not tell
+              // a first-time user that this is where the wardrobe gets filled.
+              label: const Text('Add'),
+            ),
       body: ContentSwitch(
         alignment: Alignment.center,
         child: items.when(
@@ -186,8 +209,8 @@ class WardrobeScreen extends ConsumerWidget {
 /// app up" — but they are the same verb, so they share a button and the sheet
 /// names both in words.
 Future<void> _chooseHowToAdd(BuildContext context) async {
-  final choice = await showModalBottomSheet<String>(
-    context: context,
+  final choice = await showSheet<String>(
+    context,
     showDragHandle: true,
     builder: (context) => SafeArea(
       // Scrolls: four options with their explanations are taller than a sheet
@@ -334,34 +357,40 @@ class _ItemList extends ConsumerWidget {
     final notice =
         showFilters &&
             ref.watch(wardrobeQueryProvider) == WardrobeScreen.baseline
-        ? const WardrobeNotice()
+        ? const CappedWidth(width: readableWidth, child: WardrobeNotice())
         : const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showFilters) const _QuickFilters(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-          // "12 of 40" rather than "12 items": an unexpectedly short list is
-          // otherwise indistinguishable from a small wardrobe, and the user
-          // has no way to tell they left a filter on.
-          child: Text(
-            owned == null || owned == items.length
-                ? '${items.length} ${items.length == 1 ? 'item' : 'items'}'
-                : '${items.length} of $owned items',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final margin = readableMargin(constraints.maxWidth, content: wideWidth);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showFilters)
+              Padding(padding: margin, child: const _QuickFilters()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 6) + margin,
+              // "12 of 40" rather than "12 items": an unexpectedly short list is
+              // otherwise indistinguishable from a small wardrobe, and the user
+              // has no way to tell they left a filter on.
+              child: Text(
+                owned == null || owned == items.length
+                    ? '${items.length} ${items.length == 1 ? 'item' : 'items'}'
+                    : '${items.length} of $owned items',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
-        ),
-        Expanded(
-          child: ref.watch(wardrobeViewProvider) == WardrobeView.grid
-              ? _Grid(items: items, notice: notice)
-              : _List(items: items, notice: notice),
-        ),
-      ],
+            Expanded(
+              child: ref.watch(wardrobeViewProvider) == WardrobeView.grid
+                  ? _Grid(items: items, notice: notice, margin: margin)
+                  : _List(items: items, notice: notice, margin: margin),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -487,39 +516,78 @@ class _QuickFilters extends ConsumerWidget {
 
 /// The wardrobe as rows.
 class _List extends ConsumerWidget {
-  const _List({required this.items, required this.notice});
+  const _List({
+    required this.items,
+    required this.notice,
+    required this.margin,
+  });
 
   final List<WardrobeItem> items;
   final Widget notice;
+
+  /// What is left either side of a page that has stopped spreading.
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entries = _shown(ref, items);
     final selection = ref.watch(wardrobeSelectionProvider);
 
+    Widget tile(_Entry entry) => ItemTile(
+      item: entry.item,
+      copies: entry.copies,
+      selected: selection.contains(entry.item.id),
+      // Once you have started picking clothes out, a tap adds to the selection
+      // instead of opening the garment. Navigating away mid-selection would
+      // throw the selection out, which is not what a tap means any more.
+      onTap: selection.isEmpty
+          ? () => _open(context, ref, entry)
+          : () => _toggleEntry(ref, entry),
+      onLongPress: () => _toggleEntry(ref, entry),
+    );
+
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(child: notice),
+        SliverToBoxAdapter(
+          child: Padding(padding: margin, child: notice),
+        ),
         SliverPadding(
-          padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
-          sliver: SliverList.separated(
-            itemCount: entries.length,
-            separatorBuilder: (_, _) =>
-                Divider(height: 1, indent: 88, color: context.rinse.lineSoft),
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              return ItemTile(
-                item: entry.item,
-                copies: entry.copies,
-                selected: selection.contains(entry.item.id),
-                // Once you have started picking clothes out, a tap adds to the
-                // selection instead of opening the garment. Navigating away
-                // mid-selection would throw the selection out, which is not what a
-                // tap means any more.
-                onTap: selection.isEmpty
-                    ? () => _open(context, ref, entry)
-                    : () => _toggleEntry(ref, entry),
-                onLongPress: () => _toggleEntry(ref, entry),
+          padding:
+              const EdgeInsets.only(bottom: _floatingButtonClearance) + margin,
+          sliver: SliverLayoutBuilder(
+            builder: (context, box) {
+              // Two or three lists side by side in a wide window: one row
+              // across it put a garment's mark a hand's width from its name.
+              final columns = isWide(context)
+                  ? (box.crossAxisExtent /
+                            MediaQuery.textScalerOf(context).scale(420))
+                        .floor()
+                        .clamp(1, 3)
+                  : 1;
+              return SliverList.separated(
+                itemCount: (entries.length / columns).ceil(),
+                separatorBuilder: (_, _) => Divider(
+                  height: 1,
+                  indent: columns > 1 ? 16 : 88,
+                  endIndent: columns > 1 ? 16 : 0,
+                  color: context.rinse.lineSoft,
+                ),
+                itemBuilder: (context, row) => columns == 1
+                    ? tile(entries[row])
+                    : Row(
+                        children: [
+                          for (
+                            var i = row * columns;
+                            i < (row + 1) * columns;
+                            i++
+                          )
+                            Expanded(
+                              child: i < entries.length
+                                  ? tile(entries[i])
+                                  : const SizedBox.shrink(),
+                            ),
+                        ],
+                      ),
               );
             },
           ),
@@ -531,12 +599,19 @@ class _List extends ConsumerWidget {
 
 /// The wardrobe as a wall of garments.
 class _Grid extends ConsumerWidget {
-  const _Grid({required this.items, required this.notice});
+  const _Grid({
+    required this.items,
+    required this.notice,
+    required this.margin,
+  });
 
   final List<WardrobeItem> items;
 
   /// Scrolls away with the garments, so it never costs them room for long.
   final Widget notice;
+
+  /// What is left either side of a page that has stopped spreading.
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -544,14 +619,13 @@ class _Grid extends ConsumerWidget {
     final selection = ref.watch(wardrobeSelectionProvider);
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(child: notice),
+        SliverToBoxAdapter(
+          child: Padding(padding: margin, child: notice),
+        ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            4,
-            16,
-            _floatingButtonClearance,
-          ),
+          padding:
+              const EdgeInsets.fromLTRB(16, 4, 16, _floatingButtonClearance) +
+              margin,
           sliver: SliverLayoutBuilder(
             builder: (context, box) {
               final widest = ref.watch(
@@ -707,8 +781,43 @@ class _SelectionScaffold extends ConsumerWidget {
 
     void clear() => ref.read(wardrobeSelectionProvider.notifier).state = {};
 
+    final actions = _SelectionActions(
+      onEdit: () async {
+        final picked = [
+          for (final item in items)
+            if (selection.contains(item.id)) item,
+        ];
+        if (picked.isEmpty) return;
+        if (await editSeveral(context, picked)) clear();
+      },
+      wash: FilledButton.icon(
+        onPressed: washable.isEmpty
+            ? null
+            : () async {
+                final laundry = ref.read(laundryControllerProvider);
+                await withUndo(
+                  context,
+                  ids: washable,
+                  action: () =>
+                      laundry.move(washable, LifecycleState.inLaundry),
+                  message: () => washable.length == 1
+                      ? '1 garment put in the basket.'
+                      : '${washable.length} garments put in the basket.',
+                );
+                clear();
+              },
+        icon: const Icon(Icons.local_laundry_service_outlined),
+        label: Text(
+          washable.isEmpty
+              ? 'Nothing to wash here'
+              : 'Put ${washable.length} in the wash',
+        ),
+      ),
+    );
+
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: wideWidth,
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: clear,
@@ -723,47 +832,22 @@ class _SelectionScaffold extends ConsumerWidget {
                 },
             child: const Text('All'),
           ),
+          if (isWide(context)) ...[
+            const SizedBox(width: 8),
+            actions,
+            const SizedBox(width: 16),
+          ],
         ],
       ),
       body: _ItemList(items: items, showFilters: false),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: _SelectionActions(
-            onEdit: () async {
-              final picked = [
-                for (final item in items)
-                  if (selection.contains(item.id)) item,
-              ];
-              if (picked.isEmpty) return;
-              if (await editSeveral(context, picked)) clear();
-            },
-            wash: FilledButton.icon(
-              onPressed: washable.isEmpty
-                  ? null
-                  : () async {
-                      final laundry = ref.read(laundryControllerProvider);
-                      await withUndo(
-                        context,
-                        ids: washable,
-                        action: () =>
-                            laundry.move(washable, LifecycleState.inLaundry),
-                        message: () => washable.length == 1
-                            ? '1 garment put in the basket.'
-                            : '${washable.length} garments put in the basket.',
-                      );
-                      clear();
-                    },
-              icon: const Icon(Icons.local_laundry_service_outlined),
-              label: Text(
-                washable.isEmpty
-                    ? 'Nothing to wash here'
-                    : 'Put ${washable.length} in the wash',
+      bottomNavigationBar: isWide(context)
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: actions,
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -783,6 +867,12 @@ class _SelectionActions extends StatelessWidget {
       icon: const Icon(Icons.edit_outlined),
       label: const Text('Edit'),
     );
+    if (isWide(context)) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [edit, const SizedBox(width: 8), wash],
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final large = MediaQuery.textScalerOf(context).scale(1) > 1.4;

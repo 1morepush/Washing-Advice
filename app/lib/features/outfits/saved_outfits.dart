@@ -6,6 +6,8 @@
 /// own — nameable, renameable, deletable, and not silently reshuffled.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +23,7 @@ import '../../widgets/status_message.dart';
 import 'outfit_controller.dart';
 import 'outfit_picture.dart';
 import '../history/wear_log.dart';
+import '../../widgets/wide_layout.dart';
 
 class SavedOutfitsTab extends ConsumerWidget {
   const SavedOutfitsTab({super.key});
@@ -38,13 +41,41 @@ class SavedOutfitsTab extends ConsumerWidget {
       data: (outfits) => outfits.isEmpty
           ? const _Empty()
           : LayoutBuilder(
-              builder: (context, constraints) => ListView.builder(
-                padding:
-                    const EdgeInsets.fromLTRB(16, 8, 16, 32) +
-                    readableMargin(constraints.maxWidth),
-                itemCount: outfits.length,
-                itemBuilder: (_, index) => _SavedCard(outfit: outfits[index]),
-              ),
+              builder: (context, constraints) {
+                // In rows, not one tall CardColumns: however many there are,
+                // only the ones on screen are built.
+                final across = isWide(context)
+                    ? (math.min(constraints.maxWidth, wideWidth) /
+                              MediaQuery.textScalerOf(context).scale(430))
+                          .floor()
+                          .clamp(1, 3)
+                    : 1;
+                return ListView.builder(
+                  padding:
+                      const EdgeInsets.fromLTRB(16, 8, 16, 32) +
+                      readableMargin(constraints.maxWidth, content: wideWidth),
+                  itemCount: (outfits.length / across).ceil(),
+                  itemBuilder: (_, row) => across == 1
+                      ? _SavedCard(outfit: outfits[row])
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 16,
+                          children: [
+                            for (var i = 0; i < across; i++)
+                              Expanded(
+                                child: switch (outfits.elementAtOrNull(
+                                  row * across + i,
+                                )) {
+                                  final Outfit outfit => _SavedCard(
+                                    outfit: outfit,
+                                  ),
+                                  null => const SizedBox.shrink(),
+                                },
+                              ),
+                          ],
+                        ),
+                );
+              },
             ),
     );
   }

@@ -15,6 +15,7 @@ import '../wardrobe/care_text.dart';
 import 'care_tag_controller.dart';
 import 'scan_parts.dart';
 import 'save_button.dart';
+import '../../widgets/wide_layout.dart';
 
 class CareTagReview extends StatelessWidget {
   const CareTagReview({
@@ -32,68 +33,69 @@ class CareTagReview extends StatelessWidget {
     final care = state.updated.effectiveCare;
     final overridden = state.resolution.fieldsOverriddenByLabel;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    'What the label says',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  ConfidenceChip(
-                    confidence: state.reading.confidence,
-                    source: Provenance.tagScan,
-                  ),
-                ],
+              Text('What the label says', style: theme.textTheme.titleLarge),
+              ConfidenceChip(
+                confidence: state.reading.confidence,
+                source: Provenance.tagScan,
               ),
-              const SizedBox(height: 12),
-              // Said only when it is news. A label in the language the app is
-              // already in needs no announcement, and "read in English" on an
-              // English label reads as though the app were unsure.
-              if (foreignLanguageName(state.reading.language)
-                  case final String language) ...[
-                Notice(
-                  icon: Icons.translate,
-                  text:
-                      'This label is in $language. The symbols are the same in '
-                      'every country, so the instructions below come from '
-                      'those; the wording is shown as printed.',
-                ),
-                const SizedBox(height: 8),
-              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Said only when it is news. A label in the language the app is
+          // already in needs no announcement, and "read in English" on an
+          // English label reads as though the app were unsure.
+          if (foreignLanguageName(state.reading.language)
+              case final String language) ...[
+            Notice(
+              icon: Icons.translate,
+              text:
+                  'This label is in $language. The symbols are the same in '
+                  'every country, so the instructions below come from '
+                  'those; the wording is shown as printed.',
+            ),
+            const SizedBox(height: 8),
+          ],
 
-              if (state.images.length > 1) ...[
-                Notice(
-                  icon: Icons.photo_library_outlined,
-                  text:
-                      'Read from ${state.images.length} photos together, as '
-                      'one label.',
-                ),
-                const SizedBox(height: 8),
-              ],
+          if (state.images.length > 1) ...[
+            Notice(
+              icon: Icons.photo_library_outlined,
+              text:
+                  'Read from ${state.images.length} photos together, as '
+                  'one label.',
+            ),
+            const SizedBox(height: 8),
+          ],
 
-              // What this photograph did not read, kept from the last time
-              // the label was scanned. Said plainly and with a way out: a
-              // merge keeps a field the earlier scan got *wrong* whenever the
-              // new one is silent about it, and presenting that as freshly
-              // read would be the app being quietly more certain than it is.
-              if (state.keptFromEarlier.isNotEmpty) ...[
-                _KeptNotice(
-                  fields: state.keptFromEarlier,
-                  onReplace: controller.replaceEarlierLabel,
-                ),
-                const SizedBox(height: 8),
-              ],
+          // What this photograph did not read, kept from the last time
+          // the label was scanned. Said plainly and with a way out: a
+          // merge keeps a field the earlier scan got *wrong* whenever the
+          // new one is silent about it, and presenting that as freshly
+          // read would be the app being quietly more certain than it is.
+          if (state.keptFromEarlier.isNotEmpty) ...[
+            _KeptNotice(
+              fields: state.keptFromEarlier,
+              onReplace: controller.replaceEarlierLabel,
+            ),
+            const SizedBox(height: 8),
+          ],
 
-              const SizedBox(height: 12),
+          const SizedBox(height: 12),
 
+          CardColumns(
+            gap: 16,
+            maxColumns: 2,
+            children: [
               // The changes first. Everything else on this screen is
               // confirmation; this is the part that is news.
               if (overridden.isNotEmpty)
@@ -105,7 +107,6 @@ class CareTagReview extends StatelessWidget {
               else
                 _NoChanges(hasLabel: true),
 
-              const SizedBox(height: 16),
               RinseCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,36 +144,43 @@ class CareTagReview extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 16),
-              _Composition(
-                fromLabel: state.reading.composition,
-                recorded: state.updated.composition,
-              ),
-
-              if (state.reading.countryOfOrigin?.value case final String made)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: _Line(label: 'Made in', value: made),
-                ),
-
-              if (!state.reading.isComplete) ...[
-                const SizedBox(height: 16),
-                _PartialWarning(count: state.reading.unreadableSymbolCount),
-              ],
-
-              if (state.reading.symbolsFound.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Read ${state.reading.symbolsFound.length} symbols: '
-                  '${state.reading.symbolsFound.join(', ')}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Composition(
+                    fromLabel: state.reading.composition,
+                    recorded: state.updated.composition,
                   ),
-                ),
-              ],
+
+                  if (state.reading.countryOfOrigin?.value
+                      case final String made)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _Line(label: 'Made in', value: made),
+                    ),
+
+                  if (!state.reading.isComplete) ...[
+                    const SizedBox(height: 16),
+                    _PartialWarning(count: state.reading.unreadableSymbolCount),
+                  ],
+
+                  if (state.reading.symbolsFound.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      'Read ${state.reading.symbolsFound.length} symbols: '
+                      '${state.reading.symbolsFound.join(', ')}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
-        ),
+        ],
+      ),
+      actions: [
         SafeArea(
           top: false,
           child: Padding(
@@ -186,7 +194,7 @@ class CareTagReview extends StatelessWidget {
                   child: const Text('Rescan'),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
+                RowFill(
                   child: SaveButton(
                     onSave: (_) => controller.save(),
                     label: 'Use these instructions',

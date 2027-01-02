@@ -17,6 +17,7 @@ import '../../widgets/notice.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
 import 'buy_controller.dart';
+import '../../widgets/wide_layout.dart';
 
 class BuyScreen extends ConsumerWidget {
   const BuyScreen({super.key});
@@ -30,6 +31,7 @@ class BuyScreen extends ConsumerWidget {
       appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Should I buy this?'),
+        width: wideWidth,
       ),
       body: ContentSwitch(
         child: switch (state) {
@@ -88,6 +90,7 @@ class _AskState extends ConsumerState<_Ask> {
     final theme = Theme.of(context);
     final buy = ref.read(buyControllerProvider.notifier);
     return ReadableList(
+      width: wideWidth,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         if (widget.problem case final String problem)
@@ -99,75 +102,86 @@ class _AskState extends ConsumerState<_Ask> {
               warning: true,
             ),
           ),
-        RinseCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'In the shop',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+        CardColumns(
+          maxColumns: 2,
+          children: [
+            RinseCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'In the shop',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Photograph it, and see whether you own one like it, what you '
+                    'would wear it with and how fussy it is to wash.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ButtonGroup(
+                    children: [
+                      FilledButton.icon(
+                        onPressed: buy.photograph,
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: const Text('Take a photo'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => buy.photograph(fromGallery: true),
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Choose a photo or screenshot'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Photograph it, and see whether you own one like it, what you '
-                'would wear it with and how fussy it is to wash.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            ),
+            RinseCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Online',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _link,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.go,
+                    onSubmitted: (_) => _read(),
+                    decoration: const InputDecoration(
+                      labelText: 'Link to it',
+                      hintText: 'https://',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ButtonGroup(
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _read,
+                        icon: const Icon(Icons.link),
+                        label: const Text('Check this link'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: buy.photograph,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Take a photo'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => buy.photograph(fromGallery: true),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Choose a photo or screenshot'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        RinseCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Online',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _link,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                textInputAction: TextInputAction.go,
-                onSubmitted: (_) => _read(),
-                decoration: const InputDecoration(
-                  labelText: 'Link to it',
-                  hintText: 'https://',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton.tonalIcon(
-                onPressed: _read,
-                icon: const Icon(Icons.link),
-                label: const Text('Check this link'),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Text(
           'Nothing is added to your wardrobe unless you say you bought it.',
-          textAlign: TextAlign.center,
+          textAlign: isWide(context) ? null : TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -212,6 +226,8 @@ class _Answer extends ConsumerWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       child: ReadableBody(
+        // Inside the padding, so the cards line up with the title.
+        width: isWide(context) ? wideWidth - 32 : readableWidth,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
@@ -264,165 +280,185 @@ class _Answer extends ConsumerWidget {
                     'words in the link. Check the type and color below.',
                 warning: true,
               ),
-            GroupCard(
-              title: 'Do you have one already?',
-              children: check.alike.isEmpty
-                  ? [
-                      ListTile(
-                        title: Text(switch (check.sameTypeCount) {
-                          0 => 'Nothing like it, and no other ${_noun(type)}',
-                          1 => 'Nothing like it, but one other ${_noun(type)}',
-                          final n =>
-                            'Nothing like it, but $n others filed under '
-                                '${type.label}',
-                        }),
-                      ),
-                    ]
-                  : [
-                      for (final item in check.alike.take(3))
-                        ListTile(
-                          leading: ItemThumbnail(item: item, size: 48),
-                          title: Text(item.displayName),
-                          subtitle: Text(
-                            item.usage.timesWorn == 0
-                                ? 'Not worn yet'
-                                : item.usage.timesWorn == 1
-                                ? 'Worn once'
-                                : 'Worn ${item.usage.timesWorn} times',
+            CardColumns(
+              children: [
+                GroupCard(
+                  title: 'Do you have one already?',
+                  children: check.alike.isEmpty
+                      ? [
+                          ListTile(
+                            title: Text(switch (check.sameTypeCount) {
+                              0 =>
+                                'Nothing like it, and no other ${_noun(type)}',
+                              1 =>
+                                'Nothing like it, but one other ${_noun(type)}',
+                              final n =>
+                                'Nothing like it, but $n others filed under '
+                                    '${type.label}',
+                            }),
                           ),
-                          onTap: () => context.push('/item/${item.id.value}'),
+                        ]
+                      : [
+                          for (final item in check.alike.take(3))
+                            ListTile(
+                              leading: ItemThumbnail(item: item, size: 48),
+                              title: Text(item.displayName),
+                              subtitle: Text(
+                                item.usage.timesWorn == 0
+                                    ? 'Not worn yet'
+                                    : item.usage.timesWorn == 1
+                                    ? 'Worn once'
+                                    : 'Worn ${item.usage.timesWorn} times',
+                              ),
+                              onTap: () =>
+                                  context.push('/item/${item.id.value}'),
+                            ),
+                        ],
+                ),
+                if (outfits != null)
+                  GroupCard(
+                    title: 'What would you wear it with?',
+                    children: [
+                      ListTile(
+                        title: Text(switch (outfits) {
+                          0 => 'It goes with nothing you own yet',
+                          1 => '1 outfit with clothes you own',
+                          _ => '$outfits outfits with clothes you own',
+                        }),
+                        subtitle: outfits == 0
+                            ? null
+                            : const Text(
+                                'Counted by color, pattern and occasion.',
+                              ),
+                      ),
+                      if (check.goesWith.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final item in check.goesWith.take(6))
+                                Tooltip(
+                                  message: item.displayName,
+                                  child: InkWell(
+                                    borderRadius:
+                                        context.rinse.tileBorderRadius,
+                                    onTap: () =>
+                                        context.push('/item/${item.id.value}'),
+                                    child: Semantics(
+                                      label: item.displayName,
+                                      button: true,
+                                      child: ItemThumbnail(
+                                        item: item,
+                                        size: 60,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                     ],
-            ),
-            if (outfits != null)
-              GroupCard(
-                title: 'What would you wear it with?',
-                children: [
-                  ListTile(
-                    title: Text(switch (outfits) {
-                      0 => 'It goes with nothing you own yet',
-                      1 => '1 outfit with clothes you own',
-                      _ => '$outfits outfits with clothes you own',
-                    }),
-                    subtitle: outfits == 0
-                        ? null
-                        : const Text('Counted by color, pattern and occasion.'),
                   ),
-                  if (check.goesWith.isNotEmpty)
+                GroupCard(
+                  title: 'How fussy is it to wash?',
+                  children: [
+                    ListTile(
+                      title: Text(check.effort.label),
+                      subtitle: Text(
+                        [
+                          for (final reason in check.effortReasons) '$reason.',
+                          if (draft.careLabel == null)
+                            check.effort == WashingEffort.unknown
+                                ? 'The fabric is not known yet.'
+                                : 'Judged from the fabric. The label has the last word.',
+                        ].join(' '),
+                      ),
+                    ),
+                  ],
+                ),
+                GroupCard(
+                  title: 'Is this right?',
+                  children: [
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final item in check.goesWith.take(6))
-                            Tooltip(
-                              message: item.displayName,
-                              child: InkWell(
-                                borderRadius: context.rinse.tileBorderRadius,
-                                onTap: () =>
-                                    context.push('/item/${item.id.value}'),
-                                child: Semantics(
-                                  label: item.displayName,
-                                  button: true,
-                                  child: ItemThumbnail(item: item, size: 60),
-                                ),
-                              ),
+                          DropdownButtonFormField<ItemType>(
+                            key: ValueKey(type),
+                            initialValue: type,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Type',
                             ),
+                            items: [
+                              for (final option in ItemType.values)
+                                DropdownMenuItem(
+                                  value: option,
+                                  child: Text(option.label),
+                                ),
+                            ],
+                            onChanged: (picked) {
+                              if (picked == null) return;
+                              ref
+                                  .read(buyControllerProvider.notifier)
+                                  .setType(picked);
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          DropdownButtonFormField<ColorFamily>(
+                            key: ValueKey(_familyOf(draft)),
+                            initialValue: _familyOf(draft),
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Main color',
+                            ),
+                            items: [
+                              for (final family in ColorFamily.values)
+                                DropdownMenuItem(
+                                  value: family,
+                                  child: Row(
+                                    children: [
+                                      ColorDot(
+                                        Color(0xFF000000 | family.swatch.rgb),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Flexible(child: Text(family.label)),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                            onChanged: (picked) {
+                              if (picked == null) return;
+                              ref
+                                  .read(buyControllerProvider.notifier)
+                                  .setColor(picked);
+                            },
+                          ),
                         ],
                       ),
                     ),
-                ],
-              ),
-            GroupCard(
-              title: 'How fussy is it to wash?',
-              children: [
-                ListTile(
-                  title: Text(check.effort.label),
-                  subtitle: Text(
-                    [
-                      for (final reason in check.effortReasons) '$reason.',
-                      if (draft.careLabel == null)
-                        check.effort == WashingEffort.unknown
-                            ? 'The fabric is not known yet.'
-                            : 'Judged from the fabric. The label has the last word.',
-                    ].join(' '),
-                  ),
+                  ],
                 ),
               ],
             ),
-            GroupCard(
-              title: 'Is this right?',
+            ButtonGroup(
+              gap: 12,
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      DropdownButtonFormField<ItemType>(
-                        key: ValueKey(type),
-                        initialValue: type,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Type'),
-                        items: [
-                          for (final option in ItemType.values)
-                            DropdownMenuItem(
-                              value: option,
-                              child: Text(option.label),
-                            ),
-                        ],
-                        onChanged: (picked) {
-                          if (picked == null) return;
-                          ref
-                              .read(buyControllerProvider.notifier)
-                              .setType(picked);
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      DropdownButtonFormField<ColorFamily>(
-                        key: ValueKey(_familyOf(draft)),
-                        initialValue: _familyOf(draft),
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Main color',
-                        ),
-                        items: [
-                          for (final family in ColorFamily.values)
-                            DropdownMenuItem(
-                              value: family,
-                              child: Row(
-                                children: [
-                                  ColorDot(
-                                    Color(0xFF000000 | family.swatch.rgb),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Flexible(child: Text(family.label)),
-                                ],
-                              ),
-                            ),
-                        ],
-                        onChanged: (picked) {
-                          if (picked == null) return;
-                          ref
-                              .read(buyControllerProvider.notifier)
-                              .setColor(picked);
-                        },
-                      ),
-                    ],
-                  ),
+                FilledButton.icon(
+                  onPressed: state.saving ? null : () => _bought(context, ref),
+                  icon: const Icon(Icons.add),
+                  label: const Text('I bought it, add it'),
+                ),
+                TextButton(
+                  onPressed: state.saving
+                      ? null
+                      : ref.read(buyControllerProvider.notifier).reset,
+                  child: const Text('Check something else'),
                 ),
               ],
-            ),
-            FilledButton.icon(
-              onPressed: state.saving ? null : () => _bought(context, ref),
-              icon: const Icon(Icons.add),
-              label: const Text('I bought it, add it'),
-            ),
-            TextButton(
-              onPressed: state.saving
-                  ? null
-                  : ref.read(buyControllerProvider.notifier).reset,
-              child: const Text('Check something else'),
             ),
           ],
         ),

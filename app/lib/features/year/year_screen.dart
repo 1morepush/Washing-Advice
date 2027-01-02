@@ -18,6 +18,7 @@ import '../../widgets/status_message.dart';
 import '../calendar/calendar_words.dart';
 import '../sell/list/listing_clock.dart';
 import 'year_picture.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The years there is anything to say about, newest first.
 final wornYearsProvider = FutureProvider<List<int>>(
@@ -63,6 +64,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
       appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Year in review'),
+        width: wideWidth,
       ),
       body: ContentSwitch(
         alignment: Alignment.center,
@@ -106,7 +108,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
                   ),
                   data: (review) => ReadableList(
                     key: const ValueKey('data'),
-
+                    width: wideWidth,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                     children: [
                       if (years.length > 1)
@@ -154,9 +156,7 @@ class _Review extends StatelessWidget {
     final color = review.favoriteColor;
     final value = review.bestValue;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+    return CardColumns(
       children: [
         RinseCard(
           child: Column(

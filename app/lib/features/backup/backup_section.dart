@@ -14,6 +14,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../widgets/device_word.dart';
 import '../../widgets/rinse_kit.dart' show InsetPanel;
 import 'backup_controller.dart';
 import 'backup_service.dart' show RestoreOutcome;
@@ -93,10 +94,10 @@ class BackupSection extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(
             kept
-                ? "This phone has agreed to keep the app's data, even when it "
+                ? "This $deviceWord has agreed to keep the app's data, even when it "
                       'runs short of space. A backup still protects you if the '
-                      'phone is lost or the data is cleared by hand.'
-                : "This browser may clear the app's data if the phone runs "
+                      '$deviceWord is lost or the data is cleared by hand.'
+                : "This browser may clear the app's data if the $deviceWord runs "
                       'short of space. Adding the app to your Home Screen '
                       'helps, and a backup is the sure way to keep it.',
             style: theme.textTheme.bodyMedium?.copyWith(

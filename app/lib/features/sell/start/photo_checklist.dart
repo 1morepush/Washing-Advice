@@ -19,6 +19,7 @@ import '../../../widgets/notice.dart';
 import '../../../widgets/rinse_kit.dart';
 import '../../scan/scan_parts.dart' show PhotoBadge, ScanHeading, ScanThumb;
 import 'photo_set.dart';
+import '../../../widgets/wide_layout.dart';
 
 class PhotoChecklist extends StatelessWidget {
   const PhotoChecklist({
@@ -53,8 +54,48 @@ class PhotoChecklist extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final rows = [
+      for (final shot in _asked)
+        _ShotRow(
+          key: ValueKey('shot-${shot.name}'),
+          shot: shot,
+          image: photos.imageFor(shot),
+          // The cover is the one to start with, so until it is taken it
+          // is the one button that is not quiet.
+          emphasised: shot == ListingShot.cover && !photos.hasCover,
+          canAdd: !busy && !photos.isFull,
+          busy: busy,
+          onTake: () => onTake(shot),
+          onRemove: () => onRemove(shot, 0),
+        ),
+      _PileRow(
+        key: const ValueKey('shot-flaw'),
+        title: 'Flaws (optional)',
+        why: ListingShot.flaw.why,
+        action: 'Add a flaw photo',
+        actionIcon: Icons.photo_camera_outlined,
+        removeLabel: 'Remove flaw photo',
+        images: photos.imagesFor(ListingShot.flaw),
+        enabled: !busy && !photos.isFull,
+        onAdd: () => onTake(ListingShot.flaw),
+        onRemove: (index) => onRemove(ListingShot.flaw, index),
+      ),
+      _PileRow(
+        key: const ValueKey('shot-other'),
+        title: 'More photos',
+        why: ListingShot.other.why,
+        action: 'Add more photos',
+        actionIcon: Icons.photo_library_outlined,
+        removeLabel: 'Remove photo',
+        images: photos.imagesFor(ListingShot.other),
+        enabled: !busy && !photos.isFull,
+        onAdd: onAddMore,
+        onRemove: (index) => onRemove(ListingShot.other, index),
+      ),
+    ];
 
     return ListView(
+      shrinkWrap: isWide(context),
       padding: const EdgeInsets.all(16),
       children: [
         const ScanHeading(
@@ -82,47 +123,16 @@ class PhotoChecklist extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        GroupCard(
-          children: [
-            for (final shot in _asked)
-              _ShotRow(
-                key: ValueKey('shot-${shot.name}'),
-                shot: shot,
-                image: photos.imageFor(shot),
-                // The cover is the one to start with, so until it is taken it
-                // is the one button that is not quiet.
-                emphasised: shot == ListingShot.cover && !photos.hasCover,
-                canAdd: !busy && !photos.isFull,
-                busy: busy,
-                onTake: () => onTake(shot),
-                onRemove: () => onRemove(shot, 0),
-              ),
-            _PileRow(
-              key: const ValueKey('shot-flaw'),
-              title: 'Flaws (optional)',
-              why: ListingShot.flaw.why,
-              action: 'Add a flaw photo',
-              actionIcon: Icons.photo_camera_outlined,
-              removeLabel: 'Remove flaw photo',
-              images: photos.imagesFor(ListingShot.flaw),
-              enabled: !busy && !photos.isFull,
-              onAdd: () => onTake(ListingShot.flaw),
-              onRemove: (index) => onRemove(ListingShot.flaw, index),
-            ),
-            _PileRow(
-              key: const ValueKey('shot-other'),
-              title: 'More photos',
-              why: ListingShot.other.why,
-              action: 'Add more photos',
-              actionIcon: Icons.photo_library_outlined,
-              removeLabel: 'Remove photo',
-              images: photos.imagesFor(ListingShot.other),
-              enabled: !busy && !photos.isFull,
-              onAdd: onAddMore,
-              onRemove: (index) => onRemove(ListingShot.other, index),
-            ),
-          ],
-        ),
+        if (isWide(context))
+          CardColumns.dealt(
+            gap: 16,
+            children: [
+              for (final row in rows)
+                RinseCard(padding: EdgeInsets.zero, child: row),
+            ],
+          )
+        else
+          GroupCard(children: rows),
       ],
     );
   }
@@ -172,7 +182,7 @@ class _ShotRow extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(
+              RowFill(
                 child: emphasised
                     ? FilledButton.icon(
                         onPressed: onPressed,
@@ -252,10 +262,14 @@ class _PileRow extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          onPressed: enabled ? onAdd : null,
-          icon: Icon(actionIcon),
-          label: Text(action),
+        ButtonGroup(
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: enabled ? onAdd : null,
+              icon: Icon(actionIcon),
+              label: Text(action),
+            ),
+          ],
         ),
       ],
     ),

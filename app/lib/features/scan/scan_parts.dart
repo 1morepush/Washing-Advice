@@ -10,6 +10,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/care_symbol.dart';
+import '../../widgets/wide_layout.dart';
 
 /// A photograph the user took, clipped to the tile corner and set on the soft
 /// well, so one that will not decode still reads as a tile rather than a hole.
@@ -142,10 +143,12 @@ class ScanHeading extends StatelessWidget {
         Text(title, style: theme.textTheme.titleLarge),
         if (body case final String body) ...[
           const SizedBox(height: 6),
-          Text(
-            body,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          Prose(
+            child: Text(
+              body,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],

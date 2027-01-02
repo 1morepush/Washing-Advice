@@ -18,6 +18,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
+import '../../widgets/wide_layout.dart';
 
 class PackingScreen extends ConsumerWidget {
   const PackingScreen({super.key});
@@ -34,6 +35,7 @@ class PackingScreen extends ConsumerWidget {
       appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Packing'),
+        width: wideWidth,
       ),
       body: ContentSwitch(
         alignment: Alignment.center,
@@ -47,24 +49,31 @@ class PackingScreen extends ConsumerWidget {
             title: 'Could not work out what to pack',
             error: error,
           ),
-          data: (plan) => ReadableList(
-            key: const ValueKey('data'),
-
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
+          data: (plan) {
+            final around = [
               _TripForm(trip: trip, onChanged: update),
-              const SizedBox(height: 16),
-              if (plan.notes.isNotEmpty) ...[
-                _Notes(notes: plan.notes),
-                const SizedBox(height: 16),
+              if (plan.notes.isNotEmpty) _Notes(notes: plan.notes),
+              if (plan.gaps.isNotEmpty) _Gaps(gaps: plan.gaps),
+            ];
+            return ReadableList(
+              key: const ValueKey('data'),
+              width: wideWidth,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                // The trip and what is said about it, and the bag beside them, so
+                // the list is in view while the days are being changed.
+                CardColumns(
+                  gap: 16,
+                  maxColumns: 2,
+                  columnOf: (index, _) => index == around.length ? 1 : 0,
+                  children: [
+                    ...around,
+                    _Bag(plan: plan),
+                  ],
+                ),
               ],
-              if (plan.gaps.isNotEmpty) ...[
-                _Gaps(gaps: plan.gaps),
-                const SizedBox(height: 16),
-              ],
-              _Bag(plan: plan),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -293,8 +302,10 @@ class _Gaps extends StatelessWidget {
             Text(
               // Said out loud, because a list that looks complete and is not
               // is how people arrive somewhere without socks.
-              'The list below is what your wardrobe could supply, not what the '
-              'trip needs.',
+              isWide(context)
+                  ? 'This list is what your wardrobe could supply, not what the trip needs.'
+                  : 'The list below is what your wardrobe could supply, not what the '
+                        'trip needs.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onTertiaryContainer,
               ),
@@ -373,7 +384,10 @@ class _Bag extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(
+                  Flexible(
+                    // In a wide card the reason follows the name. Pushed to
+                    // the other half it belonged to nothing.
+                    fit: isWide(context) ? FlexFit.loose : FlexFit.tight,
                     child: Text(
                       '${entry.key.label} · ${entry.value.length}',
                       style: theme.textTheme.labelLarge?.copyWith(

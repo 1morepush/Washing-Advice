@@ -195,6 +195,9 @@ void main() {
     addTearDown(tester.view.reset);
     await pump(tester);
     tester.view.physicalSize = const Size(400, 300);
+    // Laid out again before looking: the window it was built in has columns,
+    // and room for the note.
+    await tester.pump();
 
     final note = find.widgetWithText(TextField, 'Anything to add? (optional)');
     final list = find

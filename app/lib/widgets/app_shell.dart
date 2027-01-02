@@ -30,6 +30,9 @@ import '../features/wardrobe/wardrobe_screen.dart'
     show wardrobeSearchRequestProvider, wardrobeSelectionProvider;
 import 'motion.dart';
 import 'rinse_kit.dart';
+import 'wide_layout.dart';
+
+export 'wide_layout.dart' show desktopShellBreakpoint, isDesktopShell;
 
 /// One place on the bar, in the order they appear.
 enum AppDestination {
@@ -55,18 +58,6 @@ enum AppDestination {
 
 /// How far the bottom bar's labels follow the system text size.
 const _maxBarTextScale = 1.05;
-
-/// Where the bar along the bottom becomes a rail down the side.
-const desktopShellBreakpoint = 900.0;
-
-/// Less than this and there is no room for a column of labelled places. A large
-/// phone on its side is wide enough for the rail and nowhere near tall enough,
-/// and it keeps the bar it has always had.
-const _desktopShellMinHeight = 500.0;
-
-bool isDesktopShell(Size window) =>
-    window.width >= desktopShellBreakpoint &&
-    window.height >= _desktopShellMinHeight;
 
 class AppShell extends ConsumerWidget {
   const AppShell({required this.shell, super.key});
@@ -161,14 +152,7 @@ class AppShell extends ConsumerWidget {
                       desktop: true,
                       onSelected: (at) => go(onBar[at]),
                     ),
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1500),
-                          child: content,
-                        ),
-                      ),
-                    ),
+                    Expanded(child: content),
                   ],
                 )
               : content,

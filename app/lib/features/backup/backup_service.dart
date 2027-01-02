@@ -31,6 +31,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:wardrobe_core/wardrobe_core.dart';
 
+import '../../widgets/device_word.dart';
 import '../../core/settings.dart';
 import '../../data/drift/database.dart';
 import '../../data/drift/drift_event_log.dart';
@@ -215,7 +216,7 @@ class BackupService {
         newlyWritten.where((uri) => !alreadyReferenced.contains(uri)),
       );
       throw RestoreFailed(
-        'The restore did not finish, and nothing on this phone was changed. '
+        'The restore did not finish, and nothing on this $deviceWord was changed. '
         '(${_brief(error)})',
       );
     }

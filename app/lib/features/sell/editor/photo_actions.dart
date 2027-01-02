@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import 'edit_session.dart';
+import '../../../widgets/device_word.dart';
+import '../../../widgets/wide_layout.dart';
 
 /// One thing that can be done to a photograph.
 enum PhotoAction {
@@ -114,9 +116,9 @@ class _ConfirmRemove extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const what =
+    final what =
         'It comes off this listing and the picture is deleted from this '
-        "phone. This can't be undone.";
+        "$deviceWord. This can't be undone.";
     final then = becomesCover
         ? ' The next photo becomes the cover.'
         : last
@@ -152,8 +154,8 @@ Future<PhotoAction?> showPhotoActions(
   required ListingPhoto photo,
   required int index,
   required int total,
-}) => showModalBottomSheet<PhotoAction>(
-  context: context,
+}) => showSheet<PhotoAction>(
+  context,
   isScrollControlled: true,
   useSafeArea: true,
   builder: (_) => _PhotoActionSheet(photo: photo, index: index, total: total),

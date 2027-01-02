@@ -15,10 +15,11 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../data/images/image_store.dart';
 import '../outfits/outfit_picture.dart';
+import '../../widgets/wide_layout.dart';
 
 Future<void> showYearPicture(BuildContext context, YearReview review) =>
-    showModalBottomSheet<void>(
-      context: context,
+    showSheet<void>(
+      context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => Consumer(

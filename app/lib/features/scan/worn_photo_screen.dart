@@ -21,6 +21,7 @@ import '../../widgets/status_message.dart';
 import 'scan_parts.dart';
 import 'worn_photo_controller.dart';
 import 'save_button.dart';
+import '../../widgets/wide_layout.dart';
 
 class WornPhotoScreen extends ConsumerWidget {
   const WornPhotoScreen({super.key});
@@ -33,7 +34,8 @@ class WornPhotoScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          width: twoPaneWidth,
           leading: backLeading(context, '/', onLeave: controller.reset),
           title: const AppBarTitle('From a photo of me'),
         ),
@@ -89,66 +91,65 @@ class _Start extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
-    return Column(
-      children: [
-        Expanded(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const IconBadge(Icons.checkroom_outlined, size: 112),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Add clothes from a photo of you',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pick photos of you wearing your clothes, or take one. '
-                    'Each garment is cut out of the photo and added with its '
-                    'own picture.',
-                    textAlign: TextAlign.center,
-                    style: quiet,
-                  ),
-                  const SizedBox(height: 16),
-                  // Said before the photo is chosen, so nobody is surprised by
-                  // what a photo of a person can and cannot give.
-                  Text(
-                    'The pictures show your clothes as worn, and anything '
-                    'under a jacket may be partly hidden. A photo cannot show '
-                    'a care label, so you will be asked to scan those later. '
-                    'The photo goes to the scan server with you in it.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    return ActionPage(
+      width: 560,
+      centered: true,
+      body: Center(
+        heightFactor: isWide(context) ? 1 : null,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const IconBadge(Icons.checkroom_outlined, size: 112),
+              const SizedBox(height: 24),
+              Text(
+                'Add clothes from a photo of you',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Pick photos of you wearing your clothes, or take one. '
+                'Each garment is cut out of the photo and added with its '
+                'own picture.',
+                textAlign: TextAlign.center,
+                style: quiet,
+              ),
+              const SizedBox(height: 16),
+              // Said before the photo is chosen, so nobody is surprised by
+              // what a photo of a person can and cannot give.
+              Text(
+                'The pictures show your clothes as worn, and anything '
+                'under a jacket may be partly hidden. A photo cannot show '
+                'a care label, so you will be asked to scan those later. '
+                'The photo goes to the scan server with you in it.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+      actions: [
         ScanActionBar(
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => controller.start(fromGallery: true),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Choose photos'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: controller.start,
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Take a photo'),
-              ),
+            ButtonGroup(
+              alignment: WrapAlignment.center,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => controller.start(fromGallery: true),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Choose photos'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: controller.start,
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('Take a photo'),
+                ),
+              ],
             ),
           ],
         ),
@@ -223,51 +224,57 @@ class _Reviewing extends StatelessWidget {
 
     final multiple = state.photos.length > 1;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ScanHeading(
-                state.finds.length == 1
-                    ? '1 garment found'
-                    : '${state.finds.length} garments found',
-                body: known == 0
-                    ? 'Untick anything that is not a garment, fix a name if '
-                          'it is wrong, then add them.'
-                    : known == 1
-                    ? 'One of these is already in your wardrobe or came up '
-                          'earlier, so it is not ticked. The rest are new.'
-                    : '$known of these are already in your wardrobe or came '
-                          'up earlier, so they are not ticked. The rest are '
-                          'new.',
-              ),
-              const SizedBox(height: 16),
-              for (final note in state.notes)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: RinseCard(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 18,
-                          color: theme.colorScheme.onSurfaceVariant,
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          ScanHeading(
+            state.finds.length == 1
+                ? '1 garment found'
+                : '${state.finds.length} garments found',
+            body: known == 0
+                ? 'Untick anything that is not a garment, fix a name if '
+                      'it is wrong, then add them.'
+                : known == 1
+                ? 'One of these is already in your wardrobe or came up '
+                      'earlier, so it is not ticked. The rest are new.'
+                : '$known of these are already in your wardrobe or came '
+                      'up earlier, so they are not ticked. The rest are '
+                      'new.',
+          ),
+          const SizedBox(height: 16),
+          for (final note in state.notes)
+            CappedWidth(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: RinseCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Photo ${note.photoNumber}: ${note.message}',
+                          style: theme.textTheme.bodyMedium,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Photo ${note.photoNumber}: ${note.message}',
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
+            ),
+          CardColumns.dealt(
+            gap: 0,
+            maxColumns: 2,
+            children: [
               for (final (index, find) in state.finds.indexed)
                 _FindCard(
                   find: find,
@@ -278,22 +285,25 @@ class _Reviewing extends StatelessWidget {
                 ),
             ],
           ),
-        ),
+        ],
+      ),
+      actions: [
         ScanActionBar(
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: SaveButton(
-                icon: Icons.check,
-                total: accepted,
-                onSave: accepted == 0
-                    ? null
-                    : (progress) =>
-                          controller.saveAccepted(onProgress: progress),
-                label: accepted == 1
-                    ? 'Add 1 garment'
-                    : 'Add $accepted garments',
-              ),
+            ButtonGroup(
+              children: [
+                SaveButton(
+                  icon: Icons.check,
+                  total: accepted,
+                  onSave: accepted == 0
+                      ? null
+                      : (progress) =>
+                            controller.saveAccepted(onProgress: progress),
+                  label: accepted == 1
+                      ? 'Add 1 garment'
+                      : 'Add $accepted garments',
+                ),
+              ],
             ),
           ],
         ),

@@ -80,7 +80,9 @@ These are captures of the real app — a web build of `app/lib/main_demo.dart`,
 which is the shipping code with storage, the camera and the backend
 substituted. Not mock-ups. `app/tool/screenshots.mjs` drives them, so every
 one of them is regenerated from the current build rather than being a picture
-of how the app used to look.
+of how the app used to look. The clothes are openly licensed photographs
+([credits](DEMO_PHOTO_CREDITS.md)), cut out by the app's own
+background remover.
 
 ---
 

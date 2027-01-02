@@ -28,6 +28,9 @@ const { chromium } = require('playwright');
 
 const BASE = process.env.DEMO_URL ?? 'http://127.0.0.1:8910';
 const OUT = process.env.OUT ?? 'docs/screenshots';
+// `SHOT_DATE=2026-12-22T10:00:00` is the day the app believes it is. The demo
+// counts back from today, so in the first days of a month the calendar is empty.
+const SHOT_DATE = process.env.SHOT_DATE;
 
 // A phone-shaped viewport. The app is built for a phone, and shooting it at
 // desktop width would show a layout no user will ever see.
@@ -121,6 +124,7 @@ async function openApp(theme) {
     // there are no nodes to click and the flow cannot be driven at all.
     forcedColors: 'none',
   });
+  if (SHOT_DATE) await context.clock.setFixedTime(new Date(SHOT_DATE));
   const page = await context.newPage();
 
   page.on('console', (message) => {

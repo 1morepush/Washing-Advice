@@ -21,7 +21,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +46,7 @@ import 'data/images/memory_image_store.dart';
 import 'data/weather/fake_weather_source.dart';
 import 'data/weather/weather_models.dart';
 import 'demo/demo_banner.dart';
+import 'demo/demo_pictures.dart';
 import 'features/backup/backup_controller.dart';
 import 'features/backup/backup_section.dart';
 import 'features/backup/backup_service.dart';
@@ -82,10 +82,7 @@ class _DemoSeed {
   final ScanImage captured;
 }
 
-Future<_DemoSeed> _buildSeed(
-  SharedPreferences prefs,
-  Map<String, Object?> encodedCutouts,
-) async {
+Future<_DemoSeed> _buildSeed(SharedPreferences prefs) async {
   // Always start from clean defaults so nothing from before a reset survives.
   await prefs.clear();
 
@@ -104,18 +101,12 @@ Future<_DemoSeed> _buildSeed(
   // Keep the demo's first screen focused on the sample garments rather than
   // prompting to back up an in-memory wardrobe that resets on reload.
   await settings.setBackupCardSnoozedUntil(now.add(const Duration(days: 365)));
-  final wardrobe = await _withCutouts(
-    demoWardrobe(now: now),
-    images,
-    encodedCutouts: encodedCutouts,
-    now: now,
-  );
+  final wardrobe = await _withCutouts(demoWardrobe(now: now), images, now: now);
   await repository.saveAll(wardrobe);
 
-  // A real PNG for the camera to hand back, taken from the demo cutouts.
+  // A real photograph for the camera to hand back: the jumper, as it was taken.
   final captured = ScanImage(
-    bytes: base64Decode(encodedCutouts['demo-jumper']! as String),
-    mimeType: 'image/png',
+    bytes: base64Decode(demoPictures['demo-jumper-photo']!),
   );
 
   return _DemoSeed(
@@ -150,28 +141,15 @@ Future<Widget> buildDemo() async {
       InMemorySharedPreferencesStore.empty();
   final prefs = await SharedPreferences.getInstance();
 
-  final encodedCutouts =
-      jsonDecode(await rootBundle.loadString('assets/demo/cutouts.json'))
-          as Map<String, Object?>;
+  final initialSeed = await _buildSeed(prefs);
 
-  final initialSeed = await _buildSeed(prefs, encodedCutouts);
-
-  return _DemoRoot(
-    prefs: prefs,
-    encodedCutouts: encodedCutouts,
-    initialSeed: initialSeed,
-  );
+  return _DemoRoot(prefs: prefs, initialSeed: initialSeed);
 }
 
 class _DemoRoot extends StatefulWidget {
-  const _DemoRoot({
-    required this.prefs,
-    required this.encodedCutouts,
-    required this.initialSeed,
-  });
+  const _DemoRoot({required this.prefs, required this.initialSeed});
 
   final SharedPreferences prefs;
-  final Map<String, Object?> encodedCutouts;
   final _DemoSeed initialSeed;
 
   @override
@@ -183,7 +161,7 @@ class _DemoRootState extends State<_DemoRoot> {
   int _generation = 0;
 
   Future<void> _reset() async {
-    final fresh = await _buildSeed(widget.prefs, widget.encodedCutouts);
+    final fresh = await _buildSeed(widget.prefs);
     if (!mounted) return;
     setState(() {
       _seed = fresh;
@@ -437,41 +415,35 @@ class _DemoAppState extends ConsumerState<_DemoApp> {
   }
 }
 
-/// Attaches the prepared cutouts to the seeded items.
+/// Attaches the prepared photographs and cutouts to the seeded items.
 ///
-/// The shapes behind these were drawn rather than photographed — there are no
-/// garments in a build container — but the *cutouts* were produced by running
-/// the shipping `BorderSampledRemover` over those drawings. What the wardrobe
-/// list shows is this project's actual background removal, not an illustration
-/// of it. See `server/tools/make_demo_cutouts.py`.
+/// The photographs are real clothes, openly licensed and credited in
+/// `docs/DEMO_PHOTO_CREDITS.md`. The cutouts were made by running the
+/// shipping `LearnedRemover` over them, so what the wardrobe list shows is this
+/// project's actual background removal. See `server/tools/make_demo_cutouts.py`.
 Future<List<WardrobeItem>> _withCutouts(
   List<WardrobeItem> items,
   MemoryImageStore images, {
-  Map<String, Object?>? encodedCutouts,
   DateTime? now,
 }) async {
-  final Map<String, Object?> encoded =
-      encodedCutouts ??
-      jsonDecode(await rootBundle.loadString('assets/demo/cutouts.json'))
-          as Map<String, Object?>;
-
   final capturedAt = now ?? DateTime.now();
 
   return [
     for (final item in items)
-      if (encoded[item.id.value] case final String base64Png)
+      if ((
+            demoPictures[_pictureKey(item)],
+            demoPictures['${_pictureKey(item)}-photo'],
+          )
+          case (final String cutout, final String photo))
         item.copyWith(
           photos: PhotoSet([
             ItemPhoto(
-              // The source photograph would sit here on a real device. The
-              // demo has only the cutout, so both point at it — which is also
-              // what a rescan of a lost original would leave behind.
               uri: await images.save(
-                base64Decode(base64Png),
+                base64Decode(photo),
                 name: '${item.id.value}-front',
               ),
               cutoutUri: await images.save(
-                base64Decode(base64Png),
+                base64Decode(cutout),
                 name: '${item.id.value}-front-cutout',
               ),
               role: PhotoRole.front,
@@ -483,6 +455,11 @@ Future<List<WardrobeItem>> _withCutouts(
         item,
   ];
 }
+
+/// The name [item]'s pictures are stored under. Copies share one, so
+/// `demo-socks-3` is `demo-socks`.
+String _pictureKey(WardrobeItem item) =>
+    item.id.value.replaceFirst(RegExp(r'-\d+$'), '');
 
 /// Answers every backend call locally without touching the network or ONNX.
 class _CannedGateway extends AiGateway {
@@ -728,8 +705,8 @@ class _CannedGateway extends AiGateway {
   ///
   /// Three garments, so the review shows every case it has words for: one
   /// the demo wardrobe already holds (shown, not ticked), one with a real
-  /// outline, and one that is only a plain crop and says so. The pictures are
-  /// the demo's prepared cutouts, which are real transparent PNGs.
+  /// outline, and one that is only a plain crop of the photo and says so. The
+  /// outlines are the demo's prepared cutouts.
   @override
   Future<WornScanResult> scanWorn(ScanImage image) async {
     await Future<void>.delayed(const Duration(milliseconds: 900));
@@ -739,10 +716,6 @@ class _CannedGateway extends AiGateway {
       stageAnswered: 'gemini',
       elapsedMs: 2950,
     );
-
-    final Map<String, Object?> pictures =
-        jsonDecode(await rootBundle.loadString('assets/demo/cutouts.json'))
-            as Map<String, Object?>;
 
     WornDetection worn(
       String picture,
@@ -765,7 +738,7 @@ class _CannedGateway extends AiGateway {
       ),
       boundingBox: BoundingBox(left: left, top: top, width: 0.4, height: 0.3),
       detectionConfidence: 0.9,
-      cutout: base64Decode(pictures[picture]! as String),
+      cutout: base64Decode(demoPictures[picture]!),
       cutoutKind: kind,
     );
 
@@ -782,21 +755,22 @@ class _CannedGateway extends AiGateway {
           top: 0.15,
         ),
         worn(
-          'demo-hoodie',
-          ItemType.hoodie,
-          '#7A8F5C',
-          'Sage',
-          name: 'Sage hoodie',
+          'worn-cardigan',
+          ItemType.cardigan,
+          '#30484E',
+          'Teal',
+          name: 'Teal cardigan',
           kind: CutoutKind.outline,
           left: 0.25,
           top: 0.40,
         ),
+        // A plain crop shows the photo itself, which is of the charcoal knit.
         worn(
-          'demo-tee',
-          ItemType.poloShirt,
-          '#C8A24A',
-          'Mustard',
-          name: 'Mustard polo shirt',
+          'demo-jumper',
+          ItemType.scarf,
+          '#3C3F44',
+          'Charcoal',
+          name: 'Charcoal knit scarf',
           kind: CutoutKind.box,
           left: 0.30,
           top: 0.60,
@@ -1251,7 +1225,7 @@ List<WardrobeItem> _seed({DateTime? now}) {
     ),
     build(
       id: 'demo-jeans',
-      name: 'Selvedge jeans',
+      name: 'Indigo jeans',
       type: ItemType.jeans,
       composition: const {Fiber.cotton: 98, Fiber.elastane: 2},
       hex: '#2B3A55',
@@ -1283,7 +1257,7 @@ List<WardrobeItem> _seed({DateTime? now}) {
       name: 'Red linen shirt',
       type: ItemType.dressShirt,
       composition: const {Fiber.linen: 100},
-      hex: '#B3322C',
+      hex: '#C4161F',
       colorName: 'Red',
       brand: 'Uniqlo',
       // New and saturated, so the app isolates it from a shared load.
@@ -1299,18 +1273,18 @@ List<WardrobeItem> _seed({DateTime? now}) {
       name: 'Bath towel',
       type: ItemType.bathTowel,
       composition: const {Fiber.cotton: 100},
-      hex: '#8FB3C7',
-      colorName: 'Pale blue',
+      hex: '#C08440',
+      colorName: 'Ochre',
       usage: const UsageStats(timesWorn: 0, timesWashed: 3),
       addedDaysAgo: 60,
     ),
     build(
       id: 'demo-chinos',
-      name: 'Stone chinos',
+      name: 'Khaki chinos',
       type: ItemType.chinos,
       composition: const {Fiber.cotton: 97, Fiber.elastane: 3},
-      hex: '#C9BFA8',
-      colorName: 'Stone',
+      hex: '#A4947B',
+      colorName: 'Khaki',
       brand: 'Uniqlo',
       usage: UsageStats(
         timesWorn: 18,
@@ -1370,11 +1344,11 @@ List<WardrobeItem> _seed({DateTime? now}) {
     // Sell tab have something to offer, dated relative to today.
     build(
       id: 'demo-cardigan',
-      name: 'Mustard cardigan',
+      name: 'Rust cardigan',
       type: ItemType.cardigan,
       composition: const {Fiber.wool: 70, Fiber.acrylic: 30},
-      hex: '#C79A2B',
-      colorName: 'Mustard',
+      hex: '#9A3A2C',
+      colorName: 'Rust',
       brand: 'Zara',
       usage: UsageStats(
         timesWorn: 3,
@@ -1422,7 +1396,7 @@ List<WardrobeItem> _seed({DateTime? now}) {
         name: 'Gray shorts',
         type: ItemType.underwear,
         composition: const {Fiber.cotton: 95, Fiber.elastane: 5},
-        hex: '#5A5A60',
+        hex: '#A29C97',
         colorName: 'Gray',
         brand: 'Uniqlo',
         size: 'M',
@@ -1435,11 +1409,11 @@ List<WardrobeItem> _seed({DateTime? now}) {
       ),
     build(
       id: 'demo-pajamas',
-      name: 'Striped pajamas',
+      name: 'Striped pajama top',
       type: ItemType.pajamas,
       composition: const {Fiber.cotton: 100},
-      hex: '#8C9BB5',
-      colorName: 'Faded blue',
+      hex: '#B5969A',
+      colorName: 'Faded pink',
       usage: UsageStats(
         timesWorn: 90,
         timesWashed: 40,
@@ -1644,15 +1618,15 @@ List<Listing> demoListings(List<WardrobeItem> wardrobe, {DateTime? now}) {
 /// no fabric, since no label is in it, which is how the real server treats a
 /// photograph with no label. Shaped like `describe.json`.
 Map<String, Object?> _cannedDescription() => {
-  'title': 'Uniqlo merino wool crewneck sweater charcoal',
+  'title': 'Uniqlo merino wool funnel neck sweater charcoal',
   'itemType': 'sweater',
   'brand': {'value': 'Uniqlo', 'confidence': 0.71, 'source': 'aiInference'},
   'colors': ['Charcoal'],
-  'styleWords': ['merino', 'crewneck', 'minimal'],
+  'styleWords': ['merino', 'funnelneck', 'minimal'],
   'visibleFlaws': ['light pilling on the sleeves'],
   'searchQueries': {
-    'depop': 'Uniqlo merino wool crewneck sweater charcoal',
-    'retail': 'Uniqlo extra fine merino crew neck sweater charcoal',
+    'depop': 'Uniqlo merino wool funnel neck sweater charcoal',
+    'retail': 'Uniqlo extra fine merino funnel neck sweater charcoal',
   },
 };
 
@@ -1663,7 +1637,7 @@ Map<String, Object?> _cannedDescription() => {
 /// similar one at $34, so the suggestion has the whole rule to show: the middle
 /// of the sales, $25, asked 12% higher for offers, is $28, which lists at $30
 /// and leaves $28.56 after Depop's fees. What it costs new is another brand's
-/// crewneck at $60, which is only a similar item, so it caps nothing.
+/// funnel neck at $60, which is only a similar item, so it caps nothing.
 ///
 /// Every link is an address on depop.com or nike.com, in the form of the
 /// contract's examples. They are examples and not listings, so one that is
@@ -1678,46 +1652,46 @@ Map<String, Object?> _cannedPrices({
   'queries':
       queries ??
       {
-        'depop': 'Uniqlo merino wool crewneck sweater charcoal',
-        'retail': 'Uniqlo extra fine merino crew neck sweater charcoal',
+        'depop': 'Uniqlo merino wool funnel neck sweater charcoal',
+        'retail': 'Uniqlo extra fine merino funnel neck sweater charcoal',
       },
   'comparables': [
     {
-      'title': 'Uniqlo extra fine merino crewneck sweater charcoal M',
+      'title': 'Uniqlo extra fine merino funnel neck sweater charcoal M',
       'url': 'https://www.depop.com/products/example-uniqlo-merino-charcoal/',
       'price': 26.0,
       'currency': 'USD',
       'sold': true,
       'condition': 'Used - Excellent',
       'match': 'same',
-      'why': 'Same Uniqlo merino crewneck, also charcoal',
+      'why': 'Same Uniqlo merino funnel neck, also charcoal',
     },
     {
-      'title': 'Uniqlo merino wool crew neck sweater dark grey',
+      'title': 'Uniqlo merino wool funnel neck sweater dark grey',
       'url': 'https://www.depop.com/products/example-uniqlo-merino-dark-grey/',
       'price': 24.0,
       'currency': 'USD',
       'sold': true,
       'condition': 'Used - Good',
       'match': 'same',
-      'why': 'Same Uniqlo merino crewneck in a dark grey',
+      'why': 'Same Uniqlo merino funnel neck in a dark grey',
     },
     {
-      'title': 'Uniqlo merino crewneck sweater grey size S',
+      'title': 'Uniqlo merino funnel neck sweater grey size S',
       'url': 'https://www.depop.com/products/example-uniqlo-merino-grey-s/',
       'price': 30.0,
       'currency': 'USD',
       'sold': false,
       'match': 'same',
-      'why': 'Same Uniqlo merino crewneck, listed and not sold',
+      'why': 'Same Uniqlo merino funnel neck, listed and not sold',
     },
     {
-      'title': 'J.Crew merino wool crewneck sweater heather charcoal',
+      'title': 'J.Crew merino wool funnel neck sweater heather charcoal',
       'url': 'https://www.depop.com/products/example-jcrew-merino-charcoal/',
       'price': 34.0,
       'currency': 'USD',
       'match': 'similar',
-      'why': 'Comparable merino crewneck from a similar brand',
+      'why': 'Comparable merino funnel neck from a similar brand',
     },
   ],
   'retail': [

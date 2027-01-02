@@ -12,7 +12,7 @@ It also keeps track of what is in the wash, suggests outfits for the weather, pl
 |---|---|---|---|
 | ![Wardrobe](app/docs/screenshots/wardrobe-light.png) | ![Loads to run, each with its program and reasons](app/docs/screenshots/laundry-plan.png) | ![Stain treatment with a bleach soak refused](app/docs/screenshots/stain-advice.png) | ![Care label review](app/docs/screenshots/care-label-review.png) |
 
-These are captures of the app running on the demo's sample wardrobe. There are [more in the feature guide](docs/FEATURES.md#screenshots).
+These are captures of the app running on the demo's sample wardrobe, which uses openly licensed photographs of real clothes ([credits](docs/DEMO_PHOTO_CREDITS.md)). There are [more in the feature guide](docs/FEATURES.md#screenshots).
 
 ## How it is built
 

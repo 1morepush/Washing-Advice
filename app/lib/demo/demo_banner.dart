@@ -36,16 +36,16 @@ const demoTourStops = <DemoTourStop>[
     icon: Icons.checkroom_outlined,
     title: 'Wardrobe & label status',
     description:
-        'Browse 25+ sample garments with cutouts, grouped socks, filters, and '
-        'items waiting for a care label scan.',
+        'Sample garments with cutouts and filters. Six identical pairs of '
+        'socks are one tile, and the jumper is waiting for its label.',
     route: '/',
   ),
   DemoTourStop(
     icon: Icons.local_laundry_service_outlined,
     title: 'Laundry piles & wash plan',
     description:
-        'See how dirty items sort into exact Bosch programmes, temperatures, '
-        'spins, and dye-bleed warnings — plus a drying outlook.',
+        'How the basket sorts into loads, each with a program, temperature and '
+        'spin for a Bosch machine, and why. Plus the best day to dry.',
     route: '/laundry',
   ),
   DemoTourStop(
@@ -60,16 +60,16 @@ const demoTourStops = <DemoTourStop>[
     icon: Icons.auto_awesome_outlined,
     title: 'Outfits & Stylist',
     description:
-        'Weather-aware deterministic outfit pairings, saved outfits, and a '
-        'canned Stylist run vetted against the wardrobe.',
+        'Outfits built by rules from what is owned and the weather, saved '
+        'ones, and a Stylist with prepared answers.',
     route: '/outfits',
   ),
   DemoTourStop(
     icon: Icons.water_drop_outlined,
     title: 'Stain safety vetting',
     description:
-        'Open the wool jumper’s stain check to watch a proposed bleach soak '
-        'get blocked by deterministic safety rules.',
+        'Say what was spilled on the wool jumper. The advice includes a bleach '
+        'soak, and the app’s rules refuse it.',
     route: '/item/demo-jumper/stain',
   ),
   DemoTourStop(
@@ -84,8 +84,8 @@ const demoTourStops = <DemoTourStop>[
     icon: Icons.calendar_month_outlined,
     title: 'Wear calendar',
     description:
-        'Two months of relative wear history ending today, with multi-piece '
-        'outfits and per-day logs.',
+        'Two months of what was worn, up to yesterday. Page back a month to '
+        'see a full one, and open a day for its outfit.',
     route: '/calendar',
   ),
   DemoTourStop(
@@ -122,7 +122,7 @@ const demoTourStops = <DemoTourStop>[
   ),
   DemoTourStop(
     icon: Icons.chat_bubble_outline,
-    title: 'Ask (canned demo reply)',
+    title: 'Ask (prepared replies)',
     description:
         'Try asking about the jumper or red shirt; replies use your sample '
         'wardrobe without calling a server.',
@@ -166,7 +166,7 @@ class DemoBanner extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 2,
@@ -221,7 +221,7 @@ class DemoBanner extends ConsumerWidget {
             if (showTourStrip)
               Container(
                 color: stripBg,
-                padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
                 child: Row(
                   children: [
                     Expanded(
@@ -269,8 +269,8 @@ class DemoBanner extends ConsumerWidget {
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
-                        minWidth: 28,
-                        minHeight: 28,
+                        minWidth: 36,
+                        minHeight: 36,
                       ),
                     ),
                   ],
@@ -300,7 +300,7 @@ class _BannerAction extends StatelessWidget {
     style: TextButton.styleFrom(
       foregroundColor: foreground,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      minimumSize: const Size(0, 26),
+      minimumSize: const Size(0, 32),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       textStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
         fontWeight: FontWeight.w800,
@@ -460,90 +460,4 @@ class DemoTourOverlay extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Modal sheet listing the best demo screens to jump straight into.
-Future<void> showDemoTourSheet({
-  required BuildContext context,
-  required ValueChanged<String> onNavigate,
-  required VoidCallback onReset,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheetContext) {
-      final theme = Theme.of(sheetContext);
-      return SafeArea(
-        child: DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.72,
-          minChildSize: 0.4,
-          maxChildSize: 0.92,
-          builder: (_, controller) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Things to try in the demo',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Everything runs in memory with sample data — no backend '
-                      'or AI calls, and nothing touches your real wardrobe.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  controller: controller,
-                  itemCount: demoTourStops.length,
-                  itemBuilder: (context, index) {
-                    final stop = demoTourStops[index];
-                    return ListTile(
-                      leading: Icon(stop.icon),
-                      title: Text(
-                        stop.title,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      subtitle: Text(stop.description),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        onNavigate(stop.route);
-                      },
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    onReset();
-                  },
-                  icon: const Icon(Icons.restart_alt),
-                  label: const Text('Reset sample wardrobe'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
 }

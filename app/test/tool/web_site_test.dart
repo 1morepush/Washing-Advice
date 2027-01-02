@@ -444,6 +444,14 @@ void main() {
       );
       Directory('${dir.path}/cutout').createSync();
       File('${dir.path}/cutout/model.onnx').writeAsStringSync('onnx');
+      // What tool/prepare_web_cutout.sh leaves in web/ on a real deploy, and
+      // the database engine every build carries.
+      for (final folder in ['ort', 'models']) {
+        Directory('${dir.path}/$folder').createSync();
+        File('${dir.path}/$folder/big.bin').writeAsStringSync('big');
+      }
+      File('${dir.path}/drift_worker.js').writeAsStringSync('// drift');
+      File('${dir.path}/sqlite3.wasm').writeAsStringSync('wasm');
       return dir;
     }
 
@@ -481,7 +489,26 @@ void main() {
       expect(demoHtml, isNot(contains('flutter.appearance')));
       expect(demoHtml, isNot(contains('rel="manifest"')));
       expect(has('demo/manifest.json'), isFalse);
-      expect(has('demo/cutout'), isFalse);
+      for (final unused in [
+        'cutout',
+        'ort',
+        'models',
+        'drift_worker.js',
+        'sqlite3.wasm',
+      ]) {
+        expect(has('demo/$unused'), isFalse, reason: unused);
+      }
+      // The guard is there, whole, and ahead of every other script. Whole
+      // because an earlier clean-up once matched from its first line to the end
+      // of the script it was meant to remove, and took both.
+      expect(
+        demoHtml,
+        contains(File('tool/demo_guard.html').readAsStringSync().trim()),
+      );
+      expect(
+        demoHtml.indexOf('<script'),
+        greaterThan(demoHtml.indexOf(guardStart)),
+      );
       expect(site('demo/flutter_service_worker.js'), selfRemovingWorker);
       expect(
         site('demo/flutter_bootstrap.js'),
@@ -492,6 +519,52 @@ void main() {
       expect(site('main.dart.js'), '// app 0.38.0');
       // Demo is never listed as an earlier version:
       expect(listed(), isEmpty);
+    });
+
+    test('is not published at all without its guard', () {
+      updateStore(
+        store: Directory('${tmp.path}/store'),
+        build: fakeBuild('0.38.0'),
+        info: _info('0.38.0'),
+      );
+      updateDemoStore(
+        store: Directory('${tmp.path}/store'),
+        demoBuild: fakeDemoBuild(),
+      );
+      expect(
+        () => assembleSite(
+          store: Directory('${tmp.path}/store'),
+          rootVersion: '0.38.0',
+          out: Directory('${tmp.path}/site'),
+          base: '/Washing-Advice/',
+          webDir: web.path,
+          demoGuardFile: '${tmp.path}/nothing.html',
+        ),
+        throwsA(isA<SiteError>()),
+      );
+    });
+
+    test('the real app and its earlier versions never get the guard', () {
+      for (final v in ['0.37.0', '0.38.0']) {
+        publish(
+          build: fakeBuild(v),
+          demoBuild: fakeDemoBuild(),
+          store: Directory('${tmp.path}/store'),
+          out: Directory('${tmp.path}/site'),
+          base: '/Washing-Advice/',
+          info: _info(v),
+          webDir: web.path,
+          barFile: 'tool/rollback_bar.html',
+        );
+      }
+      // It would hide the owner's own wardrobe from them.
+      for (final page in [
+        'index.html',
+        'v/0.37.0/index.html',
+        'v/0.37.0/app.html',
+      ]) {
+        expect(site(page), isNot(contains(guardStart)), reason: page);
+      }
     });
 
     test('survives rollbacks and pruning', () {
@@ -521,6 +594,7 @@ void main() {
         contains('<base href="/Washing-Advice/demo/">'),
       );
       expect(site('demo/index.html'), isNot(contains(shimStart)));
+      expect(site('demo/index.html'), contains(guardStart));
     });
   });
 }

@@ -11,6 +11,10 @@
 /// screenshots in the README are of the real app, not a mock-up of it.
 ///
 /// Run with: `flutter run -t lib/main_demo.dart -d chrome`
+///
+/// Published at `/Washing-Advice/demo/`, on the same origin as the real app and
+/// so beside its storage. See `tool/web_site.dart` for how the page is fenced
+/// off, and `tool/demo_isolation_browser_test.mjs` for the proof.
 library;
 
 import 'dart:convert';
@@ -130,7 +134,13 @@ Future<_DemoSeed> _buildSeed(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicences();
+  runApp(await buildDemo());
+}
 
+/// The whole demo, ready to run. Apart from [main] so a test can pump exactly
+/// what is published.
+@visibleForTesting
+Future<Widget> buildDemo() async {
   // CRITICAL ISOLATION: swap out SharedPreferences' backing store BEFORE any
   // call to getInstance(). On the web, the default implementation reads and
   // writes the real app's `flutter.*` keys in localStorage on the same origin.
@@ -146,12 +156,10 @@ Future<void> main() async {
 
   final initialSeed = await _buildSeed(prefs, encodedCutouts);
 
-  runApp(
-    _DemoRoot(
-      prefs: prefs,
-      encodedCutouts: encodedCutouts,
-      initialSeed: initialSeed,
-    ),
+  return _DemoRoot(
+    prefs: prefs,
+    encodedCutouts: encodedCutouts,
+    initialSeed: initialSeed,
   );
 }
 
@@ -329,6 +337,9 @@ class _DemoApp extends ConsumerStatefulWidget {
   ConsumerState<_DemoApp> createState() => _DemoAppState();
 }
 
+/// Off only for `tool/screenshots.mjs`, whose pictures are of the app.
+const _showBanner = bool.fromEnvironment('DEMO_BANNER', defaultValue: true);
+
 class _DemoAppState extends ConsumerState<_DemoApp> {
   // Built once, here, and not in `build`. Choosing an appearance rebuilds this
   // widget, and a router made fresh each time would send whoever was on the
@@ -336,6 +347,19 @@ class _DemoAppState extends ConsumerState<_DemoApp> {
   late final GoRouter _router = buildRouter();
   bool _showTourStrip = true;
   bool _tourOpen = false;
+
+  /// The browser hands the page its focus before the first layout, and Flutter
+  /// then measures whatever could take it. The banner's buttons are the only
+  /// ones there that early, and have no size yet, so they wait one frame.
+  bool _bannerTakesFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _bannerTakesFocus = true);
+    });
+  }
 
   @override
   void dispose() {
@@ -361,33 +385,49 @@ class _DemoAppState extends ConsumerState<_DemoApp> {
         return TextSizeScope(
           scale: look.text.scale,
           child: ScreenInsetsScope(
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    DemoBanner(
-                      showTourStrip: _showTourStrip,
-                      onDismissTourStrip: () =>
-                          setState(() => _showTourStrip = false),
-                      onOpenTour: () => setState(() => _tourOpen = true),
-                      onReset: widget.onReset,
-                      onNavigate: (route) => _router.go(route),
-                    ),
-                    Expanded(
-                      child: MediaQuery(
-                        data: mq.copyWith(padding: mq.padding.copyWith(top: 0)),
-                        child: child!,
+            // The banner and the tour sit outside the app's Navigator, so the
+            // tooltips on their buttons need an overlay of their own.
+            child: Overlay.wrap(
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      if (_showBanner)
+                        ExcludeFocus(
+                          excluding: !_bannerTakesFocus,
+                          child: DemoBanner(
+                            // A short screen needs the height for the app; the
+                            // Tour button offers the same places.
+                            showTourStrip:
+                                _showTourStrip && mq.size.height >= 700,
+                            onDismissTourStrip: () =>
+                                setState(() => _showTourStrip = false),
+                            onOpenTour: () => setState(() => _tourOpen = true),
+                            onReset: widget.onReset,
+                            onNavigate: (route) => _router.go(route),
+                          ),
+                        ),
+                      Expanded(
+                        child: MediaQuery(
+                          data: mq.copyWith(
+                            padding: mq.padding.copyWith(top: 0),
+                          ),
+                          // A page hides what was drawn before it from screen
+                          // readers, up to the nearest container. Without one of
+                          // its own here that is the banner, on every page.
+                          child: Semantics(container: true, child: child),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                if (_tourOpen)
-                  DemoTourOverlay(
-                    onClose: () => setState(() => _tourOpen = false),
-                    onNavigate: (route) => _router.go(route),
-                    onReset: widget.onReset,
+                    ],
                   ),
-              ],
+                  if (_tourOpen)
+                    DemoTourOverlay(
+                      onClose: () => setState(() => _tourOpen = false),
+                      onNavigate: (route) => _router.go(route),
+                      onReset: widget.onReset,
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -1089,6 +1129,7 @@ List<WardrobeItem> _seed({DateTime? now}) {
     required String hex,
     required String colorName,
     String? brand,
+    String? size,
     double typeConfidence = 0.94,
     double compositionConfidence = 0.9,
     Provenance compositionSource = Provenance.tagScan,
@@ -1118,6 +1159,7 @@ List<WardrobeItem> _seed({DateTime? now}) {
         source: Provenance.aiInference,
       ),
       brand: brand == null ? null : Confident.fromUser(brand),
+      sizeLabel: size,
       careLabel: careLabel,
       care: const CareProfile.unknown(),
       usage: usage,
@@ -1351,6 +1393,8 @@ List<WardrobeItem> _seed({DateTime? now}) {
       // Never worn, and added long enough ago to count.
       addedDaysAgo: 600,
     ),
+    // Six of each, with the brand and size that let the wardrobe see they are
+    // copies and show them as one tile. Without those it lists all twelve.
     for (var i = 0; i < 6; i++)
       build(
         id: 'demo-socks-$i',
@@ -1363,6 +1407,8 @@ List<WardrobeItem> _seed({DateTime? now}) {
         },
         hex: '#1B1B1F',
         colorName: 'Black',
+        brand: 'Uniqlo',
+        size: '9-11',
         usage: UsageStats(
           timesWorn: 30 + i,
           timesWashed: 28 + i,
@@ -1378,6 +1424,8 @@ List<WardrobeItem> _seed({DateTime? now}) {
         composition: const {Fiber.cotton: 95, Fiber.elastane: 5},
         hex: '#5A5A60',
         colorName: 'Gray',
+        brand: 'Uniqlo',
+        size: 'M',
         usage: UsageStats(
           timesWorn: 34 + i,
           timesWashed: 33 + i,

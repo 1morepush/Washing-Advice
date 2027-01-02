@@ -36,6 +36,7 @@ const defaultKeep = 5;
 /// reading the published HTML.)
 const barMarker = 'washing-advice-rollback-bar';
 const demoMarker = 'wa-demo-isolated';
+const guardStart = '<!-- wa-demo-guard:start -->';
 const shimStart = '<!-- wa-pin-shim:start -->';
 const shimEnd = '<!-- wa-pin-shim:end -->';
 
@@ -311,6 +312,7 @@ SiteResult assembleSite({
   String siteOrigin = defaultSiteOrigin,
   String webDir = 'web',
   String barFile = 'tool/rollback_bar.html',
+  String demoGuardFile = 'tool/demo_guard.html',
 }) {
   if (!base.startsWith('/') || !base.endsWith('/')) {
     throw SiteError('--base must start and end with a slash, not "$base".');
@@ -330,7 +332,7 @@ SiteResult assembleSite({
   final rootIndex = File('${out.path}/index.html');
   var rootHtml = _rebase(rootIndex.readAsStringSync(), base);
   if (!rootHtml.contains(shimStart)) {
-    rootHtml = _injectShim(rootHtml, _readShim(webDir));
+    rootHtml = _injectAfterBase(rootHtml, _readShim(webDir));
   }
   rootIndex.writeAsStringSync(rootHtml);
   final notFound = File('$webDir/404.html');
@@ -376,6 +378,7 @@ SiteResult assembleSite({
       demoOut,
       '${base}demo/',
       siteOrigin: siteOrigin,
+      guardFile: File(demoGuardFile),
       previewSource: File('$webDir/../docs/screenshots/wardrobe-light.png'),
     );
     hasDemo = true;
@@ -398,6 +401,7 @@ void _prepareDemo(
   Directory dir,
   String base, {
   required String siteOrigin,
+  required File guardFile,
   File? previewSource,
 }) {
   final index = File('${dir.path}/index.html');
@@ -414,10 +418,19 @@ void _prepareDemo(
   //    so the demo never reads the owner's real app settings before first paint.
   html = html.replaceAll(
     RegExp(
-      r'''<script>\s*\(function\s*\(\)\s*\{[\s\S]*?localStorage\.getItem\(['"]flutter\.appearance['"]\)[\s\S]*?\}\)\(\);\s*</script>''',
+      r'''<script>\s*\(function\s*\(\)\s*\{(?:(?!</script>)[\s\S])*?localStorage\.getItem\(['"]flutter\.appearance['"]\)[\s\S]*?\}\)\(\);\s*</script>''',
     ),
     '',
   );
+
+  //    Then put in the script that takes the origin's storage away from the
+  //    page. After the two removals, so that neither can take it out again. Its absence is an error, not a warning: a demo without it is one
+  //    forgotten override away from the real wardrobe.
+  if (!guardFile.existsSync() ||
+      !guardFile.readAsStringSync().contains(guardStart)) {
+    throw SiteError('Cannot find the demo guard, ${guardFile.path}.');
+  }
+  html = _injectAfterBase(html, guardFile.readAsStringSync().trim());
 
   // 3. Remove the real app's PWA manifest link so browsers never treat the
   //    demo as an update to the installed real app.
@@ -502,10 +515,18 @@ void _prepareDemo(
     bootstrap.writeAsStringSync(js);
   }
 
-  // 6. Remove unused on-device cutout assets (copied from web/ during real
-  //    deploys) so the demo stays lightweight and cannot load ONNX weights.
-  final cutoutDir = Directory('${dir.path}/cutout');
-  if (cutoutDir.existsSync()) cutoutDir.deleteSync(recursive: true);
+  // 6. Remove what the demo never uses. The database engine goes so that the
+  //    demo has nothing to open a database with, and the cutout model and its
+  //    runtime (put there by tool/prepare_web_cutout.sh) because they are most
+  //    of the download.
+  for (final unused in ['drift_worker.js', 'sqlite3.wasm']) {
+    final file = File('${dir.path}/$unused');
+    if (file.existsSync()) file.deleteSync();
+  }
+  for (final unused in ['cutout', 'ort', 'models']) {
+    final folder = Directory('${dir.path}/$unused');
+    if (folder.existsSync()) folder.deleteSync(recursive: true);
+  }
 }
 
 String _stripMarkedBlock(String html, String startMarker, String endMarker) {
@@ -588,11 +609,11 @@ String _readShim(String webDir) {
   return source.substring(start, end + shimEnd.length);
 }
 
-/// Puts the pin script first in `<head>`, after the `<base>` the page needs it
-/// to have, so it runs before anything is fetched or painted.
-String _injectShim(String html, String shim) {
+/// Puts [block] first in `<head>`, after the `<base>` it may depend on, so it
+/// runs before anything is fetched or painted.
+String _injectAfterBase(String html, String block) {
   final base = RegExp(r'<base href="[^"]*">').firstMatch(html)!;
-  return html.replaceRange(base.end, base.end, '\n  $shim');
+  return html.replaceRange(base.end, base.end, '\n  $block');
 }
 
 // --- Commands ---------------------------------------------------------------

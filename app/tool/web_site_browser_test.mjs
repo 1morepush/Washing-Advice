@@ -86,6 +86,8 @@ function fakeDemoBuild() {
 function dart(...args) {
   const run = spawnSync(process.env.DART ?? 'dart', ['tool/web_site.dart', ...args], {
     encoding: 'utf8',
+    // On Windows `dart` is a batch file, which only a shell can start.
+    shell: process.platform === 'win32',
   });
   if (run.status !== 0) {
     throw new Error(`web_site.dart ${args[0]} failed:\n${run.stderr}${run.stdout}`);
@@ -297,13 +299,17 @@ try {
     check('demo: runs the demo build', (await appVersion(page)) === 'demo');
     check('demo: does not read real app appearance',
       await page.evaluate(() => document.documentElement.dataset.appearance === undefined));
+    check('demo: has no manifest link',
+      (await page.locator('link[rel="manifest"]').count()) === 0);
+    // Looked at from a page outside the demo: inside it, local storage is a
+    // stand-in (tool/demo_guard.html). demo_isolation_browser_test.mjs does this
+    // with the real builds and every kind of storage.
+    await page.goto(`${ORIGIN}${BASE}versions.json`);
     check('demo: leaves real app localStorage untouched',
       await page.evaluate((k) =>
         localStorage.getItem(k) === '0.37.0' &&
         localStorage.getItem('flutter.appearance') === '"amoled"' &&
         localStorage.length === 2, PIN));
-    check('demo: has no manifest link',
-      (await page.locator('link[rel="manifest"]').count()) === 0);
     await context.close();
   }
 } finally {

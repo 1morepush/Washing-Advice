@@ -1,0 +1,56 @@
+<!-- wa-demo-guard:start -->
+  <!--
+    The demo is served from the same origin as the real app, so without this it
+    would be able to open the real app's storage. The Dart side already replaces
+    every store with one in memory (lib/main_demo.dart); this is the second
+    lock, for the day somebody adds a feature to the app that reaches for the
+    browser directly and forgets that the demo runs it too.
+
+    It runs before anything else on the page and takes away the ways to reach
+    what the origin has stored: preferences become a copy in memory that is
+    gone on reload, and databases, files, caches and service workers are simply
+    not there, which is how an old browser looks and what libraries expect to
+    cope with.
+
+    The policy stops requests to anywhere but this site, so "nothing is sent" is
+    the browser's rule and not only the app's. The font host is Flutter's own
+    source of glyphs that the bundled fonts lack.
+
+    Put in by tool/web_site.dart when the site is laid out; never in the real
+    app's page. Tested in a real browser by tool/demo_isolation_browser_test.mjs.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob: https://fonts.gstatic.com; form-action 'none'; frame-src 'none'">
+  <script>
+    (function () {
+      function memoryStorage() {
+        var held = new Map();
+        return {
+          get length() { return held.size; },
+          key: function (i) { return Array.from(held.keys())[i] ?? null; },
+          getItem: function (k) { k = String(k); return held.has(k) ? held.get(k) : null; },
+          setItem: function (k, v) { held.set(String(k), String(v)); },
+          removeItem: function (k) { held.delete(String(k)); },
+          clear: function () { held.clear(); }
+        };
+      }
+      function replace(target, name, value) {
+        Object.defineProperty(target, name, { value: value, configurable: false });
+      }
+      try {
+        replace(window, 'localStorage', memoryStorage());
+        replace(window, 'sessionStorage', memoryStorage());
+        ['indexedDB', 'caches', 'cookieStore', 'SharedWorker', 'BroadcastChannel']
+          .forEach(function (name) { replace(window, name, undefined); });
+        ['serviceWorker', 'storage', 'locks']
+          .forEach(function (name) { replace(navigator, name, undefined); });
+      } catch (error) {
+        // A demo that cannot be fenced off does not run at all: an interviewer
+        // seeing a blank page is a smaller loss than somebody's wardrobe.
+        window.stop();
+        document.documentElement.textContent =
+          'The demo could not start safely in this browser.';
+        throw error;
+      }
+    })();
+  </script>
+  <!-- wa-demo-guard:end -->

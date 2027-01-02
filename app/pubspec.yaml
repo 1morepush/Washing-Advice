@@ -36,6 +36,9 @@ dependencies:
 
   # Small preferences: chosen machines, backend URL.
   shared_preferences: ^2.3.3
+  # Direct so `main_demo.dart` can swap in `InMemorySharedPreferencesStore`
+  # and never read or write the real app's localStorage on the same origin.
+  shared_preferences_platform_interface: ^2.4.0
 
   # Direct, not just transitive (already pulled in by other packages): the
   # "check for updates" flow talks to the service worker and Cache Storage

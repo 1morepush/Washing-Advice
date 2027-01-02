@@ -15,6 +15,7 @@ name: Deploy web app to GitHub Pages
 # `web-builds` -- and each deployment lays the site out again from it:
 #
 #   /                  the newest build (or the rolled-back one, see below)
+#   /demo/             the seeded, in-memory public demo (isolated from root)
 #   /v/<version>/      each of the last five releases before it
 #   /versions.json     what the app's list reads
 #
@@ -96,6 +97,11 @@ jobs:
       - name: Build web (release)
         run: flutter build web --release --no-web-resources-cdn --base-href /${{ github.event.repository.name }}/
 
+      # Public interactive demo: seeded, in-memory build served at /demo/
+      # with origin-isolation transforms applied in web_site.dart.
+      - name: Build web demo (release)
+        run: flutter build web -t lib/main_demo.dart --release --no-web-resources-cdn --base-href /${{ github.event.repository.name }}/demo/ --output=build/demo
+
       # The store is a branch of this repository that holds one folder per
       # version (the built site, as above) and a state.json. A branch, not a
       # release asset or an Actions cache: the files are deduplicated by git
@@ -126,9 +132,11 @@ jobs:
         run: |
           dart tool/web_site.dart publish \
             --build build/web \
+            --demo-build build/demo \
             --store "$STORE" \
             --out "$SITE" \
             --base "/${GITHUB_REPOSITORY#*/}/" \
+            --site-origin "https://${GITHUB_REPOSITORY_OWNER}.github.io" \
             ${{ inputs.lift_hold && '--lift-hold' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
 
       # One fresh commit with no parent, force-pushed over the last. The

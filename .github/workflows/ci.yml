@@ -179,3 +179,28 @@ jobs:
 
       - name: Test
         run: uv run pytest -q
+
+  server-docker:
+    name: server docker (build, /v1/health)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build server image
+        run: docker build -f server/Dockerfile -t washing-advice-server:ci server
+
+      - name: Start container and check /v1/health
+        run: |
+          docker run -d --name wa-server-ci -p 127.0.0.1:8000:8000 washing-advice-server:ci
+          trap 'docker logs wa-server-ci || true; docker rm -f wa-server-ci || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/v1/health | tee /tmp/health.json | grep -q '"status"'; then
+              echo "Health check passed:"
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Container failed /v1/health check within 30s"
+          exit 1

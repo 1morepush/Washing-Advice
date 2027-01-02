@@ -9,18 +9,20 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_updater.dart';
+import '../../core/demo_mode.dart';
 import 'setting_info.dart';
 
-class UpdateSection extends StatefulWidget {
+class UpdateSection extends ConsumerStatefulWidget {
   const UpdateSection({super.key});
 
   @override
-  State<UpdateSection> createState() => _UpdateSectionState();
+  ConsumerState<UpdateSection> createState() => _UpdateSectionState();
 }
 
-class _UpdateSectionState extends State<UpdateSection> {
+class _UpdateSectionState extends ConsumerState<UpdateSection> {
   bool _updating = false;
 
   Future<void> _check() async {
@@ -35,6 +37,7 @@ class _UpdateSectionState extends State<UpdateSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final inDemo = ref.watch(isDemoModeProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,22 +51,31 @@ class _UpdateSectionState extends State<UpdateSection> {
               'the browser cached and reloads.',
         ),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: _updating ? null : _check,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Check for updates'),
+        if (inDemo)
+          Text(
+            'Disabled in the demo so it never clears caches or service '
+            'workers belonging to the real app on this site.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(width: 12),
-            if (_updating)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else
+          Row(
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: _updating ? null : _check,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Check for updates'),
               ),
-          ],
-        ),
+              const SizedBox(width: 12),
+              if (_updating)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
       ],
     );
   }

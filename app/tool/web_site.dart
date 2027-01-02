@@ -14,8 +14,11 @@
 //   dart tool/web_site.dart build-info  [--out build/web/build-info.json]
 //   dart tool/web_site.dart publish     --build build/web --store S --out O
 //                                       --base /Washing-Advice/
+//                                       [--demo-build build/demo]
+//                                       [--site-origin https://1morepush.github.io]
 //                                       [--keep 5] [--lift-hold] [--info F]
 //   dart tool/web_site.dart rollback    --store S --out O --base /Washing-Advice/
+//                                       [--site-origin https://1morepush.github.io]
 //                                       [--version 0.37.0]
 //
 // Everything printed is Markdown, for the workflow's job summary.
@@ -32,8 +35,12 @@ const defaultKeep = 5;
 /// the store's pristine copies. The marker is for the tests and for a person
 /// reading the published HTML.)
 const barMarker = 'washing-advice-rollback-bar';
+const demoMarker = 'wa-demo-isolated';
 const shimStart = '<!-- wa-pin-shim:start -->';
 const shimEnd = '<!-- wa-pin-shim:end -->';
+
+/// Default origin for absolute Open Graph / Twitter preview URLs on demo pages.
+const defaultSiteOrigin = 'https://1morepush.github.io';
 
 /// What Flutter's template puts last in `<body>`: the line that starts the app.
 const _bootstrapTag = '<script src="flutter_bootstrap.js" async></script>';
@@ -264,6 +271,15 @@ List<String> updateStore({
   return pruned;
 }
 
+/// Stores the built demo app in `<store>/demo/` so both deploys and rollbacks
+/// keep `/demo/` published beside the versioned real app.
+void updateDemoStore({required Directory store, required Directory demoBuild}) {
+  store.createSync(recursive: true);
+  final target = Directory('${store.path}/demo');
+  if (target.existsSync()) target.deleteSync(recursive: true);
+  copyTree(demoBuild, target);
+}
+
 // --- Laying the site out ----------------------------------------------------
 
 /// What laying the site out did, for the summary.
@@ -272,14 +288,17 @@ class SiteResult {
     required this.root,
     required this.earlier,
     required this.skipped,
+    this.hasDemo = false,
   });
   final String root;
   final List<BuildInfo> earlier;
   final Map<String, String> skipped;
+  final bool hasDemo;
 }
 
 /// Writes the whole site into [out]: [rootVersion] at the root, every other
-/// stored version under `v/<version>/`, `versions.json` and `404.html`.
+/// stored version under `v/<version>/`, `demo/` (when stored), `versions.json`
+/// and `404.html`.
 ///
 /// [base] is the path the site is served from, `/Washing-Advice/`.
 /// [webDir] is the app's `web/` source folder, which holds the one copy of the
@@ -289,6 +308,7 @@ SiteResult assembleSite({
   required String rootVersion,
   required Directory out,
   required String base,
+  String siteOrigin = defaultSiteOrigin,
   String webDir = 'web',
   String barFile = 'tool/rollback_bar.html',
 }) {
@@ -343,7 +363,157 @@ SiteResult assembleSite({
       ],
     })}\n',
   );
-  return SiteResult(root: rootVersion, earlier: earlier, skipped: skipped);
+
+  // Public interactive demo: isolated copy served at `<base>demo/`. Stored in
+  // `<store>/demo/` rather than as a versioned folder so it is never pruned
+  // and always survives rollbacks.
+  var hasDemo = false;
+  final storedDemo = Directory('${store.path}/demo');
+  if (storedDemo.existsSync()) {
+    final demoOut = Directory('${out.path}/demo');
+    copyTree(storedDemo, demoOut);
+    _prepareDemo(
+      demoOut,
+      '${base}demo/',
+      siteOrigin: siteOrigin,
+      previewSource: File('$webDir/../docs/screenshots/wardrobe-light.png'),
+    );
+    hasDemo = true;
+  }
+
+  return SiteResult(
+    root: rootVersion,
+    earlier: earlier,
+    skipped: skipped,
+    hasDemo: hasDemo,
+  );
+}
+
+/// Transforms a built demo directory so it cannot interfere with the real app
+/// sharing the same browser origin, and carries demo-specific social metadata.
+///
+/// Done here rather than in `app/web/index.html` so the main app's template
+/// stays untouched and clean.
+void _prepareDemo(
+  Directory dir,
+  String base, {
+  required String siteOrigin,
+  File? previewSource,
+}) {
+  final index = File('${dir.path}/index.html');
+  if (!index.existsSync()) throw SiteError('The demo build has no index.html.');
+
+  var html = _rebase(index.readAsStringSync(), base);
+
+  // 1. Strip the real app's version-pin redirect script: otherwise a pin set
+  //    on `/Washing-Advice/` would redirect `/Washing-Advice/demo/` to a 404
+  //    under `/Washing-Advice/demo/v/<ver>/`.
+  html = _stripMarkedBlock(html, shimStart, shimEnd);
+
+  // 2. Strip the pre-paint script that reads `localStorage.getItem('flutter.appearance')`
+  //    so the demo never reads the owner's real app settings before first paint.
+  html = html.replaceAll(
+    RegExp(
+      r'''<script>\s*\(function\s*\(\)\s*\{[\s\S]*?localStorage\.getItem\(['"]flutter\.appearance['"]\)[\s\S]*?\}\)\(\);\s*</script>''',
+    ),
+    '',
+  );
+
+  // 3. Remove the real app's PWA manifest link so browsers never treat the
+  //    demo as an update to the installed real app.
+  html = html.replaceAll(RegExp(r'\s*<link\s+rel="manifest"[^>]*>'), '');
+  final manifest = File('${dir.path}/manifest.json');
+  if (manifest.existsSync()) manifest.deleteSync();
+
+  // 4. Update title, description, loading label, and inject demo social tags.
+  const title = 'Washing Advice — Interactive Demo';
+  const description =
+      'Try Washing Advice right in your browser with a sample wardrobe. No '
+      'account, no backend, no data sent, and resets on reload.';
+  final cleanOrigin = siteOrigin.replaceFirst(RegExp(r'/$'), '');
+  final demoUrl = '$cleanOrigin$base';
+  final hasPreview = previewSource != null && previewSource.existsSync();
+  if (hasPreview) {
+    previewSource.copySync('${dir.path}/preview.png');
+  }
+  final previewUrl = hasPreview ? '${demoUrl}preview.png' : null;
+
+  html = html.replaceFirst(
+    RegExp(r'<title>[\s\S]*?</title>'),
+    '<title>$title</title>',
+  );
+  if (RegExp(r'<meta\s+name="description"[^>]*>').hasMatch(html)) {
+    html = html.replaceFirst(
+      RegExp(r'<meta\s+name="description"[^>]*>'),
+      '<meta name="description" content="$description">',
+    );
+  } else {
+    html = html.replaceFirst(
+      '</head>',
+      '  <meta name="description" content="$description">\n</head>',
+    );
+  }
+  html = html
+      .replaceAll('content="Washing Advice"', 'content="Washing Advice Demo"')
+      .replaceAll(
+        'aria-label="Opening Washing Advice"',
+        'aria-label="Opening Washing Advice Demo"',
+      );
+
+  final socialTags = StringBuffer()
+    ..writeln('  <!-- $demoMarker -->')
+    ..writeln('  <meta name="robots" content="index, follow">')
+    ..writeln('  <meta property="og:type" content="website">')
+    ..writeln('  <meta property="og:site_name" content="Washing Advice">')
+    ..writeln('  <meta property="og:title" content="$title">')
+    ..writeln('  <meta property="og:description" content="$description">')
+    ..writeln('  <meta property="og:url" content="$demoUrl">');
+  if (previewUrl != null) {
+    socialTags
+      ..writeln('  <meta property="og:image" content="$previewUrl">')
+      ..writeln(
+        '  <meta property="og:image:alt" content="Washing Advice demo wardrobe screen">',
+      );
+  }
+  socialTags
+    ..writeln(
+      '  <meta name="twitter:card" content="${previewUrl != null ? 'summary_large_image' : 'summary'}">',
+    )
+    ..writeln('  <meta name="twitter:title" content="$title">')
+    ..writeln('  <meta name="twitter:description" content="$description">');
+  if (previewUrl != null) {
+    socialTags.writeln('  <meta name="twitter:image" content="$previewUrl">');
+  }
+  html = html.replaceFirst('</head>', '${socialTags.toString()}</head>');
+  index.writeAsStringSync(html);
+
+  // 5. Never register a caching service worker for the demo. Replace the
+  //    generated worker with a self-removing stub and disable registration in
+  //    flutter_bootstrap.js so the demo does not even attempt to register one.
+  final worker = File('${dir.path}/flutter_service_worker.js');
+  if (worker.existsSync()) worker.writeAsStringSync(selfRemovingWorker);
+
+  final bootstrap = File('${dir.path}/flutter_bootstrap.js');
+  if (bootstrap.existsSync()) {
+    final js = bootstrap.readAsStringSync().replaceAll(
+      RegExp(r'serviceWorkerSettings\s*:\s*\{[^}]*\}\s*,?'),
+      '',
+    );
+    bootstrap.writeAsStringSync(js);
+  }
+
+  // 6. Remove unused on-device cutout assets (copied from web/ during real
+  //    deploys) so the demo stays lightweight and cannot load ONNX weights.
+  final cutoutDir = Directory('${dir.path}/cutout');
+  if (cutoutDir.existsSync()) cutoutDir.deleteSync(recursive: true);
+}
+
+String _stripMarkedBlock(String html, String startMarker, String endMarker) {
+  final start = html.indexOf(startMarker);
+  if (start < 0) return html;
+  final end = html.indexOf(endMarker, start);
+  if (end < 0) return html;
+  return html.replaceRange(start, end + endMarker.length, '');
 }
 
 /// Makes a stored build safe to serve from `v/<version>/`.
@@ -440,6 +610,8 @@ String publish({
   required Directory out,
   required String base,
   required BuildInfo info,
+  Directory? demoBuild,
+  String siteOrigin = defaultSiteOrigin,
   int keep = defaultKeep,
   bool liftHold = false,
   String webDir = 'web',
@@ -452,6 +624,9 @@ String publish({
     info: info,
     keep: keep,
   );
+  if (demoBuild != null) {
+    updateDemoStore(store: store, demoBuild: demoBuild);
+  }
   final state = StoreState.read(store);
 
   var root = info.version;
@@ -491,6 +666,7 @@ String publish({
     rootVersion: root,
     out: out,
     base: base,
+    siteOrigin: siteOrigin,
     webDir: webDir,
     barFile: barFile,
   );
@@ -502,6 +678,7 @@ String rollback({
   required Directory store,
   required Directory out,
   required String base,
+  String siteOrigin = defaultSiteOrigin,
   String? version,
   String webDir = 'web',
   String barFile = 'tool/rollback_bar.html',
@@ -552,6 +729,7 @@ String rollback({
     rootVersion: target,
     out: out,
     base: base,
+    siteOrigin: siteOrigin,
     webDir: webDir,
     barFile: barFile,
   );
@@ -573,6 +751,9 @@ String _summary(SiteResult result, List<String> pruned, String notes) {
     ..writeln(
       '- Earlier versions under `v/`: '
       '${result.earlier.isEmpty ? 'none yet (the first appears after the next release)' : result.earlier.map((b) => b.version).join(', ')}',
+    )
+    ..writeln(
+      '- Demo under `demo/`: ${result.hasDemo ? 'published (isolated)' : 'not stored'}',
     );
   if (pruned.isNotEmpty) {
     out.writeln('- Dropped from the store: ${pruned.join(', ')}');
@@ -644,6 +825,10 @@ void main(List<String> args) {
             store: Directory(_need(flags, 'store')),
             out: Directory(_need(flags, 'out')),
             base: _need(flags, 'base'),
+            demoBuild: flags['demo-build'] == null
+                ? null
+                : Directory(flags['demo-build']!),
+            siteOrigin: flags['site-origin'] ?? defaultSiteOrigin,
             // `--info` is for tests, which publish pretend builds of versions
             // the sources do not say; a workflow never passes it.
             info: flags['info'] == null
@@ -662,6 +847,7 @@ void main(List<String> args) {
             store: Directory(_need(flags, 'store')),
             out: Directory(_need(flags, 'out')),
             base: _need(flags, 'base'),
+            siteOrigin: flags['site-origin'] ?? defaultSiteOrigin,
             version: flags['version'],
           ),
         );

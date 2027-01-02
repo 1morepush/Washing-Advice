@@ -425,4 +425,102 @@ void main() {
       expect(site('main.dart.js'), '// app 0.38.1');
     });
   });
+
+  group('the demo', () {
+    Directory fakeDemoBuild() {
+      final dir = Directory('${tmp.path}/build-demo')..createSync();
+      final realIndex = File('web/index.html').readAsStringSync().replaceAll(
+        r'$FLUTTER_BASE_HREF',
+        '/Washing-Advice/demo/',
+      );
+      File('${dir.path}/index.html').writeAsStringSync(realIndex);
+      File('${dir.path}/main.dart.js').writeAsStringSync('// demo app');
+      File('${dir.path}/manifest.json').writeAsStringSync('{"name":"Real"}');
+      File(
+        '${dir.path}/flutter_service_worker.js',
+      ).writeAsStringSync('// demo caching worker');
+      File('${dir.path}/flutter_bootstrap.js').writeAsStringSync(
+        '_flutter.loader.load({serviceWorkerSettings: {serviceWorkerVersion: "123"}, onEntrypointLoaded: fn});',
+      );
+      Directory('${dir.path}/cutout').createSync();
+      File('${dir.path}/cutout/model.onnx').writeAsStringSync('onnx');
+      return dir;
+    }
+
+    test('is published at /demo/ isolated from the real app', () {
+      final report = publish(
+        build: fakeBuild('0.38.0'),
+        demoBuild: fakeDemoBuild(),
+        store: Directory('${tmp.path}/store'),
+        out: Directory('${tmp.path}/site'),
+        base: '/Washing-Advice/',
+        info: _info('0.38.0'),
+        webDir: web.path,
+        barFile: 'tool/rollback_bar.html',
+      );
+
+      expect(report, contains('Demo under `demo/`: published'));
+      final demoHtml = site('demo/index.html');
+      expect(demoHtml, contains('<base href="/Washing-Advice/demo/">'));
+      expect(demoHtml, contains(demoMarker));
+      expect(
+        demoHtml,
+        contains('<title>Washing Advice — Interactive Demo</title>'),
+      );
+      expect(demoHtml, contains('property="og:title"'));
+      expect(
+        demoHtml,
+        contains(
+          'property="og:url" content="https://1morepush.github.io/Washing-Advice/demo/"',
+        ),
+      );
+      expect(demoHtml, contains('name="twitter:card"'));
+      // Origin-isolation checks:
+      expect(demoHtml, isNot(contains(shimStart)));
+      expect(demoHtml, isNot(contains('washingAdvice.pinnedVersion')));
+      expect(demoHtml, isNot(contains('flutter.appearance')));
+      expect(demoHtml, isNot(contains('rel="manifest"')));
+      expect(has('demo/manifest.json'), isFalse);
+      expect(has('demo/cutout'), isFalse);
+      expect(site('demo/flutter_service_worker.js'), selfRemovingWorker);
+      expect(
+        site('demo/flutter_bootstrap.js'),
+        isNot(contains('serviceWorkerSettings')),
+      );
+      // Real root is untouched:
+      expect(site('index.html'), contains('<base href="/Washing-Advice/">'));
+      expect(site('main.dart.js'), '// app 0.38.0');
+      // Demo is never listed as an earlier version:
+      expect(listed(), isEmpty);
+    });
+
+    test('survives rollbacks and pruning', () {
+      for (final v in ['0.35.0', '0.36.0', '0.37.0']) {
+        publish(
+          build: fakeBuild(v),
+          demoBuild: fakeDemoBuild(),
+          store: Directory('${tmp.path}/store'),
+          out: Directory('${tmp.path}/site'),
+          base: '/Washing-Advice/',
+          info: _info(v),
+          keep: 1,
+          webDir: web.path,
+          barFile: 'tool/rollback_bar.html',
+        );
+      }
+
+      // Only 0.37.0 + 0.36.0 kept as versions, demo still intact.
+      expect(listed(), ['0.36.0']);
+      expect(site('demo/main.dart.js'), '// demo app');
+
+      rollBack('0.36.0');
+      expect(site('main.dart.js'), '// app 0.36.0');
+      expect(site('demo/main.dart.js'), '// demo app');
+      expect(
+        site('demo/index.html'),
+        contains('<base href="/Washing-Advice/demo/">'),
+      );
+      expect(site('demo/index.html'), isNot(contains(shimStart)));
+    });
+  });
 }

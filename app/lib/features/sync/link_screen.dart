@@ -344,6 +344,33 @@ class _BeFirstState extends ConsumerState<_BeFirst> {
   bool _busy = false;
   String? _problem;
 
+  /// Makes the key, or says why not.
+  ///
+  /// Apart from [_start] on purpose. Written as one function, the release build
+  /// for the web came out reading a variable that did not exist, and stopped
+  /// there with the key made and nobody told. Tests do not see that: they do
+  /// not run the compiled JavaScript.
+  Future<String?> _makeKey() async {
+    final server = ref.read(syncBaseUrlProvider);
+    final page = ref.read(pageAddressProvider);
+    final pairing = ref.read(pairingProvider);
+    final health = await ref.read(serverCheckProvider)(server);
+    if (!health.reachable) {
+      return 'Could not reach the server. ${unreachableHint(server, page: page)}';
+    }
+    // Left while the server was being asked: then it is not wanted any more.
+    if (!mounted) return '';
+    try {
+      await pairing.startFresh();
+      return null;
+    } on PairingCodeException catch (error) {
+      return error.message;
+    } on StateError catch (error) {
+      // No secure source of random numbers, so no key worth having.
+      return error.message;
+    }
+  }
+
   Future<void> _start() async {
     setState(() {
       _busy = true;
@@ -352,25 +379,7 @@ class _BeFirstState extends ConsumerState<_BeFirst> {
     // Held on to: making the key turns the screen over to showing the code, and
     // takes this half of it away before there is a chance to say so.
     final started = widget.onStarted;
-    final server = ref.read(syncBaseUrlProvider);
-    final page = ref.read(pageAddressProvider);
-    final health = await ref.read(serverCheckProvider)(server);
-    if (!mounted) return;
-    String? problem;
-    if (health.reachable) {
-      try {
-        await ref.read(pairingProvider).startFresh();
-      } on PairingCodeException catch (error) {
-        problem = error.message;
-      } on StateError catch (error) {
-        // No secure source of random numbers, so no key worth having.
-        problem = error.message;
-      }
-    } else {
-      problem =
-          'Could not reach the server. '
-          '${unreachableHint(server, page: page)}';
-    }
+    final problem = await _makeKey();
     if (problem == null) return started();
     if (!mounted) return;
     setState(() {
@@ -666,7 +675,7 @@ class _BrowserTabNoteState extends State<_BrowserTabNote> {
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 10),
-        OutlinedButton.icon(
+        FilledButton.tonalIcon(
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: widget.code.encode()));
             if (mounted) setState(() => _copied = true);

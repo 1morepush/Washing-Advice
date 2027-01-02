@@ -12,15 +12,39 @@ limitation is stated in the README rather than papered over here.
 from __future__ import annotations
 
 import io
+import struct
+import zlib
 
 import pytest
 from PIL import Image, ImageDraw
 
-from app.services.images.cutout import BorderSampledRemover, CutoutError
+from app.services.images.cutout import BorderSampledRemover, CutoutError, decode_for_cutout
 
 WHITE = (245, 245, 242)
 NAVY = (31, 42, 68)
 OFF_WHITE = (252, 252, 250)
+
+
+def test_decode_rejects_huge_png_dimensions_before_expansion() -> None:
+    header = struct.pack(">IIBBBBB", 7_000, 7_000, 8, 2, 0, 0, 0)
+
+    def chunk(name: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + name
+            + data
+            + struct.pack(">I", zlib.crc32(name + data) & 0xFFFFFFFF)
+        )
+
+    huge = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(b"\0\0\0\0"))
+        + chunk(b"IEND", b"")
+    )
+
+    with pytest.raises(CutoutError, match="too many pixels"):
+        decode_for_cutout(huge)
 
 
 def photo(

@@ -80,6 +80,17 @@ const _listingsFile = 'data/listings.json';
 const _settingsFile = 'data/settings.json';
 const _imagesFile = 'data/images.json';
 
+/// How much bigger than the file itself its contents may unpack to.
+///
+/// A few kilobytes of zip can claim to hold gigabytes, and opening it would
+/// take the app down. What is bounded is that growth and not the size of the
+/// backup: the file is already in memory by the time it is looked at, and the
+/// pictures, which are nearly all of it, are stored uncompressed and so grow by
+/// nothing. Only the lists of records unpack to more than they take up, and a
+/// hundred thousand of them come to well under this. So there is no wardrobe
+/// [BackupWriter] can pack that is refused here for being large.
+const _maxUnpackedGrowth = 256 * 1024 * 1024;
+
 /// Builds backups.
 abstract final class BackupWriter {
   /// Packs [snapshot] and every image it points at into one archive.
@@ -141,9 +152,7 @@ abstract final class BackupWriter {
     // Everything else goes in front of the pictures, so that the part a
     // person would open to see what the file is sits at the start of it.
     final head = Archive()
-      ..add(
-        _json(_manifestFile, manifest.toJson(), pretty: true),
-      )
+      ..add(_json(_manifestFile, manifest.toJson(), pretty: true))
       ..add(ArchiveFile.string('README.txt', _readme))
       ..add(_json(_itemsFile, [for (final i in snapshot.items) i.toJson()]))
       ..add(_json(_eventsFile, [for (final e in snapshot.events) e.toJson()]))
@@ -245,9 +254,27 @@ abstract final class BackupReader {
   /// suggest it could be interleaved with something that changes the data it
   /// is checking.
   static OpenedBackup open(Uint8List bytes) {
+    var unpacked = 0;
     final Archive archive;
     try {
-      archive = ZipDecoder().decodeBytes(bytes, verify: true);
+      archive = ZipDecoder().decodeBytes(
+        bytes,
+        verify: true,
+        // Called for each entry before any of it is unpacked. The size is the
+        // archive's own claim, which is enough: the decoder refuses to unpack
+        // an entry past the size it claimed.
+        callback: (entry) {
+          unpacked += entry.size;
+          if (entry.size < 0 || unpacked - bytes.length > _maxUnpackedGrowth) {
+            throw const BackupCorrupt(
+              'This file unpacks to far more than a backup would, so it has '
+              'not been opened.',
+            );
+          }
+        },
+      );
+    } on BackupException {
+      rethrow;
     } on Object {
       // The zip layer's own errors are about offsets and signatures. What
       // the person needs to know is that this file is not usable, and why
@@ -362,7 +389,8 @@ abstract final class BackupReader {
       final listed = index['images'];
       if (listed is! List<Object?>) {
         throw const BackupCorrupt(
-            'The list of photos in this backup is damaged.');
+          'The list of photos in this backup is damaged.',
+        );
       }
       for (final row in listed) {
         final uri = row is Map<String, Object?> ? row['uri'] : null;

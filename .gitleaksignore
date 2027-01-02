@@ -1,0 +1,3 @@
+# Made-up keys in the server's tests, found by CI's secret scan.
+19c3fcc4667c5b65fc2ec550b876010d825f8b90:server/tests/selling_support.py:generic-api-key:35
+19c3fcc4667c5b65fc2ec550b876010d825f8b90:server/tests/test_sell_tavily.py:generic-api-key:371

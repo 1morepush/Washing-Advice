@@ -5,12 +5,69 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 # A superseded run on the same branch has nothing useful left to say.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  security:
+    name: secrets and known vulnerabilities
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      OSV_VERSION: 2.8.1
+      OSV_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # All of it: a secret taken out again is still in the history.
+          fetch-depth: 0
+
+      # Both tools are the projects' own binaries, checked against the checksum
+      # they published, rather than actions that would run with this job's token.
+      - name: Fetch the scanners
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check
+          echo "${OSV_SHA256}  osv-scanner" | sha256sum --check
+          tar -xzf gitleaks.tar.gz gitleaks
+          chmod +x osv-scanner
+
+      # Made-up keys in the tests are listed in .gitleaksignore.
+      - name: Look for secrets
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner .'
+
+      # The Dart lockfiles are not committed, so they are made here: what is
+      # audited is what a build today would use.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          # The same pin as the app job, for the reason given there.
+          flutter-version: 3.47.7
+          cache: true
+
+      - name: Resolve Dart dependencies
+        run: |
+          (cd packages/wardrobe_core && dart pub get)
+          (cd app && flutter pub get)
+
+      # An advisory that does not apply here is listed, with why and until when,
+      # in server/osv-scanner.toml.
+      - name: Look for known vulnerabilities
+        run: |
+          "$RUNNER_TEMP/osv-scanner" scan source \
+            --lockfile server/uv.lock \
+            --lockfile app/pubspec.lock \
+            --lockfile packages/wardrobe_core/pubspec.lock
+
   wardrobe-core:
     name: wardrobe_core (analyze, format, test)
     runs-on: ubuntu-latest
@@ -19,11 +76,11 @@ jobs:
         working-directory: packages/wardrobe_core
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The core is pure Dart with no Flutter dependency, so the Dart SDK alone
       # runs the entire suite — no Flutter, no Android SDK, no emulator.
-      - uses: dart-lang/setup-dart@v1
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           sdk: stable
 
@@ -54,13 +111,13 @@ jobs:
         working-directory: app
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Flutter, not bare Dart: this package depends on the Flutter SDK. It
       # bundles Dart, so it would also serve the core's job — that job is kept
       # on plain Dart deliberately, as a standing check that the domain has not
       # quietly grown a Flutter dependency.
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           # Pinned: an unpinned stable moved overnight to a release whose
@@ -101,9 +158,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           # Pinned: an unpinned stable moved overnight to a release whose
@@ -113,7 +170,7 @@ jobs:
           flutter-version: 3.47.7
           cache: true
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           enable-cache: true
           # Matched to the server job for the reason documented there.
@@ -143,9 +200,9 @@ jobs:
         working-directory: server
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           enable-cache: true
           # Pinned to the floor in `requires-python`, and matched by

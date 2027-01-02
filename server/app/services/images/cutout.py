@@ -48,6 +48,7 @@ from PIL import Image, ImageFilter
 # segmentation cost is quadratic in edge length. Everything below runs on a
 # downscaled copy; only the final alpha is resized back.
 _WORK_EDGE = 512
+_MAX_SOURCE_PIXELS = 40_000_000
 
 # The longest edge of the cutout that gets returned.
 #
@@ -148,11 +149,18 @@ def decode_for_cutout(image_bytes: bytes) -> Image.Image:
     """
     try:
         source = Image.open(io.BytesIO(image_bytes))
+        # Compressed byte size is not a useful memory bound: a small PNG can
+        # describe hundreds of millions of pixels. Check dimensions from the
+        # header before any decoder is allowed to expand those pixels.
+        if source.width * source.height > _MAX_SOURCE_PIXELS:
+            raise CutoutError("the image has too many pixels to process")
         target = _display_size(source.size)
         if source.format == "JPEG":
             source.draft("RGB", target)
         source.load()
         rgb = source.convert("RGB")
+    except CutoutError:
+        raise
     except Exception as error:  # Pillow raises a wide variety here.
         raise CutoutError("the image could not be decoded") from error
 

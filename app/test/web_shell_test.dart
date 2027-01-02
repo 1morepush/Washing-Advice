@@ -17,8 +17,10 @@
 /// to its logic wants the same.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:washing_advice/core/settings.dart';
@@ -149,5 +151,42 @@ void main() {
       html,
       contains('<meta name="apple-mobile-web-app-capable" content="yes">'),
     );
+  });
+
+  group('the content security policy', () {
+    // One that is wrong blanks the app or lets in what it is there to keep out,
+    // and only in a browser; tool/csp_browser_test.mjs runs the real build.
+    final tag = RegExp(
+      r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">',
+    ).firstMatch(html)!;
+    final policy = tag.group(1)!;
+
+    test('lets in each inline script by its hash, and no others', () {
+      // Line endings as the browser sees them, whatever git checked out.
+      final after = html.substring(tag.end).replaceAll('\r\n', '\n');
+      final scripts = RegExp(
+        r'<script>([\s\S]*?)</script>',
+      ).allMatches(after).map((m) => m.group(1)!);
+      final wanted = {
+        for (final script in scripts)
+          'sha256-${base64.encode(sha256.convert(utf8.encode(script)).bytes)}',
+      };
+      final listed = RegExp(
+        "'(sha256-[^']+)'",
+      ).allMatches(policy).map((m) => m.group(1)!).toSet();
+
+      expect(wanted, hasLength(2));
+      expect(listed, wanted);
+    });
+
+    test('never lets in inline script or eval wholesale', () {
+      final scripts = policy
+          .split(';')
+          .map((rule) => rule.trim())
+          .singleWhere((rule) => rule.startsWith('script-src'));
+
+      expect(scripts, isNot(contains("'unsafe-inline'")));
+      expect(scripts, isNot(contains("'unsafe-eval'")));
+    });
   });
 }

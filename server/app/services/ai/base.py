@@ -179,6 +179,10 @@ class ProviderError(RuntimeError):
     Raised for a genuine failure — the model was unreachable, or returned
     something that would not validate. Distinct from a stage *declining*, which
     is an ordinary outcome and not an error.
+
+    The message is logged and can reach the app, so it must never hold a key. A
+    request that could not be sent is described by the class of its error and not
+    its text: "Illegal header value" quotes the header, which is the key.
     """
 
     def __init__(self, provider: str, message: str, *, retry_after: float | None = None) -> None:

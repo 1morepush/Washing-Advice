@@ -21,6 +21,7 @@ from app.api.v1.dependencies import close_providers
 from app.api.v1.router import api_router
 from app.config import get_settings
 from app.core.errors import install_error_handlers
+from app.core.http_guard import BodyLimit, SecurityHeaders
 from app.core.request_limit import cutout_limiter_from_settings, limiter_from_settings
 
 logger = logging.getLogger(__name__)
@@ -55,6 +56,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Inside the CORS middleware below, which is added after it, so that a page
+    # can read the refusal instead of being told only that the request failed.
+    app.add_middleware(BodyLimit, **BodyLimit.sizes(get_settings()))
+
     # The app is a browser page (a GitHub Pages PWA) calling this API from a
     # different origin, so without this every request is blocked by the
     # browser before it ever reaches a route.
@@ -65,6 +70,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.add_middleware(SecurityHeaders)
 
     install_error_handlers(app)
     app.state.request_limiter = limiter_from_settings()

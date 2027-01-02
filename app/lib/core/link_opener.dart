@@ -37,6 +37,10 @@ final class UrlLauncherLinkOpener implements LinkOpener {
 
   @override
   Future<bool> open(Uri uri) async {
+    // A saved listing's links come from search results, and can arrive in a
+    // restored backup or over sync. Only a web page is ever meant; anything
+    // else (`javascript:`, `file:`, another app's scheme) is somebody's trick.
+    if (!uri.isScheme('https') && !uri.isScheme('http')) return false;
     try {
       return await launchUrl(uri, mode: LaunchMode.externalApplication);
     } on Exception {

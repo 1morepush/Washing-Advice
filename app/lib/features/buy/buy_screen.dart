@@ -27,7 +27,7 @@ class BuyScreen extends ConsumerWidget {
     final check = ref.watch(purchaseCheckProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Should I buy this?'),
       ),

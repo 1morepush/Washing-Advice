@@ -118,15 +118,27 @@ void main() {
     // Only the latest observation of each type describes the present state;
     // the earlier ones stay for history.
     await report(WearType.pilling, WearSeverity.slight);
-    // Two reports in the same tick of the clock have no order between them,
-    // and a fast machine managed it about every other run.
-    await Future<void>.delayed(const Duration(milliseconds: 20));
     await report(WearType.pilling, WearSeverity.severe);
 
     final condition = (await item()).condition;
     expect(condition.observations, hasLength(2));
     expect(condition.current[WearType.pilling]!.severity, WearSeverity.severe);
   });
+
+  test(
+    'reports in the same instant keep the order they were made in',
+    () async {
+      // Both ways round, and often enough to share a tick of any clock.
+      for (var i = 0; i < 25; i++) {
+        await report(WearType.stain, WearSeverity.severe);
+        await report(WearType.stain, WearSeverity.slight);
+        expect(
+          (await item()).condition.current[WearType.stain]!.severity,
+          WearSeverity.slight,
+        );
+      }
+    },
+  );
 
   test('the grade reflects what has been reported', () async {
     expect((await item()).condition.grade, ConditionGrade.pristine);

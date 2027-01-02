@@ -58,7 +58,7 @@ class OutfitsScreen extends ConsumerWidget {
       length: OutfitsTab.values.length,
       initialIndex: initialTab.index,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
           title: const Text('Outfits'),
           bottom: const TabBar(
             tabs: [

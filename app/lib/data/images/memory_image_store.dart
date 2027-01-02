@@ -64,3 +64,24 @@ class MemoryImageStore implements ImageStore, NamedImageStore {
     return name.isEmpty ? null : name;
   }
 }
+
+/// Keeps pictures for this session, when the real store would not open.
+///
+/// Not a [NamedImageStore], and that is the point. Sync points every garment at
+/// wherever this device keeps its pictures, and saves that; done while the real
+/// store was missing for one launch, it would leave the whole wardrobe pointing
+/// at memory that is gone by the next. With no names to go by, sync moves the
+/// garments and leaves their pictures as they are.
+class TemporaryImageStore implements ImageStore {
+  final _held = MemoryImageStore();
+
+  @override
+  Future<String> save(Uint8List bytes, {required String name}) =>
+      _held.save(bytes, name: name);
+
+  @override
+  Future<Uint8List?> read(String uri) => _held.read(uri);
+
+  @override
+  Future<void> delete(String uri) => _held.delete(uri);
+}

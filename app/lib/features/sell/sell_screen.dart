@@ -76,7 +76,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     final now = ref.watch(listingClockProvider)();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sell')),
+      appBar: ReadableAppBar(title: const Text('Sell')),
       // Only once there is a list to add to. The empty state has its own
       // button to start, and a floating one over it at 320 wide covers it.
       floatingActionButton: (listings.valueOrNull?.isNotEmpty ?? false)

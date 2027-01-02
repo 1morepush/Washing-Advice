@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/settings.dart';
+import '../../widgets/rinse_kit.dart';
 import '../../widgets/back_navigation.dart';
 import '../backup/backup_section.dart';
 import '../sync/sync_section.dart';
@@ -32,14 +33,14 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         // Opened from More there is a screen to go back to and the app bar
         // draws its own arrow; opened by address, with nothing beneath it, a
         // button to More instead of no way out.
         leading: backLeading(context, '/more'),
         title: const Text('Settings'),
       ),
-      body: ListView(
+      body: ReadableList(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         // Titled in the app bar; the groups carry their own headings.
         children: [

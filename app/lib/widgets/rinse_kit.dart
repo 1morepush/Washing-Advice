@@ -594,3 +594,67 @@ class ReadableBody extends StatelessWidget {
     ),
   );
 }
+
+/// The app bar for a screen whose content is [ReadableList] or [ReadableBody].
+///
+/// Its title, arrow and buttons keep to the same column as what is under them.
+/// Left to itself an app bar spreads to the edges, and on a desktop window the
+/// title of a page was a hand's width away from the page. The bar's own colour
+/// still goes the whole way across. On a phone it is an [AppBar] and nothing
+/// more.
+class ReadableAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const ReadableAppBar({
+    this.title,
+    this.leading,
+    this.automaticallyImplyLeading = true,
+    this.actions,
+    this.bottom,
+    this.width = readableWidth,
+    super.key,
+  });
+
+  final Widget? title;
+  final Widget? leading;
+  final bool automaticallyImplyLeading;
+  final List<Widget>? actions;
+  final PreferredSizeWidget? bottom;
+
+  /// How wide the content below is.
+  final double width;
+
+  // An app bar's own, rather than worked out here: it is how the scaffold knows
+  // to ask the theme how tall the toolbar is.
+  @override
+  Size get preferredSize => AppBar(bottom: bottom).preferredSize;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final margin = math.max(0.0, constraints.maxWidth - width) / 2;
+      final leading =
+          this.leading ??
+          // Made here, because the one an app bar makes for itself sits in the
+          // middle of whatever width it is given.
+          (margin > 0 &&
+                  automaticallyImplyLeading &&
+                  (ModalRoute.canPopOf(context) ?? false)
+              ? const BackButton()
+              : null);
+      return AppBar(
+        automaticallyImplyLeading: automaticallyImplyLeading,
+        leading: leading == null || margin == 0
+            ? leading
+            : Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(width: kToolbarHeight, child: leading),
+              ),
+        leadingWidth: margin == 0 ? null : margin + kToolbarHeight,
+        titleSpacing: margin == 0 || leading != null ? null : margin + 16,
+        title: title,
+        actions: actions,
+        actionsPadding: EdgeInsets.only(right: margin),
+        bottom: bottom,
+      );
+    },
+  );
+}

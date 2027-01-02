@@ -319,6 +319,50 @@ class SyncController extends StateNotifier<SyncState> {
     state = settings.syncToken == null ? const SyncOff() : const SyncIdle();
   }
 
+  /// Deletes everything this wardrobe has on the server, and unlinks.
+  ///
+  /// Returns why it could not, or null when it is gone. Nothing on any device is
+  /// touched. The token is finished afterwards, here and on every other device
+  /// that has it, so keeping it would only make each later sync fail.
+  Future<String?> deleteFromServer() async {
+    // A run in hand would go on sending what this is deleting.
+    if (state is SyncRunning) {
+      return 'A sync is running. Try again when it has finished.';
+    }
+    final token = _ref.read(syncTokenProvider);
+    if (token == null) return null;
+    final baseUrl = _ref.read(syncBaseUrlProvider);
+    if (!tokenMayTravelTo(baseUrl)) {
+      return 'The server address starts with http://, which would send your '
+          'sync token unencrypted.';
+    }
+
+    // Running, so that no sync can start until this is over.
+    state = const SyncRunning();
+    final remote = HttpSyncRemote(baseUrl: baseUrl, token: token);
+    String? problem;
+    try {
+      await remote.deleteEverything();
+    } on SyncFailure catch (failure) {
+      problem = switch (failure.statusCode) {
+        // Deleted already: from another device, or by an attempt whose answer
+        // never arrived.
+        410 => null,
+        405 => 'This server is too old to delete a wardrobe when asked.',
+        _ => failure.message,
+      };
+    } finally {
+      remote.close();
+    }
+    if (!mounted) return problem;
+    if (problem != null) {
+      state = SyncIdle(lastSyncedAt: _ref.read(settingsStoreProvider).syncedAt);
+      return problem;
+    }
+    await setToken(null);
+    return null;
+  }
+
   /// A fresh credential, long enough to be worth having.
   ///
   /// Generated on the device rather than issued by the server, which is what

@@ -58,7 +58,7 @@ class WeekPlanScreen extends ConsumerWidget {
     final items = ref.watch(ownedItemsProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Plan the week'),
       ),

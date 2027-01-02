@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/core/settings.dart';
+import 'package:washing_advice/features/sync/photo_transfer.dart';
 import 'package:washing_advice/features/sync/sync_controller.dart';
 
 class FakeSync extends SyncController {
@@ -17,6 +18,19 @@ class FakeSync extends SyncController {
 
   /// Set to fail with this instead of finishing.
   SyncFailed? fails;
+
+  /// What it says about photographs.
+  PhotoReport photos = const PhotoReport();
+
+  /// How many times the server's copy was deleted.
+  int deletions = 0;
+
+  @override
+  Future<String?> deleteFromServer() async {
+    deletions++;
+    await setToken(null);
+    return null;
+  }
 
   /// How long one takes.
   Duration takes = Duration.zero;
@@ -43,6 +57,7 @@ class FakeSync extends SyncController {
     _ref.invalidate(ownedItemsProvider);
     state = SyncDone(
       SyncReport(pulled: 0, pushed: 1, merged: const {}, at: startedAt),
+      photos: photos,
     );
     return true;
   }

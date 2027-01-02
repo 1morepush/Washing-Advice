@@ -60,7 +60,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
     final years = ref.watch(wornYearsProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Year in review'),
       ),

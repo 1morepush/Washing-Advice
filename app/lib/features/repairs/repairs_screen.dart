@@ -85,7 +85,7 @@ class RepairsScreen extends ConsumerWidget {
         const <WardrobeItem>[];
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Repairs'),
       ),

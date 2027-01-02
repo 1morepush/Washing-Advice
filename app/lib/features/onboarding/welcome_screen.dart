@@ -45,7 +45,8 @@ class WelcomeScreen extends ConsumerWidget {
     final needsServer = ref.watch(serverMissingProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: setupPageWidth,
         automaticallyImplyLeading: false,
         actions: [
           TextButton(

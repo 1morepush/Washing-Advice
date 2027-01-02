@@ -4,6 +4,12 @@ library;
 
 import 'package:flutter/material.dart';
 
+/// What the app bar over a [SetupPage] lines its title up with: the column, and
+/// the space an app bar leaves beside a title.
+const setupPageWidth = _column + 32;
+
+const _column = 520.0;
+
 class SetupPage extends StatelessWidget {
   const SetupPage({required this.children, super.key});
 
@@ -15,7 +21,7 @@ class SetupPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: _column),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: children,

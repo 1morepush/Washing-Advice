@@ -129,9 +129,28 @@ final class ConditionAssessment {
           // Explicitly typed: `List.unmodifiable` takes an `Iterable<dynamic>`,
           // and without this the literal infers as `List<dynamic>` and the
           // comparator loses its types.
-          <WearObservation>[...observations]
-            ..sort((x, y) => y.observedAt.compareTo(x.observedAt)),
+          <WearObservation>[...observations]..sort(_latestFirst),
         );
+
+  /// Most recent first, and never undecided.
+  ///
+  /// Two with the same time arrive in whatever order the list they came from
+  /// had, which is newest first from a saved garment and oldest first from the
+  /// event log, so leaving them as found let the same history describe two
+  /// different garments. The worse of the two comes first: a problem is not
+  /// taken back by something seen in the same moment.
+  static int _latestFirst(WearObservation x, WearObservation y) {
+    final byTime = y.observedAt.compareTo(x.observedAt);
+    if (byTime != 0) return byTime;
+    final bySeverity = y.severity.index.compareTo(x.severity.index);
+    if (bySeverity != 0) return bySeverity;
+    final byType = x.type.index.compareTo(y.type.index);
+    if (byType != 0) return byType;
+    final byNote = (x.note ?? '').compareTo(y.note ?? '');
+    return byNote != 0
+        ? byNote
+        : (x.photoUri ?? '').compareTo(y.photoUri ?? '');
+  }
 
   /// Private const path, so [pristine] can be used as a default argument.
   const ConditionAssessment._const(this._observations);

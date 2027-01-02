@@ -24,7 +24,7 @@ class MoreScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('More')),
+    appBar: ReadableAppBar(title: const Text('More')),
     body: ReadableList(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [

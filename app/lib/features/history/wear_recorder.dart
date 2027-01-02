@@ -91,10 +91,18 @@ class WearRecorder {
     String? note,
   }) async {
     final now = DateTime.now();
+    // Later than anything already reported about this garment. Two reports can
+    // fall in one tick of the clock, and a browser's ticks are long; the one
+    // just made is the one that says how the garment is now.
+    final before = await _ref.read(wardrobeRepositoryProvider).liveById(id);
+    final latest = before?.condition.observations.firstOrNull?.observedAt;
+    final seenAt = latest == null || now.isAfter(latest)
+        ? now
+        : latest.add(const Duration(milliseconds: 1));
     final observation = WearObservation(
       type: type,
       severity: severity,
-      observedAt: now,
+      observedAt: seenAt,
       note: note,
     );
 
@@ -102,7 +110,7 @@ class WearRecorder {
       ConditionObserved(
         id: EventId(_ref.read(idGeneratorProvider).next()),
         itemId: id,
-        occurredAt: now,
+        occurredAt: seenAt,
         recordedAt: now,
         observation: observation,
       ),

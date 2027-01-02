@@ -131,7 +131,7 @@ class _LaundryScreenState extends ConsumerState<LaundryScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: ReadableAppBar(
       title: const Text('Laundry'),
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(64),

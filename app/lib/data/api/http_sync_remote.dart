@@ -327,7 +327,8 @@ class HttpSyncRemote implements SyncRemote, PhotoRemote {
       404 => ('This server does not offer sync.', false),
       410 => (
         'This synced wardrobe was deleted from the server. What is on this '
-            'device is untouched. To sync again, generate a new token.',
+            'device is untouched. To sync again, unlink this device below, then '
+            'link it afresh.',
         false,
       ),
       // The engine already sends changes in pieces well under the server's

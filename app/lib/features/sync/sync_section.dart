@@ -355,6 +355,49 @@ class _AdvancedState extends ConsumerState<_Advanced> {
     await ref.read(pairingProvider).unlink();
   }
 
+  Future<void> _deleteFromServer() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete the copy on the server?'),
+        scrollable: true,
+        content: const Text(
+          'Every garment, its history and its photos are deleted from the '
+          'server, and this cannot be undone.\n\n'
+          'Everything stays on this device and on your other devices, but they '
+          'all stop syncing. To sync again, turn on sync here, then unlink each '
+          'other device and link it with the new code.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete from server'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _revealed = false);
+    final problem = await ref
+        .read(syncControllerProvider.notifier)
+        .deleteFromServer();
+    if (mounted) {
+      _say(
+        problem == null
+            ? 'Deleted from the server. This device is no longer linked.'
+            : 'Nothing was deleted. $problem',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -420,6 +463,15 @@ class _AdvancedState extends ConsumerState<_Advanced> {
             ),
             icon: const Icon(Icons.link_off),
             label: const Text('Unlink this device'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: running ? null : _deleteFromServer,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.colorScheme.error,
+            ),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Delete the copy on the server'),
           ),
         ],
         const SizedBox(height: 12),

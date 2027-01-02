@@ -57,7 +57,7 @@ class StainScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
           leading: backLeading(
             context,
             '/item/${id.value}',

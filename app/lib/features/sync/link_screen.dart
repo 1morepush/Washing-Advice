@@ -110,7 +110,8 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
     final linked = ref.watch(syncTokenProvider) != null;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: setupPageWidth,
         leading: backLeading(context, '/settings'),
         title: const Text('Link a device'),
       ),

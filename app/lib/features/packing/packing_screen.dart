@@ -31,7 +31,7 @@ class PackingScreen extends ConsumerWidget {
         ref.read(tripSpecProvider.notifier).state = updated;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Packing'),
       ),

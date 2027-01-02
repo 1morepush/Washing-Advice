@@ -102,7 +102,7 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const AppBarTitle('Seasonal swap'),
       ),

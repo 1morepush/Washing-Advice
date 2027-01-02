@@ -490,6 +490,23 @@ void main() {
       expect(find.text('Link a device'), findsOneWidget);
     });
 
+    testWidgets('deleting from the server asks first, then unlinks', (
+      tester,
+    ) async {
+      await open(tester, at: '/settings', stored: linked(), size: tall);
+      await tap(tester, find.text('Sync token'));
+      final delete = find.text('Delete the copy on the server');
+      await tap(tester, delete);
+      await tap(tester, find.text('Cancel'));
+      expect(sync.deletions, 0);
+      expect(settings.syncToken, _mine);
+
+      await tap(tester, delete);
+      await tap(tester, find.text('Delete from server'));
+      expect(sync.deletions, 1);
+      expect(settings.syncToken, isNull);
+    });
+
     testWidgets('a pairing code in the token field is not kept as a token', (
       tester,
     ) async {

@@ -36,7 +36,8 @@ class _ServerSetupScreenState extends ConsumerState<ServerSetupScreen> {
     void leave() => widget.firstRun ? context.go('/') : context.backOr('/');
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: setupPageWidth,
         leading: widget.firstRun ? null : backLeading(context, '/'),
         automaticallyImplyLeading: !widget.firstRun,
         title: const AppBarTitle('Connect a server'),

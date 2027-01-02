@@ -81,7 +81,7 @@ Future<void> main() async {
     debugPrint(
       'Washing Advice could not open its picture store: $error\n$stack',
     );
-    images = MemoryImageStore();
+    images = TemporaryImageStore();
   }
 
   // Reminders: the platform's own notifications on a phone, nothing on the

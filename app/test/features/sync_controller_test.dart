@@ -308,6 +308,59 @@ void main() {
       expect(settings.photoIndex, isNull);
     });
 
+    test('deleting from the server unlinks, and only when it worked', () async {
+      final sync = linked.read(syncControllerProvider.notifier);
+      await run();
+
+      server.deleteStatus = 503;
+      expect(await sync.deleteFromServer(), isNotNull);
+      expect(linked.read(syncTokenProvider), isNotNull);
+      expect(linked.read(syncControllerProvider), isA<SyncIdle>());
+
+      // Deleted by an earlier try whose answer was lost is deleted.
+      server.deleteStatus = 410;
+      expect(await sync.deleteFromServer(), isNull);
+      expect(linked.read(syncTokenProvider), isNull);
+      expect(linked.read(syncControllerProvider), isA<SyncOff>());
+      expect(await items.byId(_tee.id), isNotNull);
+    });
+
+    test('with its pictures out of reach, garments are left pointing at '
+        'them', () async {
+      // One launch on which the picture store would not open.
+      server.photo = [1, 2, 3];
+      final without = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(settings),
+          wardrobeRepositoryProvider.overrideWithValue(items),
+          eventLogProvider.overrideWithValue(InMemoryEventLog()),
+          outfitRepositoryProvider.overrideWithValue(
+            InMemoryOutfitRepository(),
+          ),
+          listingRepositoryProvider.overrideWithValue(
+            InMemoryListingRepository(),
+          ),
+          imageStoreProvider.overrideWithValue(TemporaryImageStore()),
+        ],
+      );
+      addTearDown(without.dispose);
+      without.read(backendUrlProvider.notifier).state = server.url;
+      final kept = _tee.copyWith(
+        photos: PhotoSet([
+          ItemPhoto(
+            uri: 'wa-image:tee-front',
+            role: PhotoRole.front,
+            capturedAt: DateTime.utc(2026),
+          ),
+        ]),
+      );
+      await items.save(kept);
+
+      expect(await without.read(syncControllerProvider.notifier).run(), isTrue);
+      final after = (await items.byId(_tee.id))!;
+      expect(after.photos.photos.first.uri, 'wa-image:tee-front');
+    });
+
     test('another server is sent everything', () async {
       // The same token, moved from a hosted server to one at home. Sent only
       // what changed since, the new one would hold almost nothing.
@@ -373,6 +426,7 @@ class _LocalServer {
   List<int>? photo;
   int photosStatus = 200;
   Future<void> Function()? onPhotos;
+  int deleteStatus = 200;
 
   /// Records offered in the last push.
   int pushed = 0;
@@ -407,6 +461,8 @@ class _LocalServer {
             ],
           }),
         );
+      case ('DELETE', '/v1/sync'):
+        response.statusCode = deleteStatus;
       case ('GET', _):
         response.add(photo!);
       case _:

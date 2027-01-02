@@ -11,7 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/core/router.dart';
+import 'package:washing_advice/core/theme.dart';
 import 'package:washing_advice/data/images/memory_image_store.dart';
+import 'package:washing_advice/widgets/rinse_kit.dart';
 
 import '../support/fixtures.dart';
 
@@ -111,5 +113,47 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsNothing);
+  });
+
+  testWidgets('a title lines up with the page under it, arrow and all', (
+    tester,
+  ) async {
+    Future<(double, double)> at(Size size, {required bool pushed}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const page = Scaffold(
+        appBar: ReadableAppBar(title: Text('Title')),
+        body: ReadableList(
+          padding: EdgeInsets.all(16),
+          children: [Text('Body')],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: AppTheme.light(),
+          initialRoute: pushed ? '/a' : '/',
+          routes: {'/': (_) => page, '/a': (_) => page},
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (
+        tester.getTopLeft(find.text('Title').last).dx,
+        tester.getTopLeft(find.text('Body').last).dx,
+      );
+    }
+
+    final (title, body) = await at(const Size(1280, 800), pushed: false);
+    expect(title, body);
+    expect(body, greaterThan(200));
+
+    await at(const Size(1280, 800), pushed: true);
+    final arrow = tester.getRect(find.byType(BackButton).last);
+    expect(arrow.left, closeTo((1280 - readableWidth) / 2, 8));
+
+    // And a phone is as it always was.
+    final (narrow, _) = await at(const Size(390, 800), pushed: false);
+    expect(narrow, 16);
   });
 }

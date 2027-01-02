@@ -19,6 +19,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../core/settings.dart';
+import 'photo_transfer.dart' show PhotoReport;
 import 'sync_controller.dart';
 
 /// The clock, so a test can move it.
@@ -59,10 +60,22 @@ class AutoSync with WidgetsBindingObserver {
     Duration(minutes: 30),
   ];
 
+  /// After a run that found photographs still to come. The device that has them
+  /// sends its garments first, so one that looks in between sees clothes with no
+  /// pictures, and nothing on this side will change to make it look again. Only
+  /// a few times: the other device may have been put away.
+  static const lookAgainDelays = [
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+  ];
+
   bool _started = false;
   Timer? _opening;
   Timer? _settling;
   Timer? _retry;
+  Timer? _look;
+  int _looks = 0;
 
   int _failures = 0;
 
@@ -107,12 +120,14 @@ class AutoSync with WidgetsBindingObserver {
     _opening?.cancel();
     _settling?.cancel();
     _retry?.cancel();
-    _opening = _settling = _retry = null;
+    _look?.cancel();
+    _opening = _settling = _retry = _look = null;
   }
 
   void _begin() {
     _cancel();
     _failures = 0;
+    _looks = 0;
     _refused = false;
     _offered = const {};
     _offering = null;
@@ -164,12 +179,14 @@ class AutoSync with WidgetsBindingObserver {
         _lastRun = _now();
         _opening?.cancel();
         _retry?.cancel();
-        _retry = null;
-      case SyncDone():
+        _look?.cancel();
+        _retry = _look = null;
+      case SyncDone(:final photos):
         _failures = 0;
         _refused = false;
         if (_offering case final offering?) _offered = offering;
         _offering = null;
+        _lookAgainFor(photos);
         if (_changedMeanwhile) {
           _changedMeanwhile = false;
           _onChange();
@@ -190,6 +207,14 @@ class AutoSync with WidgetsBindingObserver {
       case SyncOff() || SyncIdle():
         break;
     }
+  }
+
+  void _lookAgainFor(PhotoReport photos) {
+    // Some arrived, so the other device is at it, and is worth following.
+    if (photos.moved > 0) _looks = 0;
+    if (photos.elsewhere + photos.unfinished == 0 || !_wanted) return;
+    if (_looks >= lookAgainDelays.length) return;
+    _look = Timer(lookAgainDelays[_looks++], () => unawaited(_run()));
   }
 
   /// Everything here that the server may not have: each garment and event the

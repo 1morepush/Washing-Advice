@@ -31,7 +31,7 @@ class InsightsScreen extends ConsumerWidget {
     final summary = ref.watch(wardrobeSummaryProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Insights'),
       ),

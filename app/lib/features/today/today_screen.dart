@@ -44,7 +44,7 @@ class TodayScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Today')),
+      appBar: ReadableAppBar(title: const Text('Today')),
       body: ContentSwitch(
         alignment: Alignment.center,
         child: ref

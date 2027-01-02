@@ -39,7 +39,7 @@ class CalendarDayScreen extends ConsumerWidget {
     final today = ref.watch(calendarTodayProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/calendar'),
         title: AppBarTitle(
           date == null ? 'Calendar' : dayTitle(date, relativeTo: today),

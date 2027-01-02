@@ -9,6 +9,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/core/settings.dart';
 import 'package:washing_advice/features/sync/auto_sync.dart';
+import 'package:washing_advice/features/sync/photo_transfer.dart';
 import 'package:washing_advice/features/sync/sync_controller.dart';
 
 import '../support/fake_sync.dart';
@@ -231,6 +232,40 @@ void main() {
     expect(sync.runs, 2);
     lifecycle(tester, back);
     await tester.pump();
+    await stop(tester);
+  });
+
+  testWidgets('photos the other device has not sent yet are looked for', (
+    tester,
+  ) async {
+    await start(tester, settle: false);
+    sync.photos = const PhotoReport(elsewhere: 2);
+    await tester.pump(AutoSync.openingDelay);
+    await tester.pump();
+    expect(sync.runs, 1);
+
+    await tester.pump(AutoSync.lookAgainDelays[0]);
+    await tester.pump();
+    expect(sync.runs, 2);
+
+    // They came, and there is nothing left to look for.
+    sync.photos = const PhotoReport(received: 2, total: 2);
+    await tester.pump(AutoSync.lookAgainDelays[1]);
+    await tester.pump();
+    expect(sync.runs, 3);
+    await tester.pump(const Duration(hours: 2));
+    expect(sync.runs, 3);
+    await stop(tester);
+  });
+
+  testWidgets('but not for ever', (tester) async {
+    await start(tester, settle: false);
+    sync.photos = const PhotoReport(elsewhere: 1);
+    await tester.pump(AutoSync.openingDelay);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(minutes: 30));
+    }
+    expect(sync.runs, 1 + AutoSync.lookAgainDelays.length);
     await stop(tester);
   });
 

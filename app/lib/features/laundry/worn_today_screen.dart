@@ -77,6 +77,7 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(wornTitle(state.day, today))),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _DayRow(
             day: state.day,
@@ -156,6 +157,7 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
               top: false,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Only once something is picked. Before that it is a
                   // question about nothing, standing between somebody tired and

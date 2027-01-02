@@ -286,14 +286,17 @@ class _FilterAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = IconButton(
+    return IconButton(
       onPressed: onPressed,
-      icon: const Icon(Icons.tune),
+      // On the icon and not the button: the button ends at the screen's edge,
+      // which cut the number in half.
+      icon: Badge.count(
+        count: count,
+        isLabelVisible: count > 0,
+        child: const Icon(Icons.tune),
+      ),
       tooltip: 'Filter',
     );
-    if (count == 0) return button;
-
-    return Badge.count(count: count, child: button);
   }
 }
 

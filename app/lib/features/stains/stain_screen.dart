@@ -406,36 +406,40 @@ class _Done extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => SafeArea(
     top: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            TextButton(
-              onPressed: controller.reset,
-              child: const Text('Something else'),
-            ),
-            FilledButton.icon(
-              // Both at once: the treatment goes in the garment's history, and
-              // the garment goes in the basket. Almost every stain treatment
-              // ends with "now wash it", and leaving the user to go and do that
-              // by hand is how a half-finished job gets forgotten.
-              onPressed: () async {
-                await controller.record(state.substance);
-                await ref.read(laundryControllerProvider).move([
-                  id,
-                ], LifecycleState.inLaundry);
-                if (context.mounted) context.go('/laundry');
-              },
-              icon: const Icon(Icons.local_laundry_service_outlined),
-              label: const Text('Done — put it in the wash'),
-            ),
-          ],
+    child: ReadableBody(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        // The two do not fit side by side on a phone; stacked, the one that
+        // finishes the job stays under the thumb.
+        child: SizedBox(
+          width: double.infinity,
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 8,
+            overflowSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: controller.reset,
+                child: const Text('Something else'),
+              ),
+              FilledButton.icon(
+                // Both at once: the treatment goes in the garment's history, and
+                // the garment goes in the basket. Almost every stain treatment
+                // ends with "now wash it", and leaving the user to go and do that
+                // by hand is how a half-finished job gets forgotten.
+                onPressed: () async {
+                  await controller.record(state.substance);
+                  await ref.read(laundryControllerProvider).move([
+                    id,
+                  ], LifecycleState.inLaundry);
+                  if (context.mounted) context.go('/laundry');
+                },
+                icon: const Icon(Icons.local_laundry_service_outlined),
+                label: const Text('Done — put it in the wash'),
+              ),
+            ],
+          ),
         ),
       ),
     ),

@@ -1,6 +1,6 @@
 # Data, Privacy, and Limitations
 
-Where wardrobe data lives, what leaves your device, and an honest list of what the project does not do yet. Back to the [overview](../README.md).
+Where wardrobe data lives, what leaves your device, and what the project does not do yet. Back to the [overview](../README.md).
 
 ## Where your data lives
 
@@ -218,10 +218,10 @@ Stated plainly, because the code says so too.
   wrong costs less than a tap does.
 - **The Stylist's "what I am missing" box is not remembered** between launches.
   It is session state rather than a saved setting.
-- **The web build has never been used in anger.** It persists now — images live
-  in a small database of their own that Drift keeps in IndexedDB or OPFS — but
-  the target is phones, and the browser build exists mainly for trying the app
-  and taking these screenshots.
+- **On a phone, the web build is the one in use.** It is saved to the home
+  screen and keeps its data in the browser's own storage, in small databases
+  Drift puts in IndexedDB or OPFS. The installable iOS and Android builds are
+  declared and tested in parts, but have not been used day to day.
 - **The phone builds' notification setup has not been compiled here.** The
   evening reminder's Android manifest, Gradle desugaring, status-bar icon and
   iOS delegate follow the plugin's own example, but CI builds neither platform,

@@ -1,59 +1,85 @@
-# Self-Hosting and Setup
+# Running it yourself
 
-How to run the domain core, FastAPI backend, web/desktop app, backups, rollbacks, and sync. Back to the [overview](../README.md).
+Setup, the server, the demo, going back a version, backups and sync. Back to the [overview](../README.md).
 
-## One-command setup
+## The setup scripts
 
-The setup scripts check prerequisites (lutter, dart, and uv when running the server), never install system software silently, print clear instructions if something is missing, install dependencies, and launch either the demo or the full stack.
+`scripts/setup.ps1` (Windows) and `scripts/setup.sh` (macOS and Linux) look for
+the tools, install the project's packages, and start the demo or the whole app.
+They install nothing on the system: when a tool is missing they say where to get
+it and stop. They never create or change a `.env` file.
 
-### Windows (PowerShell)
+You need [Flutter](https://docs.flutter.dev/get-started/install), and for the
+server also [uv](https://docs.astral.sh/uv/getting-started/installation/), which
+fetches the right Python itself. CI tests with the Flutter version pinned in
+[`ci.yml`](../.github/workflows/ci.yml), and the scripts say so if yours differs.
 
-`powershell
-# Run the seeded, in-memory demo (no backend required)
-.\scripts\setup.ps1
+| What it does | Windows | macOS / Linux |
+|---|---|---|
+| Open the demo, no server | `.\scripts\setup.ps1` | `./scripts/setup.sh` |
+| Start the server and the real app | `.\scripts\setup.ps1 -Mode full` | `./scripts/setup.sh full` |
+| Install packages only | `.\scripts\setup.ps1 -Mode install` | `./scripts/setup.sh install` |
+| Only look for the tools | `.\scripts\setup.ps1 -Mode check` | `./scripts/setup.sh check` |
 
-# Check prerequisites only
-.\scripts\setup.ps1 -Mode check
+Both open Chrome. Add `-Device edge` (or `--device edge`) for another device from
+`flutter devices`, and `-Port 8001` (or `--port 8001`) when 8000 is taken.
 
-# Install dependencies without launching
-.\scripts\setup.ps1 -Mode install
+- **Windows says running scripts is disabled.** Start it with
+  `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`.
+- **Your Windows user name has a space in it.** The project can sit in a folder
+  with a space. Flutter itself cannot be relied on to: put it somewhere like
+  `C:\sdk\flutter`. The script warns when it is not.
 
-# Start the FastAPI server and launch the real app
-.\scripts\setup.ps1 -Mode full -Device chrome
-`
+## The server in Docker
 
-### macOS / Linux (sh)
+[`docker-compose.yml`](../docker-compose.yml) builds the server and keeps synced
+data in a named volume, `sync_data`, so it survives an update. The container does
+not run as root. It needs Docker Compose 2.24 or newer.
 
-`sh
-# Run the seeded, in-memory demo (no backend required)
-./scripts/setup.sh
-
-# Check prerequisites only
-./scripts/setup.sh check
-
-# Install dependencies without launching
-./scripts/setup.sh install
-
-# Start the FastAPI server and launch the real app
-./scripts/setup.sh full --device chrome
-`
-
-## Docker Compose (backend + persistent sync volume)
-
-The backend ships with a multi-stage, non-root server/Dockerfile, a docker-compose.yml with a persistent named volume (sync_data) mounted at /data for sync.db, and server/.env.example (no secrets).
-
-`sh
-# Optional: copy example env to enable Gemini or Tavily keys
+```sh
+# Optional: copy this and fill in the keys you have. Without it, scans return
+# made-up answers and nothing leaves the machine.
 cp server/.env.example server/.env
 
-# Build and start on http://localhost:8000 (uses fake provider by default)
 docker compose up --build
-
-# Check health
 curl http://localhost:8000/v1/health
-`
+```
 
-The container image is built and verified against /v1/health in CI (.github/workflows/ci.yml, server-docker job).
+It answers on this computer only. To let other devices on your network reach it,
+start it with `BIND_ADDRESS=0.0.0.0 docker compose up --build`, and read
+[Turning on sync](#turning-on-sync) first: the server has no accounts.
+
+Every setting is listed with its default in
+[`server/.env.example`](../server/.env.example). Two are fixed by the compose file,
+`PORT` and `SYNC_DB_PATH`, because they have to match the port and the volume.
+
+CI builds the image and checks that it answers `/v1/health`.
+
+## The public demo
+
+<https://1morepush.github.io/Washing-Advice/demo/> is
+[`app/lib/main_demo.dart`](../app/lib/main_demo.dart): the same app with a sample
+wardrobe, prepared answers in place of the server, and every store in memory.
+
+It is served from the same origin as the real app, so a browser would let it open
+the real app's storage. Three things stop that:
+
+1. **The demo's code** replaces the database, pictures, preferences, sync, backup
+   and version switcher, and anything that still asks for the database gets an
+   error.
+2. **The published page** starts with
+   [`demo_guard.html`](../app/tool/demo_guard.html), which takes the origin's
+   databases, files, caches, service workers and preferences away from the page
+   before anything else runs, and refuses requests to other sites. (Flutter's font
+   host is the exception.) The layout tool refuses to publish a demo without it.
+3. **A browser test**,
+   [`demo_isolation_browser_test.mjs`](../app/tool/demo_isolation_browser_test.mjs),
+   runs the real app, opens every screen of the demo beside it with and without
+   the guard, and checks that everything stored is unchanged and that the demo
+   never called a storage API.
+
+Each deploy builds the demo again. A rollback publishes the last one built,
+because it is kept in the same store as the earlier versions.
 
 ---
 

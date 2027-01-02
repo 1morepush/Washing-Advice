@@ -2,8 +2,46 @@
 
 Full feature guide and screenshot gallery for **Washing Advice**. Back to the [overview](../README.md).
 
+## In short
+
+- **Photograph your clothes.** The app works out what each one is — type,
+  fabric, colour, brand — and keeps it. Take the back too if there is a print
+  on it. Adding a whole wardrobe? Photograph the pile first and submit the lot
+  in one go, with no waiting between garments.
+- **Scan the care label once.** Both sides if it has two, in whatever language
+  it is printed in. Photograph it along with the garment and both are read in
+  the same pass. Scan it again later and the second reading adds to the first
+  rather than replacing it.
+- **Say what is dirty.** Four piles — clean, to wash, washing, drying — and
+  four ways to move a garment into the wash, including photographing the heap
+  on the floor.
+- **Get the loads to run.** Not "wash cold" but the programme, temperature and
+  spin for *your* machine, with the reason for each choice.
+- **Spilled something?** Say what it was and get a step-by-step treatment,
+  checked against that garment before you see it.
+- **Ask what to wear.** Outfits built from what you own, and — if you ask — a
+  model's opinion on top, including which piece your wardrobe is missing.
+  Optionally shaped by today's weather for a city you choose.
+- **Say what you wore, in three taps.** At the front door, tired: tap what you
+  had on and it is logged, and what needs a wash goes in the basket. An optional evening
+  reminder opens that screen for you.
+- **Open it on Today.** The weather, what to put on, and what the washing is up
+  to, on one page.
+- **Plan ahead.** An outfit on each day of the week with its weather, and what
+  to wash in time for it. Start a load and the app says when it will be done.
+- **In a shop? Ask whether to buy it.** Whether you own one like it, how many
+  outfits it would make, and how fussy it is to wash.
+- **Ask it anything.** "Can this go in the dryer?" answered against your own
+  wardrobe, with a label reading kept apart from a guess.
+- **Sell what you no longer wear.** Photograph it, or pick a garment you own,
+  and get a Depop description ready to paste, a price worked out from what
+  similar things sold for, and what Depop's fees leave you. Nothing is posted
+  for you: Depop has no way to be told to.
+
 ## Screenshots
 
+| Wardrobe | Laundry stages | Loads to run | Treat a spill |
+|---|---|---|---|
 | ![Wardrobe](../app/docs/screenshots/wardrobe-light.png) | ![Laundry stages](../app/docs/screenshots/laundry-piles.png) | ![Laundry plan](../app/docs/screenshots/laundry-plan.png) | ![Stain advice](../app/docs/screenshots/stain-advice.png) |
 
 | Photograph every side | What the scan found | Collect the label | What the label changed |

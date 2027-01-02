@@ -28,12 +28,12 @@ sits on top of it.
 
 ```
 ┌──────────────────────────────────────────────┐
-│  app/          Flutter — presentation only   │   (Milestone 3)
+│  app/          Flutter — presentation only   │
 ├──────────────────────────────────────────────┤
-│  server/       FastAPI — perception only     │   (Milestone 2, done)
+│  server/       FastAPI — perception only     │
 │                cost-ordered vision pipeline  │
 ├──────────────────────────────────────────────┤
-│  packages/wardrobe_core   ← all the decisions│   (Milestone 1, done)
+│  packages/wardrobe_core   ← all the decisions│
 │  pure Dart, zero dependencies                │
 └──────────────────────────────────────────────┘
 
@@ -210,22 +210,24 @@ These are stated in code and must be stated in the UI too.
   why the matcher returns ranked candidates with confidence rather than a
   verdict, and why the app asks when the top two are close. `MatcherChain`
   exists so a visual-embedding matcher can be added without changing callers.
-- **Condition detection, embeddings and the offline vision pipeline are modelled
-  but not implemented.** The types and seams exist; the detection does not. They
-  are gated behind `FeatureFlags` and must not be presented as working.
+- **Embeddings and the on-device OCR stage are modelled but not implemented.**
+  The types and seams exist; those two stages do not, and they must not be
+  presented as working.
 - **The knowledge cache keys on a hash of the image bytes.** It recognises the
   same image being scanned again — a retry, a double-tap — but *not* the same
   physical label photographed a second time at a different angle. That needs a
   perceptual hash or an embedding. The brand-and-type composition prior is the
   part that generalises today.
-- **The Gemini provider has never been executed against the live API.** It is
-  written against the documented interface and covered by tests using a stubbed
-  transport and recorded response shapes, but no request has been made without a
-  key. It stays behind the registry until it has been smoke-tested.
+- **CI never calls the live Gemini API.** It has no key, so the provider is
+  tested against a stubbed transport and recorded response shapes. Real use has
+  found bugs those did not; `tools/smoke_gemini.py` checks the live contract when
+  run by hand with a key.
+
+The full list is in [DATA_AND_PRIVACY.md](DATA_AND_PRIVACY.md#what-it-does-not-do-yet).
 
 ## Testing approach
 
-234 tests. The ones that matter most assert *properties* rather than examples:
+The tests that matter most assert *properties* rather than examples:
 
 - Care rule application is order-independent (reversal and rotation).
 - Separation conflict detection is symmetric across a sample wardrobe.
@@ -245,12 +247,54 @@ dart run example/sort_demo.dart   # prints a worked plan
 
 ## Milestones
 
+What was built, in order. The app's **Settings → What's new** has the same by
+release, from `app/lib/features/settings/patch_notes.dart`.
+
 | # | Scope | Status |
 |---|---|---|
-| 1 | Domain core: care, sorting, machines, matching, events | **Done** — 247 tests |
-| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache | **Done** — 103 tests |
-| 3 | Flutter app shell: navigation, Drift/SQLite, theming, camera | Next |
-| 4 | Wardrobe browse, item detail, care-tag scanning UI | |
-| 5 | Pile scanning and batch processing | |
-| 6 | Outfits, packing, analytics dashboards | |
-| 7 | Offline sync, Supabase, store preparation | |
+| 1 | Domain core: care model, sorting engine, machine translation, matching, events, selling | **Done** |
+| 2 | FastAPI backend, AI orchestrator, Gemini provider, knowledge cache, cutouts, machine identification, listing descriptions and price search | **Done** |
+| 3 | Flutter app: wardrobe, item detail, scan flow, Drift storage, the Sell tab | **Done** |
+| 4 | Care-label scanning, item editing, filter sheet, garment cutouts, grid view | **Done** |
+| 5 | Pile scanning, load grouping, machine profiles, wear and wash history | **Done** |
+| 6 | Outfit suggestions, laundry-aware packing, wardrobe insights | **Done** |
+| 6a | Closing the loop: wears recorded become links the builder learns from | **Done** |
+| 6b | Saving outfits under a name, with their own wear counts | **Done** |
+| 7 | Offline verification, provenance-based sync engine | **Done** |
+| 7a | Sync endpoints, HTTP client, and a two-device test against the real server | **Done** |
+| 8 | Hand-painted cutout masks, rescanning a misread garment, manual colour entry | **Done** |
+| 9 | Four laundry piles, the loads to run from the basket, four ways in and out | **Done** |
+| 10 | Stain treatment: proposed by a model, vetted by the core, streamed as written | **Done** |
+| 11 | Care labels from several photographs, in any language, merged across scans | **Done** |
+| 12 | Garments photographed from every side, with what each shot shows | **Done** |
+| 13 | Identical garments collapsed into one row, derived rather than stored | **Done** |
+| 14 | The Stylist: a model's outfit ideas, vetted against the real wardrobe (now a section of Outfits → Ideas) | **Done** |
+| 15 | Wear detected from photographs, proposed as questions rather than recorded | **Done** |
+| 16 | Naming the pieces a wardrobe does not have, without becoming shopping | **Done** |
+| 17 | The care label read from the same photographs as the garment | **Done** |
+| 18 | A whole pile photographed first and submitted in one go | **Done** |
+| 19 | Cropping a photo to the garment; loads shown as pictures; fabric and origin charts | **Done** |
+| 20 | Your own care instructions; a load split for drying, or each colour washed alone | **Done** |
+| 21 | A failed scan in a batch handed back with its photo, to find in the heap | **Done** |
+| 22 | Ask: questions answered against your own wardrobe, on the free tier | **Done** |
+| 23 | Several garments from one photo, a camera roll imported, one tap per garment | **Done** |
+| 24 | "What did you wear today?" in three taps, and an evening reminder that opens it | **Done** |
+| 25 | Deletion that syncs, a pile scan that asks about near-matches, rate limits handled | **Done** |
+| 26 | Appearance: match the phone, light, dark, or true black for OLED screens | **Done** |
+| 27 | A bottom bar that keeps each place's history; Laundry in three stages; Outfits as Ideas and Saved with labelled sources; Settings in groups | **Done** |
+| 28 | The Rinse look: soft cards without outlines, rounded Nunito type, garment silhouettes and washing symbols, stage colours for Laundry, quick filters on the Wardrobe, in Light, Dark and AMOLED | **Done** |
+| 29 | A garment's picture enlarges on tap, with pinch and double-tap zoom, paging through its other photos, and a way on to the garment | **Done** |
+| 30 | Selling on Depop: a Sell tab that writes a listing from photographs or a garment, prices it from a search it can cite, and keeps drafts, listed and sold with what fees leave; Ask moves under More | **Done** |
+| 31 | The whole wardrobe saved to one file, photographs included, and brought back | **Done** |
+| 32 | Outfit ideas that dress for the weather, and a calendar of what was worn | **Done** |
+| 33 | Clothes added from a photo of somebody wearing them | **Done** |
+| 34 | A way back to an earlier version when a new one misbehaves | **Done** |
+| 35 | Posting on Depop: the listing set out box by box, ready to copy; Sell kept apart from the wardrobe | **Done** |
+| 36 | Cutouts made on the phone, old ones redone, and the best day to wash | **Done** |
+| 37 | Seasonal swap, outfit pictures, and when the washing will be dry | **Done** |
+| 38 | Undo for logged wears and laundry moves | **Done** |
+| 39 | Outfit ideas that learn occasions from what is worn, and judge pattern and texture; nearly every washing symbol drawn; Outfits opens on the outfit | **Done** |
+| 40 | Motion that answers a touch: a garment's picture travels to its page, photos flick and pull away, stage colours follow the finger; still under reduced motion | **Done** |
+| 41 | The app made your own: accent colour, corners, text size, picture size, opening place and what is on the bottom bar | **Done** |
+| 42 | Should I buy this, a wash timer, the week planned against the forecast, repairs, a year in review, and an app icon | **Done** |
+| 43 | Today, clothes worn more than once before a wash, missed days, several garments edited at once, saved filters, and a word before the clean clothes run out | **Done** |

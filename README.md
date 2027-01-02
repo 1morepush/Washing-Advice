@@ -1,156 +1,136 @@
 # Washing Advice
 
-An AI wardrobe and laundry assistant. Photograph your clothes to build a digital wardrobe, scan their care labels once, and get exact wash loads translated to *your* machine's programmes — with the reasoning behind every choice.
+Photograph your clothes and their care labels, and the app tells you which loads to run and which program to choose on your own washing machine, with the reason for each choice.
 
-> Instead of "wash cold", it says: **Delicates, 30°C, 800 rpm, extra rinse on** — and tells you it chose 30°C because your new red tee bleeds.
+> Instead of "wash cold", it says: **Delicates, 30°C, 800 rpm, extra rinse on**, and tells you it chose 30°C because your new red tee bleeds.
 
-**[Try the live interactive demo](https://1morepush.github.io/Washing-Advice/demo/)** — seeded sample wardrobe, runs completely in memory, resets on reload, no account or backend required, and isolated from the real web app on the same origin.
+**[Open the demo](https://1morepush.github.io/Washing-Advice/demo/)**. It runs in your browser with a sample wardrobe. There is nothing to install or sign up for, nothing you do in it is sent anywhere, and reloading the page starts it over. Scans and AI answers in the demo are prepared; the sorting, care rules and stain checks are the real code.
 
-## The rule everything is built around
+It also keeps track of what is in the wash, suggests outfits for the weather, plans the week, and prices clothes you want to sell. [docs/FEATURES.md](docs/FEATURES.md) covers all of it.
 
-**No laundry decision is ever made by a language model.** Ruining a wool sweater has no undo, so the AI layer is strictly confined to *perception* (turning pixels into facts with confidence and source). Every judgement about sorting, temperature, spin, drying, stain safety, and pricing is made by deterministic, offline, exhaustively tested pure-Dart code in [`packages/wardrobe_core`](packages/wardrobe_core).
-
-## Screenshots
-
-| Wardrobe | Laundry stages | Loads to run | Stain safety vetting |
+| Wardrobe | Loads to run | Treat a stain | What a label changed |
 |---|---|---|---|
-| ![Wardrobe](app/docs/screenshots/wardrobe-light.png) | ![Laundry stages](app/docs/screenshots/laundry-piles.png) | ![Laundry plan](app/docs/screenshots/laundry-plan.png) | ![Stain advice](app/docs/screenshots/stain-advice.png) |
+| ![Wardrobe](app/docs/screenshots/wardrobe-light.png) | ![Loads to run, each with its program and reasons](app/docs/screenshots/laundry-plan.png) | ![Stain treatment with a bleach soak refused](app/docs/screenshots/stain-advice.png) | ![Care label review](app/docs/screenshots/care-label-review.png) |
 
-| Care label review | Outfits | Sell & price evidence | Wear calendar |
-|---|---|---|---|
-| ![Care label review](app/docs/screenshots/care-label-review.png) | ![Outfits](app/docs/screenshots/outfits.png) | ![Sell](app/docs/screenshots/sell.png) | ![Calendar](app/docs/screenshots/calendar.png) |
+These are captures of the app running on the demo's sample wardrobe. There are [more in the feature guide](docs/FEATURES.md#screenshots).
 
-Captured from real web builds of [`app/lib/main_demo.dart`](app/lib/main_demo.dart) via `app/tool/screenshots.mjs`. See all 32 screenshots and feature details in [docs/FEATURES.md](docs/FEATURES.md).
+## How it is built
 
-## 60-second quickstart
-
-Everything runs locally with **no API key and no account** (the backend defaults to a deterministic fake provider).
-
-**1. Open the hosted demo** — [1morepush.github.io/Washing-Advice/demo/](https://1morepush.github.io/Washing-Advice/demo/)
-
-**2. Run locally with one command** (checks prerequisites without silently installing system software):
-
-```powershell
-# Windows (PowerShell) — run the demo (add -Mode full for server + app)
-.\scripts\setup.ps1
-```
-
-```sh
-# macOS / Linux (sh) — run the demo (pass "full" for server + app)
-./scripts/setup.sh
-```
-
-**3. Self-host the backend with Docker Compose** (non-root container with a persistent `sync_data` volume):
-
-```sh
-cp server/.env.example server/.env   # optional; fake provider works with no keys
-docker compose up --build            # http://localhost:8000/v1/health
-```
-
-**4. Run the pure-Dart domain core** (no Flutter or emulator required):
-
-```sh
-cd packages/wardrobe_core
-dart pub get && dart test
-dart run example/sort_demo.dart
-```
-
-More options (Render Blueprint, backups, version rollbacks, live Tavily prices, CORS) are in [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
-
-## Architecture
+A shrunken wool jumper cannot be undone, so **no laundry decision is made by a language model**. The AI turns photographs into facts, each with a confidence and a source. What to do about those facts is decided by ordinary code that gives the same answer every time, works offline, and can say why.
 
 ```mermaid
 flowchart LR
-    subgraph Client["Flutter client (app/) — Mobile, Web, Windows"]
-        UI["Screens & Riverpod state"]
-        Core["packages/wardrobe_core\n(Pure Dart: care rules, sorter,\nstain vetting, sync merge, pricing)"]
-        LocalDB["Local storage\nSQLite / Drift (IndexedDB or OPFS on web)\n+ isolated in-memory demo"]
-        ONNX["On-device cutout\n(u2netp via ONNX Runtime Web)"]
-        UI --> Core
-        UI --> LocalDB
-        UI --> ONNX
+    subgraph App["app/ (Flutter: web, phone, desktop)"]
+        UI["Screens"]
+        DB["Local database<br/>SQLite, or browser storage"]
     end
-
-    subgraph Server["FastAPI server (server/)"]
-        API["REST + SSE endpoints\n(/v1/scan, /v1/care, /v1/sell, /v1/sync)"]
-        Pipe["Cost-ordered pipeline\n(knowledge cache → u2netp → LLM)"]
-        SyncDB["SQLite sync relay\n(SYNC_DB_PATH, opaque JSON)"]
-        API --> Pipe
-        API --> SyncDB
+    Core["packages/wardrobe_core (plain Dart)<br/>care rules, sorting, stain checks,<br/>outfits, prices, sync merging"]
+    subgraph Server["server/ (FastAPI)"]
+        Vision["Reads photos and labels<br/>cache, then model"]
+        Relay["Sync relay<br/>stores records, merges nothing"]
     end
-
-    ExtWeather["Open-Meteo\n(optional city weather)"]
-    ExtAI["Gemini API\n(optional, VISION_PROVIDER=gemini)"]
-    ExtSearch["Tavily Search\n(optional, TAVILY_API_KEY)"]
-
-    UI -- "HTTPS / localhost" --> API
-    UI -. "city query & coords only" .-> ExtWeather
-    Pipe -. "if configured" .-> ExtAI
-    Pipe -. "if configured" .-> ExtSearch
+    UI --> Core
+    UI --> DB
+    UI -- "photos" --> Vision
+    UI -- "optional sync" --> Relay
+    Vision -. "only with a key" .-> AI["Gemini, Tavily"]
+    UI -. "only if turned on" .-> Weather["Open-Meteo"]
 ```
 
-```text
-packages/wardrobe_core/   Pure Dart domain core — every laundry decision
-server/                   FastAPI perception layer & optional sync relay
-app/                      Flutter presentation layer (phone, web, desktop)
-contracts/                Wire-format fixtures replayed by server tests
-scripts/                  One-command setup scripts (PowerShell and sh)
-docs/                     Architecture, ADRs, features, self-hosting, privacy
+- **`wardrobe_core` knows nothing about Flutter, HTTP or SQL.** It has no dependencies, and everything else depends on it.
+- **The server knows nothing about laundry.** It identifies garments, reads labels and cuts out backgrounds. It never says how to wash anything.
+- **The app shows what the core decides.** The camera, database and server all sit behind interfaces, which is how the demo can be the real app with those parts swapped out.
+
+Some decisions worth asking about:
+
+- **Model suggestions are checked before you see them.** A model may propose bleach for a stain on wool. The core refuses that step and shows why. The [stain screen in the demo](https://1morepush.github.io/Washing-Advice/demo/#/item/demo-jumper/stain) does exactly this.
+- **Care is stored as limits, not text.** "Cold" and "cold wash" cannot be compared; 30 and 40 can. Rules can only tighten a limit, so the order they run in does not matter. A scanned label overrides the general rule for its fiber. ([ADR 2](docs/adr/0002-normalised-care-model.md), [3](docs/adr/0003-typed-rule-table.md), [4](docs/adr/0004-label-overrides-rules.md))
+- **History is a log of events.** Wears and washes are added to it, and undoing one adds an event too. Counts are worked out from the log, so two devices that each recorded a wash merge without losing either. ([ADR 5](docs/adr/0005-events-as-source-of-truth.md))
+- **The cheapest way to an answer goes first.** A photo seen before is answered from a cache before a paid model is asked. ([ADR 7](docs/adr/0007-cost-ordered-vision-pipeline.md))
+- **Prices come from a search that can be cited**, not from a model's memory, and the core does the arithmetic. ([ADR 9](docs/adr/0009-selling-on-depop.md))
+- **Old versions keep working.** The last five web releases stay published so a bad one can be backed out of, and the server's tests replay what each of those versions sends. ([contracts/compat](contracts/compat/README.md))
+- **The demo cannot reach the real app's data**, although both are on one web address and share browser storage. A browser test runs both and compares everything stored. ([How](docs/SELF_HOSTING.md#the-public-demo))
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full design, and [docs/adr/](docs/adr/) the reasoning behind each decision.
+
+## Run it
+
+You need [Flutter](https://docs.flutter.dev/get-started/install). The server also needs [uv](https://docs.astral.sh/uv/getting-started/installation/). No API key or account is needed: without a key, scans return made-up answers.
+
+```powershell
+# Windows
+.\scripts\setup.ps1              # the demo
+.\scripts\setup.ps1 -Mode full   # the server and the real app
 ```
-
-## Engineering highlights
-
-- **Strict domain isolation** — `packages/wardrobe_core` has zero Flutter, HTTP, or SQL dependencies and runs under plain `dart test`.
-- **Append-only event log as source of truth** — wears, washes, condition reports, and undo retractions (`LifecycleChanged.retracts`) drive counters, cost per wear, the calendar, co-wear graphs, and occasion learning ([ADR 0005](docs/adr/0005-events-as-source-of-truth.md)).
-- **Deterministic safety vetting** — AI-proposed stain treatments and outfit suggestions are vetted against real wardrobe facts and care rules before reaching the user (e.g. blocking chlorine bleach on wool regardless of source).
-- **Cost-ordered perception pipeline** — image-hash knowledge cache and bundled `u2netp` cutouts (with browser ONNX Runtime Web execution) sit ahead of Gemini calls ([ADR 0007](docs/adr/0007-cost-ordered-vision-pipeline.md), [ADR 0010](docs/adr/0010-small-learned-cutout-model.md)).
-- **Wire compatibility across releases** — `contracts/compat/` records what recent app versions send and expect; `server/tests/test_compat.py` replays them so server changes stay additive across the supported window ([`contracts/compat/README.md`](contracts/compat/README.md)).
-- **Versioned web deploys & isolated demo** — `app/tool/web_site.dart` keeps the last five web releases under `/v/<version>/` for instant rollback and publishes an origin-isolated interactive demo at `/demo/` on every deploy and rollback.
-- **Cross-language sync integration test** — `app/test/sync_e2e_test.dart` starts the real FastAPI server and drives two independent Dart clients through merge, tombstone deletion, and cursor edge cases.
-
-## Desktop app and sync
-
-- **Desktop app** — The same Flutter app and pure-Dart domain core support Windows desktop alongside mobile and web, sharing local SQLite storage and backup/restore workflows. Details, build setup, and platform notes live in [docs/DESKTOP.md](docs/DESKTOP.md).
-- **Phone and desktop sync** — Sync is optional and off until configured. The FastAPI server acts as a stateless-logic relay holding opaque JSON records keyed by id (`SYNC_DB_PATH`), while reconciliation runs on-device using provenance rules, event-log union, and tombstones so deletions win cleanly. Configuration, security notes, and workflow details live in [docs/SYNC.md](docs/SYNC.md).
-
-## Testing
-
-CI (`.github/workflows/ci.yml`) runs formatting, strict static analysis (`--fatal-infos --fatal-warnings`, `ruff`, `mypy --strict`), tests across all three packages, cross-language sync E2E, and a Docker build + `/v1/health` check:
 
 ```sh
-cd packages/wardrobe_core && dart format . && dart analyze --fatal-infos --fatal-warnings && dart test
-cd app                    && dart format . && flutter analyze --fatal-infos --fatal-warnings && flutter test --exclude-tags e2e
-cd app                    && flutter test test/sync_e2e_test.dart      # requires uv
-cd server                 && uv run ruff format --check app tests && uv run ruff check app tests && uv run mypy app && uv run pytest
+# macOS or Linux
+./scripts/setup.sh               # the demo
+./scripts/setup.sh full          # the server and the real app
 ```
 
-The web rollback/pin redirect and demo isolation assembly are also covered by `app/test/tool/web_site_test.dart` and `app/tool/web_site_browser_test.mjs`.
+The scripts install the project's packages and nothing else. If Windows refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`.
 
-## Status and honest limitations
+To run only the server, in Docker:
 
-Current release: **`0.49.0 — Worn In`** (changelog in `app/lib/features/settings/patch_notes.dart`). This is a working repository, not a store-published product. A few key limitations up front:
+```sh
+docker compose up --build        # http://localhost:8000/v1/health
+```
 
-- **No physical-device camera run yet** — capture and refusal paths are tested, but real camera hardware has not been exercised in CI.
-- **Free-tier AI terms** — running with `VISION_PROVIDER=fake` sends nothing off-machine; Gemini's free tier allows Google to use submitted content to improve its products.
-- **Machine profiles are unverified** — seeded brand archetypes and AI-identified models should be checked against your dial on first use.
-- **Manual sync & capability token** — sync runs on demand via a bearer capability token (no account signup/recovery/revocation) and requires TLS outside private networks.
-- **Small cutout model limits** — `u2netp` struggles with thin straps, lace, and white-on-white; a hand mask editor backs it up.
+Keys for real scanning, hosting, backups and going back a version are in [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). Syncing a phone and a computer is in [docs/SYNC.md](docs/SYNC.md), and the Windows app in [docs/DESKTOP.md](docs/DESKTOP.md).
 
-See the full, candid list in [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md#what-it-does-not-do-yet).
+## Tests
+
+```sh
+# The core: plain Dart, no Flutter needed
+cd packages/wardrobe_core
+dart pub get
+dart analyze --fatal-infos --fatal-warnings
+dart test
+dart run example/sort_demo.dart      # prints a worked laundry plan
+```
+
+```sh
+# The app. The sync test starts the real server, so it needs uv.
+cd app
+flutter pub get
+flutter analyze --fatal-infos --fatal-warnings
+flutter test
+```
+
+```sh
+# The server
+cd server
+uv sync --group dev
+uv run ruff check app tests
+uv run mypy app
+uv run pytest
+```
+
+[CI](.github/workflows/ci.yml) runs all of this on every pull request, along with the formatters, a Docker build and the demo isolation test.
+
+## Limits
+
+- It has never been run on a physical phone as an installed app. On a phone it is used as a web page saved to the home screen.
+- Machine programs come from typical models of each brand, or from a model's knowledge of yours. Check them against the dial.
+- On Gemini's free tier, Google may use the photos you send to improve its products. Without a key, nothing is sent.
+- Sync has no accounts. Whoever holds the sync token can read that wardrobe.
+- The background remover is small, and struggles with thin straps, lace and white on white. Cutouts can be fixed by hand.
+
+[The full list](docs/DATA_AND_PRIVACY.md#what-it-does-not-do-yet) is longer. The [security review](docs/SECURITY_REVIEW.md) covers what was checked and what was found.
 
 ## Documentation
 
-| Doc | Contents |
+| | |
 |---|---|
-| [docs/FEATURES.md](docs/FEATURES.md) | Full feature guide and complete screenshot gallery |
-| [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) | Setup scripts, Docker Compose, Render deploy, backups, rollbacks, sync setup |
-| [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md) | Local storage, what leaves the device, Gemini/Tavily terms, full limitations |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design and boundaries |
-| [docs/DESKTOP.md](docs/DESKTOP.md) | Desktop app notes and setup |
-| [docs/SYNC.md](docs/SYNC.md) | Phone and desktop sync design and setup |
-| [docs/adr/](docs/adr/) | Architecture decision records (ADRs) |
-| [contracts/compat/README.md](contracts/compat/README.md) | Wire-format compatibility fixtures |
+| [Features](docs/FEATURES.md) | What the app does, screen by screen |
+| [Running it yourself](docs/SELF_HOSTING.md) | Setup, hosting, backups, going back a version |
+| [Sync](docs/SYNC.md) | Keeping a phone and a computer level |
+| [Desktop](docs/DESKTOP.md) | The Windows app |
+| [Data and privacy](docs/DATA_AND_PRIVACY.md) | Where data lives, what leaves the device, known limits |
+| [Security review](docs/SECURITY_REVIEW.md) | What was checked and what was found |
+| [Architecture](docs/ARCHITECTURE.md) and [decision records](docs/adr/) | The design and the reasons for it |
 
-## Licence
+## License
 
-Not yet chosen. The bundled Nunito font is [SIL OFL 1.1](https://scripts.sil.org/OFL); see [`app/assets/fonts/README.md`](app/assets/fonts/README.md). The bundled cutout model `u2netp` (U²-Net) is [Apache-2.0](http://www.apache.org/licenses/LICENSE-2.0); its source and checksum are in [`server/app/services/images/models/NOTICE.md`](server/app/services/images/models/NOTICE.md).
+Not chosen yet. The bundled Nunito font is under the [SIL OFL 1.1](https://scripts.sil.org/OFL) ([details](app/assets/fonts/README.md)). The bundled cutout model, `u2netp`, is under [Apache 2.0](http://www.apache.org/licenses/LICENSE-2.0) ([source and checksum](server/app/services/images/models/NOTICE.md)).

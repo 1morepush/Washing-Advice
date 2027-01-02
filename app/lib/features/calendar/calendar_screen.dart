@@ -23,6 +23,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
@@ -59,22 +60,30 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         ],
       ),
-      body: calendar.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => StatusMessage.failure(
-          title: 'Could not load your calendar',
-          error: error,
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: calendar.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not load your calendar',
+            error: error,
+          ),
+          data: (data) => data.isEmpty
+              ? const _NothingLoggedYet(key: ValueKey('empty'))
+              : _Month(
+                  key: const ValueKey('data'),
+                  calendar: data,
+                  today: today,
+                  year: shown.year,
+                  month: shown.month,
+                  onMove: (year, month) =>
+                      setState(() => _shown = (year: year, month: month)),
+                ),
         ),
-        data: (data) => data.isEmpty
-            ? const _NothingLoggedYet()
-            : _Month(
-                calendar: data,
-                today: today,
-                year: shown.year,
-                month: shown.month,
-                onMove: (year, month) =>
-                    setState(() => _shown = (year: year, month: month)),
-              ),
       ),
     );
   }
@@ -90,6 +99,7 @@ class _Month extends StatelessWidget {
     required this.year,
     required this.month,
     required this.onMove,
+    super.key,
   });
 
   final WearCalendar calendar;
@@ -115,7 +125,7 @@ class _Month extends StatelessWidget {
     final summary = calendar.summaryFor(year, month);
     final days = {for (final d in calendar.inMonth(year, month)) d.date: d};
 
-    return ListView(
+    return ReadableList(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         _MonthBar(
@@ -124,11 +134,19 @@ class _Month extends StatelessWidget {
           onNext: here < last ? () => step(1) : null,
         ),
         const SizedBox(height: 8),
-        _Summary(summary: summary, month: month),
-        const SizedBox(height: 16),
-        const _WeekdayRow(),
-        const SizedBox(height: 4),
-        _Grid(year: year, month: month, today: today, days: days),
+        Arrive(
+          trigger: (year, month),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Summary(summary: summary, month: month),
+              const SizedBox(height: 16),
+              const _WeekdayRow(),
+              const SizedBox(height: 4),
+              _Grid(year: year, month: month, today: today, days: days),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -360,7 +378,7 @@ class _DayCell extends StatelessWidget {
   }
 
   static double _numberHeight(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(12) + 10;
+      MediaQuery.textScalerOf(context).scale(13) * 1.45 + 6;
 }
 
 class _Number extends StatelessWidget {
@@ -481,7 +499,7 @@ class _More extends StatelessWidget {
 
 /// A wardrobe with no wears on record: what the calendar is, and how it fills.
 class _NothingLoggedYet extends StatelessWidget {
-  const _NothingLoggedYet();
+  const _NothingLoggedYet({super.key});
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(

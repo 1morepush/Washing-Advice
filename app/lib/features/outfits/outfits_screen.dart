@@ -18,6 +18,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../widgets/rinse_kit.dart';
 import 'outfit_controller.dart';
 import 'outfit_pieces.dart';
 import 'outfit_source.dart';
@@ -98,12 +99,13 @@ class OutfitsScreen extends ConsumerWidget {
                         refreshWeather(ref);
                         await ref.read(forecastProvider.future);
                       },
-                      child: ListView(
+                      child: ReadableList(
                         // Always scrollable so the gesture works on a short list.
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                         children: [
                           WeatherStrip(reasons: shared),
+                          const SizedBox(height: 8),
                           const SourceHeader(OutfitSource.wardrobe),
                           ...suggestions.when(
                             loading: () => const [
@@ -197,24 +199,44 @@ class _OccasionBar extends StatelessWidget {
   final ValueChanged<Occasion> onChanged;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 56,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      children: [
-        for (final occasion in Occasion.values)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Center(
-              child: ChoiceChip(
-                label: Text(occasion.label),
-                selected: occasion == selected,
-                onSelected: (_) => onChanged(occasion),
-              ),
-            ),
+  Widget build(BuildContext context) => _ChipRow(
+    minHeight: 56,
+    children: [
+      for (final occasion in Occasion.values)
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(occasion.label),
+            selected: occasion == selected,
+            onSelected: (_) => onChanged(occasion),
           ),
-      ],
+        ),
+    ],
+  );
+}
+
+/// One line of chips that scrolls sideways when it must. At least [minHeight]
+/// tall, and taller when the text is: a fixed height cut large letters off.
+class _ChipRow extends StatelessWidget {
+  const _ChipRow({required this.minHeight, required this.children});
+
+  final double minHeight;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ReadableBody(
+    child: SizedBox(
+      width: double.infinity,
+      child: FadedEdges(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Row(children: children),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -353,53 +375,46 @@ class _Options extends ConsumerWidget {
       season == Season.allSeason ? 'Any season' : season.label;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SizedBox(
-    height: 48,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      children: [
-        for (final control in [
-          MenuAnchor(
-            menuChildren: [
-              for (final season in Season.values)
-                MenuItemButton(
-                  onPressed: () => onChanged(_copy(request, season: season)),
-                  child: Text(_name(season)),
-                ),
-            ],
-            builder: (context, menu, _) => ActionChip(
-              tooltip: 'Choose a season',
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_name(request.season)),
-                  const Icon(Icons.arrow_drop_down, size: 20),
-                ],
+  Widget build(BuildContext context, WidgetRef ref) => _ChipRow(
+    minHeight: 48,
+    children: [
+      for (final control in [
+        MenuAnchor(
+          menuChildren: [
+            for (final season in Season.values)
+              MenuItemButton(
+                onPressed: () => onChanged(_copy(request, season: season)),
+                child: Text(_name(season)),
               ),
-              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          ],
+          builder: (context, menu, _) => ActionChip(
+            tooltip: 'Choose a season',
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_name(request.season)),
+                const Icon(Icons.arrow_drop_down, size: 20),
+              ],
             ),
+            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
           ),
+        ),
+        FilterChip(
+          label: const Text('With a layer'),
+          selected: request.includeOuterwear,
+          onSelected: (on) => onChanged(_copy(request, includeOuterwear: on)),
+        ),
+        // Only when there is weather to ignore.
+        if (ref.watch(weatherViewProvider) is WeatherReady)
           FilterChip(
-            label: const Text('With a layer'),
-            selected: request.includeOuterwear,
-            onSelected: (on) => onChanged(_copy(request, includeOuterwear: on)),
+            label: const Text('Ignore the weather'),
+            selected: ref.watch(ignoreWeatherProvider),
+            onSelected: (on) =>
+                ref.read(ignoreWeatherProvider.notifier).state = on,
           ),
-          // Only when there is weather to ignore.
-          if (ref.watch(weatherViewProvider) is WeatherReady)
-            FilterChip(
-              label: const Text('Ignore the weather'),
-              selected: ref.watch(ignoreWeatherProvider),
-              onSelected: (on) =>
-                  ref.read(ignoreWeatherProvider.notifier).state = on,
-            ),
-        ])
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Center(child: control),
-          ),
-      ],
-    ),
+      ])
+        Padding(padding: const EdgeInsets.only(right: 8), child: control),
+    ],
   );
 }
 

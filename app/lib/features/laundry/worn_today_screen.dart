@@ -6,6 +6,8 @@
 /// targets, no search to type into, no per-garment screen to open.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +15,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/occasion_picker.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
@@ -57,11 +60,13 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
     if (state.done case final WearOutcome done) {
       return Scaffold(
         appBar: AppBar(title: Text(wornTitle(state.day, today))),
-        body: WornDone(
-          outcome: done,
-          day: state.day,
-          today: today,
-          onUndo: controller.undo,
+        body: Reveal(
+          child: WornDone(
+            outcome: done,
+            day: state.day,
+            today: today,
+            onUndo: controller.undo,
+          ),
         ),
       );
     }
@@ -72,6 +77,7 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(wornTitle(state.day, today))),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _DayRow(
             day: state.day,
@@ -103,60 +109,92 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
             ),
           ),
           Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 130,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.8,
-              ),
-              itemCount: tiles.length,
-              itemBuilder: (context, index) {
-                final (candidate, copies) = tiles[index];
-                return _Candidate(
-                  candidate: candidate,
-                  copies: copies,
-                  chosen: state.selected.contains(candidate.item.id),
-                  onTap: () => controller.toggle(candidate.item.id),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const pad = 16.0;
+                const gap = 12.0;
+                const maxExtent = 130.0;
+                final inner = math.max(0.0, constraints.maxWidth - 2 * pad);
+                final columns = math.max(1, (inner / (maxExtent + gap)).ceil());
+                final tile = (inner - gap * (columns - 1)) / columns;
+                final scaler = MediaQuery.textScalerOf(context);
+                // Square tile + one line of name + one optional reason line,
+                // measured at the active text scale so 200% text never clips.
+                final caption =
+                    6 + scaler.scale(13) * 1.45 + scaler.scale(12) * 1.45 + 2;
+                return GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(pad, 0, pad, 16),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: gap,
+                    mainAxisExtent: tile + caption,
+                  ),
+                  itemCount: tiles.length,
+                  itemBuilder: (context, index) {
+                    final (candidate, copies) = tiles[index];
+                    return _Candidate(
+                      candidate: candidate,
+                      copies: copies,
+                      chosen: state.selected.contains(candidate.item.id),
+                      onTap: () => controller.toggle(candidate.item.id),
+                    );
+                  },
                 );
               },
             ),
           ),
-          // Only once something is picked. Before that it is a question about
-          // nothing, standing between somebody tired and their clothes.
-          if (chosen > 0) ...[
-            _Places(state: state, onChange: controller.changePlace),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: OccasionPicker(
-                selected: state.occasion,
-                onChanged: controller.setOccasion,
+          // Opaque footer with a top hairline so garment tiles don't bleed
+          // behind the rounded pill button corners as the grid scrolls.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              border: Border(
+                top: BorderSide(color: theme.colorScheme.outlineVariant),
               ),
             ),
-          ],
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: chosen == 0 || state.saving
-                      ? null
-                      : controller.commit,
-                  icon: const Icon(Icons.checkroom_outlined),
-                  // Says how many go in the basket, because that half is no
-                  // longer all of them.
-                  label: Text(
-                    chosen == 0
-                        ? 'Pick what you wore'
-                        : logLabel(
-                            chosen,
-                            state.picked.where(state.goesToBasket).length,
-                          ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Only once something is picked. Before that it is a
+                  // question about nothing, standing between somebody tired and
+                  // their clothes.
+                  if (chosen > 0) ...[
+                    _Places(state: state, onChange: controller.changePlace),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: OccasionPicker(
+                        selected: state.occasion,
+                        onChanged: controller.setOccasion,
+                      ),
+                    ),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: chosen == 0 || state.saving
+                            ? null
+                            : controller.commit,
+                        icon: const Icon(Icons.checkroom_outlined),
+                        // Says how many go in the basket, because that half is
+                        // no longer all of them.
+                        label: Text(
+                          chosen == 0
+                              ? 'Pick what you wore'
+                              : logLabel(
+                                  chosen,
+                                  state.picked.where(state.goesToBasket).length,
+                                ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -209,36 +247,38 @@ class _DayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final yesterday = today.plusDays(-1);
     final other = day != today && day != yesterday;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Row(
-        children: [
-          for (final (label, date) in [
-            ('Today', today),
-            ('Yesterday', yesterday),
-          ]) ...[
+    return FadedEdges(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Row(
+          children: [
+            for (final (label, date) in [
+              ('Today', today),
+              ('Yesterday', yesterday),
+            ]) ...[
+              ChoiceChip(
+                label: Text(label),
+                selected: day == date,
+                onSelected: (_) => onChanged(date),
+              ),
+              const SizedBox(width: 8),
+            ],
             ChoiceChip(
-              label: Text(label),
-              selected: day == date,
-              onSelected: (_) => onChanged(date),
+              label: Text(other ? dayTitle(day, relativeTo: today) : 'Earlier'),
+              selected: other,
+              onSelected: (_) => _pick(context),
             ),
             const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.camera_alt_outlined, size: 18),
+              // Short, so that all four fit beside each other on a phone.
+              label: const Text('Photo'),
+              tooltip: 'From a photo',
+              onPressed: onPhoto,
+            ),
           ],
-          ChoiceChip(
-            label: Text(other ? dayTitle(day, relativeTo: today) : 'Earlier'),
-            selected: other,
-            onSelected: (_) => _pick(context),
-          ),
-          const SizedBox(width: 8),
-          ActionChip(
-            avatar: const Icon(Icons.camera_alt_outlined, size: 18),
-            // Short, so that all four fit beside each other on a phone.
-            label: const Text('Photo'),
-            tooltip: 'From a photo',
-            onPressed: onPhoto,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -275,26 +315,28 @@ class _Places extends StatelessWidget {
             ),
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final item in state.picked)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(
-                      '${item.displayName} · '
-                      '${_place(item, basket: state.goesToBasket(item))}',
+        FadedEdges(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                for (final item in state.picked)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(
+                        '${item.displayName} · '
+                        '${_place(item, basket: state.goesToBasket(item))}',
+                      ),
+                      selected: state.goesToBasket(item),
+                      onSelected: item.lifecycle == LifecycleState.active
+                          ? (_) => onChange(item.id)
+                          : null,
                     ),
-                    selected: state.goesToBasket(item),
-                    onSelected: item.lifecycle == LifecycleState.active
-                        ? (_) => onChange(item.id)
-                        : null,
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -411,86 +453,91 @@ class _Candidate extends StatelessWidget {
     return Semantics(
       button: true,
       selected: chosen,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: rinse.tileBorderRadius,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The picked state is the accent ring round the well plus a tick,
-            // not a coloured card: soft and quiet until it matters.
-            Expanded(
-              child: GarmentWell(
-                selected: chosen,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: rinse.tileBorderRadius,
-                        child: EnlargeOnTap(
-                          item: item,
-                          onLongPress: true,
-                          child: ItemThumbnail(item: item, size: 120),
-                        ),
-                      ),
-                    ),
-                    if (chosen)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: theme.colorScheme.primary,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: Icon(
-                              Icons.check,
-                              size: 14,
-                              color: theme.colorScheme.onPrimary,
+      child: Pressable(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: rinse.tileBorderRadius,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The picked state is the accent ring round the well plus a tick,
+              // not a coloured card: soft and quiet until it matters.
+              Expanded(
+                child: GarmentWell(
+                  selected: chosen,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: rinse.tileBorderRadius,
+                          child: EnlargeOnTap(
+                            item: item,
+                            onLongPress: true,
+                            child: ItemThumbnail(
+                              item: item,
+                              size: double.infinity,
                             ),
                           ),
                         ),
                       ),
-                  ],
+                      if (chosen)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: theme.colorScheme.primary,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Icon(
+                                Icons.check,
+                                size: 14,
+                                color: theme.colorScheme.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              item.displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-            // Only on the garments the co-wear graph lifted. A reason shown on
-            // every tile would be noise; shown on the ones that just moved, it
-            // is the difference between a helpful reorder and a list that
-            // shuffles itself for no visible cause.
-            if (copies > 1 && !candidate.wornWithPicked)
+              const SizedBox(height: 6),
               Text(
-                '$copies the same',
+                item.displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            if (candidate.wornWithPicked)
-              Text(
-                'usually worn together',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: context.rinse.textAccent,
+                style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
-          ],
+              // Only on the garments the co-wear graph lifted. A reason shown on
+              // every tile would be noise; shown on the ones that just moved, it
+              // is the difference between a helpful reorder and a list that
+              // shuffles itself for no visible cause.
+              if (copies > 1 && !candidate.wornWithPicked)
+                Text(
+                  '$copies the same',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              if (candidate.wornWithPicked)
+                Text(
+                  'usually worn together',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: context.rinse.textAccent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

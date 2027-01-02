@@ -14,7 +14,9 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/photo_viewer.dart';
+import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 
 class PackingScreen extends ConsumerWidget {
@@ -33,27 +35,36 @@ class PackingScreen extends ConsumerWidget {
         leading: backLeading(context, '/more'),
         title: const Text('Packing'),
       ),
-      body: list.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => StatusMessage.failure(
-          title: 'Could not work out what to pack',
-          error: error,
-        ),
-        data: (plan) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            _TripForm(trip: trip, onChanged: update),
-            const SizedBox(height: 16),
-            if (plan.notes.isNotEmpty) ...[
-              _Notes(notes: plan.notes),
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: list.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not work out what to pack',
+            error: error,
+          ),
+          data: (plan) => ReadableList(
+            key: const ValueKey('data'),
+
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              _TripForm(trip: trip, onChanged: update),
               const SizedBox(height: 16),
+              if (plan.notes.isNotEmpty) ...[
+                _Notes(notes: plan.notes),
+                const SizedBox(height: 16),
+              ],
+              if (plan.gaps.isNotEmpty) ...[
+                _Gaps(gaps: plan.gaps),
+                const SizedBox(height: 16),
+              ],
+              _Bag(plan: plan),
             ],
-            if (plan.gaps.isNotEmpty) ...[
-              _Gaps(gaps: plan.gaps),
-              const SizedBox(height: 16),
-            ],
-            _Bag(plan: plan),
-          ],
+          ),
         ),
       ),
     );
@@ -226,11 +237,13 @@ class _Notes extends StatelessWidget {
                   color: theme.colorScheme.onSecondaryContainer,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'While you are away',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: theme.colorScheme.onSecondaryContainer,
+                Expanded(
+                  child: Text(
+                    'While you are away',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
                   ),
                 ),
               ],

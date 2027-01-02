@@ -118,6 +118,9 @@ void main() {
     // Only the latest observation of each type describes the present state;
     // the earlier ones stay for history.
     await report(WearType.pilling, WearSeverity.slight);
+    // Two reports in the same tick of the clock have no order between them,
+    // and a fast machine managed it about every other run.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     await report(WearType.pilling, WearSeverity.severe);
 
     final condition = (await item()).condition;

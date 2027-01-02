@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/notice.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
@@ -87,68 +89,79 @@ class RepairsScreen extends ConsumerWidget {
         leading: backLeading(context, '/more'),
         title: const Text('Repairs'),
       ),
-      body: ref
-          .watch(repairsProvider)
-          .when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => StatusMessage.failure(
-              title: 'Could not read your wardrobe',
-              error: error,
-            ),
-            data: (jobs) {
-              final listed = {for (final job in jobs) job.item.id};
-              final unexplained = [
-                for (final item in aside)
-                  if (!listed.contains(item.id)) item,
-              ];
-              if (jobs.isEmpty && unexplained.isEmpty) {
-                return const EmptyView(
-                  icon: Icons.handyman_outlined,
-                  title: 'Nothing to mend',
-                  message:
-                      'When a button comes off or a seam goes, open the '
-                      'garment, report the wear, and it is listed here with '
-                      'how to fix it.',
-                );
-              }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                children: [
-                  for (final job in jobs)
-                    Padding(
-                      key: ValueKey('${job.item.id.value}-${job.type.name}'),
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _Job(job: job),
-                    ),
-                  if (unexplained.isNotEmpty)
-                    GroupCard(
-                      title: 'Set aside to be mended',
-                      children: [
-                        for (final item in unexplained)
-                          ListTile(
-                            leading: ItemThumbnail(item: item, size: 48),
-                            title: Text(item.displayName),
-                            onTap: () => context.push('/item/${item.id.value}'),
-                            trailing: TextButton(
-                              onPressed: () => withUndo(
-                                context,
-                                ids: [item.id],
-                                action: () => ref
-                                    .read(laundryControllerProvider)
-                                    .move([item.id], LifecycleState.active),
-                                message: () =>
-                                    '${item.displayName} is back in your '
-                                    'wardrobe.',
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: ref
+            .watch(repairsProvider)
+            .when(
+              loading: () => const Center(
+                key: ValueKey('loading'),
+                child: CircularProgressIndicator(),
+              ),
+              error: (error, _) => StatusMessage.failure(
+                key: const ValueKey('error'),
+                title: 'Could not read your wardrobe',
+                error: error,
+              ),
+              data: (jobs) {
+                final listed = {for (final job in jobs) job.item.id};
+                final unexplained = [
+                  for (final item in aside)
+                    if (!listed.contains(item.id)) item,
+                ];
+                if (jobs.isEmpty && unexplained.isEmpty) {
+                  return const EmptyView(
+                    key: ValueKey('empty'),
+                    icon: Icons.handyman_outlined,
+                    title: 'Nothing to mend',
+                    message:
+                        'When a button comes off or a seam goes, open the '
+                        'garment, report the wear, and it is listed here with '
+                        'how to fix it.',
+                  );
+                }
+                return ReadableList(
+                  key: const ValueKey('data'),
+
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    for (final job in jobs)
+                      Padding(
+                        key: ValueKey('${job.item.id.value}-${job.type.name}'),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _Job(job: job),
+                      ),
+                    if (unexplained.isNotEmpty)
+                      GroupCard(
+                        title: 'Set aside to be mended',
+                        children: [
+                          for (final item in unexplained)
+                            ListTile(
+                              leading: ItemThumbnail(item: item, size: 48),
+                              title: Text(item.displayName),
+                              onTap: () =>
+                                  context.push('/item/${item.id.value}'),
+                              trailing: TextButton(
+                                onPressed: () => withUndo(
+                                  context,
+                                  ids: [item.id],
+                                  action: () => ref
+                                      .read(laundryControllerProvider)
+                                      .move([item.id], LifecycleState.active),
+                                  message: () =>
+                                      '${item.displayName} is back in your '
+                                      'wardrobe.',
+                                ),
+                                child: const Text('Mended'),
                               ),
-                              child: const Text('Mended'),
                             ),
-                          ),
-                      ],
-                    ),
-                ],
-              );
-            },
-          ),
+                        ],
+                      ),
+                  ],
+                );
+              },
+            ),
+      ),
     );
   }
 }
@@ -205,6 +218,7 @@ class _JobState extends ConsumerState<_Job> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
+            borderRadius: context.rinse.tileBorderRadius,
             onTap: () => context.push('/item/${item.id.value}'),
             child: Row(
               children: [
@@ -259,27 +273,30 @@ class _JobState extends ConsumerState<_Job> {
                   'first.',
               color: theme.colorScheme.onSurfaceVariant,
             ),
-          if (_open) ...[
-            const SizedBox(height: 8),
-            InsetPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'You need: ${job.guide.needs}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+          SmoothExpand(
+            expanded: _open,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: InsetPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'You need: ${job.guide.needs}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  for (final (index, step) in job.guide.steps.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('${index + 1}. $step'),
-                    ),
-                ],
+                    for (final (index, step) in job.guide.steps.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text('${index + 1}. $step'),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ],
+          ),
           const SizedBox(height: 8),
           Wrap(
             alignment: WrapAlignment.end,

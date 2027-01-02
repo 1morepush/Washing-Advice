@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/color_dot.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
@@ -63,59 +64,77 @@ class _YearScreenState extends ConsumerState<YearScreen> {
         leading: backLeading(context, '/more'),
         title: const Text('Year in review'),
       ),
-      body: years.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => StatusMessage.failure(
-          title: 'Could not look back over your year',
-          error: error,
-        ),
-        data: (years) {
-          if (years.isEmpty) {
-            return EmptyView(
-              icon: Icons.auto_awesome_outlined,
-              title: 'Nothing to look back on yet',
-              message:
-                  'Say what you wore, a few taps a day, and your year builds '
-                  'up here.',
-              action: FilledButton(
-                onPressed: () => context.go('/laundry/worn'),
-                child: const Text('What did you wear today?'),
-              ),
-            );
-          }
-          final year = years.contains(_chosen) ? _chosen! : years.first;
-          return ref
-              .watch(yearReviewProvider(year))
-              .when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => StatusMessage.failure(
-                  title: 'Could not look back over your year',
-                  error: error,
-                ),
-                data: (review) => ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  children: [
-                    if (years.length > 1)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Wrap(
-                          spacing: 8,
-                          children: [
-                            for (final option in years)
-                              ChoiceChip(
-                                label: Text('$option'),
-                                selected: option == year,
-                                onSelected: (_) =>
-                                    setState(() => _chosen = option),
-                              ),
-                          ],
-                        ),
-                      ),
-                    _Review(review: review),
-                  ],
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: years.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not look back over your year',
+            error: error,
+          ),
+          data: (years) {
+            if (years.isEmpty) {
+              return EmptyView(
+                key: const ValueKey('empty'),
+                icon: Icons.auto_awesome_outlined,
+                title: 'Nothing to look back on yet',
+                message:
+                    'Say what you wore, a few taps a day, and your year builds '
+                    'up here.',
+                action: FilledButton(
+                  onPressed: () => context.go('/laundry/worn'),
+                  child: const Text('What did you wear today?'),
                 ),
               );
-        },
+            }
+            final year = years.contains(_chosen) ? _chosen! : years.first;
+            return ref
+                .watch(yearReviewProvider(year))
+                .when(
+                  loading: () => const Center(
+                    key: ValueKey('year-loading'),
+                    child: CircularProgressIndicator(),
+                  ),
+                  error: (error, _) => StatusMessage.failure(
+                    key: const ValueKey('year-error'),
+                    title: 'Could not look back over your year',
+                    error: error,
+                  ),
+                  data: (review) => ReadableList(
+                    key: const ValueKey('data'),
+
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                    children: [
+                      if (years.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final option in years)
+                                ChoiceChip(
+                                  label: Text('$option'),
+                                  selected: option == year,
+                                  onSelected: (_) =>
+                                      setState(() => _chosen = option),
+                                ),
+                            ],
+                          ),
+                        ),
+                      Arrive(
+                        trigger: year,
+                        child: _Review(review: review),
+                      ),
+                    ],
+                  ),
+                );
+          },
+        ),
       ),
     );
   }

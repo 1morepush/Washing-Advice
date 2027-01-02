@@ -15,7 +15,12 @@
 ///  * [FitLabel] — a button label that shrinks to one line instead of wrapping.
 ///  * [IconBadge] — an icon on a soft round tint, for empty and status views.
 ///  * [RinseNavBar] — the bottom bar with its top hairline.
+///  * [FadedEdges] — fades the edge of a horizontal scroller that has more.
+///  * [ReadableList] — a scrolling screen whose cards stop widening on a desktop.
+///  * [ReadableBody] — the same cap for a block inside a list.
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -262,7 +267,7 @@ class StagePill extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? 6 : 10,
@@ -424,5 +429,168 @@ class FitLabel extends StatelessWidget {
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
     child: Text(text, maxLines: 1, softWrap: false),
+  );
+}
+
+/// Fades the edge of a horizontally scrolling row that has more beyond it, so
+/// it is plain that it scrolls. Nothing is faded on a side that is at its end.
+///
+/// Works both with an explicit [controller] and on a bare horizontal
+/// `SingleChildScrollView` / `ListView` via [ScrollNotification].
+class FadedEdges extends StatefulWidget {
+  const FadedEdges({required this.child, this.controller, super.key});
+
+  final ScrollController? controller;
+  final Widget child;
+
+  @override
+  State<FadedEdges> createState() => _FadedEdgesState();
+}
+
+class _FadedEdgesState extends State<FadedEdges> {
+  static const _fade = 20.0;
+
+  bool _before = false;
+  bool _more = false;
+
+  void _update(ScrollMetrics metrics) {
+    final nextBefore = metrics.pixels > 1;
+    final nextMore = metrics.pixels < metrics.maxScrollExtent - 1;
+    if (nextBefore != _before || nextMore != _more) {
+      setState(() {
+        _before = nextBefore;
+        _more = nextMore;
+      });
+    }
+  }
+
+  void _fromController() {
+    final c = widget.controller;
+    if (c != null && c.hasClients && c.position.hasContentDimensions) {
+      _update(c.position);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?.addListener(_fromController);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fromController());
+  }
+
+  @override
+  void didUpdateWidget(FadedEdges old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller?.removeListener(_fromController);
+      widget.controller?.addListener(_fromController);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fromController());
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_fromController);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final f = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+          ? (_fade / constraints.maxWidth).clamp(0.0, 0.2)
+          : 0.05;
+      return NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.metrics.axis == Axis.horizontal) {
+            _update(notification.metrics);
+          }
+          return false;
+        },
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) {
+            if (notification.metrics.axis == Axis.horizontal) {
+              _update(notification.metrics);
+            }
+            return false;
+          },
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) => LinearGradient(
+              colors: [
+                if (_before)
+                  const Color(0x00FFFFFF)
+                else
+                  const Color(0xFFFFFFFF),
+                const Color(0xFFFFFFFF),
+                const Color(0xFFFFFFFF),
+                if (_more) const Color(0x00FFFFFF) else const Color(0xFFFFFFFF),
+              ],
+              stops: [0, f, 1 - f, 1],
+            ).createShader(rect),
+            child: widget.child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The widest a column of cards or sentences is drawn. Past this a line is too
+/// long to read back from, and a row's button is nowhere near its words.
+const double readableWidth = 760;
+
+/// The same for a centred message (an empty list, a failure), whose lines start
+/// in a different place each time and so have to be shorter still.
+const double messageWidth = 480;
+
+/// What is left either side of [readableWidth] in a space [width] across, for a
+/// list that builds its rows as they are needed and so sets its own padding.
+EdgeInsets readableMargin(double width) =>
+    EdgeInsets.symmetric(horizontal: math.max(0, width - readableWidth) / 2);
+
+/// A `ListView` whose content stops at [readableWidth] and sits in the middle.
+///
+/// The list itself still fills the window, with the spare width taken up by its
+/// padding. Narrowing the list instead would leave margins where a mouse wheel
+/// does nothing, and put the scrollbar down the middle of a desktop window.
+class ReadableList extends StatelessWidget {
+  const ReadableList({
+    required this.children,
+    this.padding = EdgeInsets.zero,
+    this.physics,
+    super.key,
+  });
+
+  final List<Widget> children;
+  final EdgeInsets padding;
+  final ScrollPhysics? physics;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      return ListView(
+        physics: physics,
+        padding: padding + readableMargin(constraints.maxWidth),
+        children: children,
+      );
+    },
+  );
+}
+
+/// Caps and centres one block of a wider page, where the rest (a picture
+/// across the top, say) goes edge to edge. For a whole screen, [ReadableList].
+class ReadableBody extends StatelessWidget {
+  const ReadableBody({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: readableWidth),
+      child: child,
+    ),
   );
 }

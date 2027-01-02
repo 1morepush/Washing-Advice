@@ -6,6 +6,10 @@
 ///
 ///  * [Pressable] — a tile or card gives a little under the finger.
 ///  * [Arrive] — content that has just been swapped fades and slides in.
+///  * [Reveal] — newly shown content (a streamed step, a first-time card) eases
+///    in once without re-running on rebuilds.
+///  * [ContentSwitch] — loading-to-content and state swaps fade cleanly.
+///  * [SmoothExpand] — inline detail panels open and close smoothly.
 ///  * [GarmentHero] — a garment's picture travels from the wardrobe to its page.
 ///  * [BrowserBack] and [CalmCupertinoTransitions] — no second slide after the
 ///    browser has already played its own.
@@ -78,6 +82,135 @@ class _PressableState extends State<Pressable> {
         duration: quick,
         curve: Curves.easeOut,
         child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Fades and nudges [child] into place once when it first enters the tree.
+///
+/// For newly appearing rows or streamed steps — never use this on every tile
+/// in a long scrolling list, where offscreen items rebuild as they enter view.
+/// Instant under reduced motion, and does not replay on parent rebuilds.
+class Reveal extends StatefulWidget {
+  const Reveal({
+    required this.child,
+    this.from = const Offset(0, 0.04),
+    this.duration = arrival,
+    super.key,
+  });
+
+  final Offset from;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+  late final Animation<double> _eased = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _eased.drive(Tween(begin: 0.25, end: 1)),
+    child: SlideTransition(
+      position: _eased.drive(Tween(begin: widget.from, end: Offset.zero)),
+      child: widget.child,
+    ),
+  );
+}
+
+/// Cross-fades cleanly between loading, empty, error and loaded states.
+///
+/// Pass a distinct [Key] on each logical state (e.g. `ValueKey('loading')` vs
+/// `ValueKey('data')`). Input is never delayed, and under reduced motion the
+/// swap is immediate.
+class ContentSwitch extends StatelessWidget {
+  const ContentSwitch({
+    required this.child,
+    this.duration = arrival,
+    this.alignment = Alignment.topCenter,
+    super.key,
+  });
+
+  final Widget child;
+  final Duration duration;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = motion(context, duration);
+    return AnimatedSwitcher(
+      duration: active,
+      reverseDuration: motion(context, quick),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: alignment,
+        children: [...previousChildren, ?currentChild],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Opens and closes an inline detail panel smoothly, or jumps under reduced
+/// motion.
+class SmoothExpand extends StatelessWidget {
+  const SmoothExpand({required this.expanded, required this.child, super.key});
+
+  final bool expanded;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Skip AnimatedSize under reduced motion: passing Duration.zero triggers a
+    // Flutter assertion when the child shrinks inside performLayout.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return expanded ? child : const SizedBox.shrink();
+    }
+    return ClipRect(
+      child: AnimatedSize(
+        duration: arrival,
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: expanded
+            ? TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: arrival,
+                curve: Curves.easeOutCubic,
+                builder: (_, value, child) =>
+                    Opacity(opacity: value, child: child),
+                child: child,
+              )
+            : const SizedBox(width: double.infinity),
       ),
     );
   }

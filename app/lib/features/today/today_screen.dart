@@ -12,7 +12,9 @@ import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/notice.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
@@ -43,46 +45,55 @@ class TodayScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Today')),
-      body: ref
-          .watch(ownedItemsProvider)
-          .when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => StatusMessage.failure(
-              title: 'Could not read your wardrobe',
-              error: error,
-            ),
-            data: (items) => items.isEmpty
-                ? EmptyView(
-                    icon: Icons.today_outlined,
-                    title: 'Nothing to wear yet',
-                    message:
-                        'Add some clothes, and this page says what to put on '
-                        'and what the washing is up to.',
-                    action: FilledButton(
-                      onPressed: () => context.push('/scan'),
-                      child: const Text('Add a garment'),
-                    ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                    children: [
-                      Text(
-                        dayTitle(today, relativeTo: today),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: ref
+            .watch(ownedItemsProvider)
+            .when(
+              loading: () => const Center(
+                key: ValueKey('loading'),
+                child: CircularProgressIndicator(),
+              ),
+              error: (error, _) => StatusMessage.failure(
+                key: const ValueKey('error'),
+                title: 'Could not read your wardrobe',
+                error: error,
+              ),
+              data: (items) => items.isEmpty
+                  ? EmptyView(
+                      key: const ValueKey('empty'),
+                      icon: Icons.today_outlined,
+                      title: 'Nothing to wear yet',
+                      message:
+                          'Add some clothes, and this page says what to put on '
+                          'and what the washing is up to.',
+                      action: FilledButton(
+                        onPressed: () => context.push('/scan'),
+                        child: const Text('Add a garment'),
                       ),
-                      const SizedBox(height: 8),
-                      const WeatherStrip(),
-                      const SizedBox(height: 8),
-                      _Dress(items: items),
-                      _gap,
-                      const _Washing(),
-                      const _Tomorrow(),
-                    ],
-                  ),
-          ),
+                    )
+                  : ReadableList(
+                      key: const ValueKey('data'),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                      children: [
+                        Text(
+                          dayTitle(today, relativeTo: today),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const WeatherStrip(),
+                        const SizedBox(height: 8),
+                        _Dress(items: items),
+                        _gap,
+                        const _Washing(),
+                        const _Tomorrow(),
+                      ],
+                    ),
+            ),
+      ),
     );
   }
 }
@@ -141,6 +152,7 @@ class _Wearing extends StatelessWidget {
               Tooltip(
                 message: piece.item!.displayName,
                 child: InkWell(
+                  borderRadius: context.rinse.tileBorderRadius,
                   onTap: () => context.push('/item/${piece.itemId.value}'),
                   child: Semantics(
                     button: true,
@@ -277,16 +289,24 @@ class _IdeaState extends ConsumerState<_Idea> {
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
           ),
-          if ([...idea.weatherReasons, ...idea.reasons].firstOrNull
-              case final String why)
-            Text(
-              why,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+          Arrive(
+            trigger: _shown,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if ([...idea.weatherReasons, ...idea.reasons].firstOrNull
+                    case final String why)
+                  Text(
+                    why,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                OutfitPieces(items: idea.items),
+              ],
             ),
-          const SizedBox(height: 12),
-          OutfitPieces(items: idea.items),
+          ),
           const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.end,

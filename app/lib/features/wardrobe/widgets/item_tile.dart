@@ -48,15 +48,20 @@ class ItemTile extends StatelessWidget {
       // The thumbnail is the row's identity, so the tick replaces it rather
       // than crowding in beside it — the same swap a mail app makes, and the
       // reason a selected row reads as selected at a glance.
-      leading: selected
-          ? CircleAvatar(
-              backgroundColor: theme.colorScheme.primary,
-              child: Icon(Icons.check, color: theme.colorScheme.onPrimary),
-            )
-          : GarmentHero(
-              id: item.id,
-              child: ItemThumbnail(item: item),
-            ),
+      leading: AnimatedSwitcher(
+        duration: motion(context, quick),
+        child: selected
+            ? CircleAvatar(
+                key: const ValueKey('selected'),
+                backgroundColor: theme.colorScheme.primary,
+                child: Icon(Icons.check, color: theme.colorScheme.onPrimary),
+              )
+            : GarmentHero(
+                key: const ValueKey('thumb'),
+                id: item.id,
+                child: ItemThumbnail(item: item),
+              ),
+      ),
       title: Text(
         item.displayName,
         maxLines: 1,

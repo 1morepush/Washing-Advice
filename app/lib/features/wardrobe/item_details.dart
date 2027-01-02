@@ -15,6 +15,7 @@ import '../../widgets/confidence_chip.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/photo_viewer.dart';
+import '../../widgets/rinse_kit.dart';
 import '../history/wear_log.dart';
 import '../laundry/wash_after_sheet.dart';
 import '../laundry/laundry_controller.dart';
@@ -42,172 +43,193 @@ class ItemDetails extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
-        // The garment on its well, photographed or drawn. It used to be left
-        // out when there was no picture, because a 160-pixel colour disc told
-        // nobody anything the list had not; the silhouette in the garment's
-        // own colour does — it is what the garment is — so it always has a
-        // place here.
+        // The garment on its well, photographed or drawn. Full-bleed across the
+        // top so it joins the AppBar seamlessly; the details below stay at a
+        // comfortable reading width on tablets and desktops.
         _Hero(item: item),
-        _NameHeading(item: item),
-        _Actions(item: item),
-        if (CutoutController.isAvailableFor(item))
-          _CutoutPrompt(
-            id: item.id,
-            hasCutout: item.photos.displayPhoto?.hasCutout ?? false,
-            handEdited: isHandEditedCutout(item.photos.displayPhoto?.cutoutUri),
-            canCutAgain:
-                RedoCutoutsController.skipReason(item) != RedoSkip.worn,
+        ReadableBody(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _NameHeading(item: item),
+              _Actions(item: item),
+              if (CutoutController.isAvailableFor(item))
+                _CutoutPrompt(
+                  id: item.id,
+                  hasCutout: item.photos.displayPhoto?.hasCutout ?? false,
+                  handEdited: isHandEditedCutout(
+                    item.photos.displayPhoto?.cutoutUri,
+                  ),
+                  canCutAgain:
+                      RedoCutoutsController.skipReason(item) != RedoSkip.worn,
+                ),
+              if (item.needsCareTagScan) _ScanPrompt(item: item),
+              _Section(
+                title: 'What it is',
+                children: [
+                  _Fact(
+                    label: 'Type',
+                    value: item.type.value.label,
+                    belief: item.type,
+                  ),
+                  if (item.brand case final Confident<String> brand)
+                    _Fact(label: 'Brand', value: brand.value, belief: brand),
+                  if (item.countryOfOrigin case final Confident<String> made)
+                    _Fact(label: 'Made in', value: made.value, belief: made),
+                  _Fact(
+                    label: 'Fabric',
+                    value: item.composition.value.label,
+                    belief: item.composition,
+                  ),
+                  _Fact(
+                    label: 'Color',
+                    value: item.colors.value.colors
+                        .map((c) => c.name ?? c.hex)
+                        .join(', '),
+                    belief: item.colors,
+                    // Colour is the one missing fact that changes what the app
+                    // *does* rather than only what it displays: with no palette
+                    // the garment sorts by a default, and the load it lands in
+                    // is a guess. Worth one tap to fix, from the screen where
+                    // the gap is visible.
+                    action: item.colors.value.colors.isEmpty
+                        ? TextButton(
+                            onPressed: () =>
+                                context.push('/item/${item.id.value}/edit'),
+                            child: const Text('Set it'),
+                          )
+                        : null,
+                  ),
+                  if (item.sizeLabel case final String size)
+                    _Fact(label: 'Size', value: size),
+                ],
+              ),
+              _Section(
+                // Named for the decision it drives, not for the data it shows.
+                title: 'How to wash it',
+                trailing: ConfidenceChip(
+                  confidence: item.care.confidence,
+                  source: item.care.source,
+                ),
+                children: [
+                  // One row for each instruction, the label's symbol beside the
+                  // words and never instead of them: an instruction with no
+                  // exact symbol (a 20° wash) is still spelled out.
+                  _CareFact(
+                    label: 'Wash',
+                    value: washSummary(care.wash),
+                    symbols: symbols(CareSymbolGroup.wash),
+                  ),
+                  _CareFact(
+                    label: 'Dry',
+                    value: drySummary(care.dry),
+                    symbols: symbols(CareSymbolGroup.dry),
+                  ),
+                  _CareFact(
+                    label: 'Iron',
+                    value: ironSummary(care.iron),
+                    symbols: symbols(CareSymbolGroup.iron),
+                  ),
+                  _CareFact(
+                    label: 'Bleach',
+                    value: care.bleach.label,
+                    symbols: symbols(CareSymbolGroup.bleach),
+                  ),
+                  // Shown only when the label actually said something. A
+                  // garment whose label is silent about dry cleaning would
+                  // otherwise grow a row asserting a permission nobody gave.
+                  // The label comes from `careFieldLabel` so this row and the
+                  // review screen's diff cannot drift into two words for one
+                  // thing.
+                  if (dryCleanSummary(care) case final String line)
+                    _CareFact(
+                      label: careFieldLabel('professional.doNotDryClean'),
+                      value: line,
+                      symbols: symbols(CareSymbolGroup.professional),
+                    ),
+                  if (care.warnings.isNotEmpty)
+                    _CareFact(
+                      label: 'Take care',
+                      value: care.warnings.map((w) => w.label).join(', '),
+                      symbols: const [],
+                    ),
+                ],
+              ),
+              _Section(
+                title: 'Laundry',
+                children: [
+                  // An empty palette still produces a colour class, because
+                  // `ColorClass` has a default and the sorter must put the
+                  // garment somewhere. Said plainly rather than shown as a
+                  // decision: it lands in darks because that is the harmless
+                  // mistake, not because anything looked at the garment.
+                  _Fact(
+                    label: 'Sorts into',
+                    value: item.colors.value.colors.isEmpty
+                        ? '${item.colorClass.label} — assumed, no color recorded'
+                        : item.colorClass.label,
+                  ),
+                  _Fact(label: 'Fabric weight', value: item.fabricClass.label),
+                  if (item.isLikelyToBleed)
+                    const _Fact(
+                      label: 'Dye',
+                      // The condition is `isLikelyToBleed`, which is already
+                      // restricted to items washed fewer than three times, so
+                      // the explanation can state the reason rather than the
+                      // rule.
+                      value: 'Still new enough to run — wash separately',
+                    ),
+                  if (item.producesLint)
+                    const _Fact(
+                      label: 'Lint',
+                      value: 'Sheds onto other fabrics',
+                    ),
+                  if (item.attractsLint)
+                    const _Fact(
+                      label: 'Lint',
+                      value: 'Shows other fabrics\' lint',
+                    ),
+                ],
+              ),
+              _Section(
+                title: 'Use',
+                trailing: _WoreItButton(id: item.id),
+                children: [
+                  _Fact(label: 'Worn', value: '${item.usage.timesWorn} times'),
+                  _Fact(
+                    label: 'Washed',
+                    value: '${item.usage.timesWashed} times',
+                  ),
+                  _Fact(
+                    label: 'Goes in the wash',
+                    value: washAfterStatus(item),
+                    action: TextButton(
+                      onPressed: () => changeWashAfter(context, item),
+                      child: const Text('Change'),
+                    ),
+                  ),
+                  if (item.costPerWear case final double cost)
+                    // With the currency it was recorded in. A bare "4.99" is
+                    // not a number anyone can act on, and assuming the user's
+                    // local currency would silently misstate what they paid.
+                    _Fact(
+                      label: 'Cost per wear',
+                      value: formatMoney(
+                        cost,
+                        item.purchase?.currencyCode ?? '',
+                      ),
+                    ),
+                  _Fact(label: 'Status', value: item.lifecycle.label),
+                ],
+              ),
+              if (item.notes case final String notes)
+                _Section(
+                  title: 'Notes',
+                  children: [_Fact(label: '', value: notes)],
+                ),
+            ],
           ),
-        if (item.needsCareTagScan) _ScanPrompt(item: item),
-        _Section(
-          title: 'What it is',
-          children: [
-            _Fact(
-              label: 'Type',
-              value: item.type.value.label,
-              belief: item.type,
-            ),
-            if (item.brand case final Confident<String> brand)
-              _Fact(label: 'Brand', value: brand.value, belief: brand),
-            if (item.countryOfOrigin case final Confident<String> made)
-              _Fact(label: 'Made in', value: made.value, belief: made),
-            _Fact(
-              label: 'Fabric',
-              value: item.composition.value.label,
-              belief: item.composition,
-            ),
-            _Fact(
-              label: 'Color',
-              value: item.colors.value.colors
-                  .map((c) => c.name ?? c.hex)
-                  .join(', '),
-              belief: item.colors,
-              // Colour is the one missing fact that changes what the app
-              // *does* rather than only what it displays: with no palette the
-              // garment sorts by a default, and the load it lands in is a
-              // guess. Worth one tap to fix, from the screen where the gap is
-              // visible.
-              action: item.colors.value.colors.isEmpty
-                  ? TextButton(
-                      onPressed: () =>
-                          context.push('/item/${item.id.value}/edit'),
-                      child: const Text('Set it'),
-                    )
-                  : null,
-            ),
-            if (item.sizeLabel case final String size)
-              _Fact(label: 'Size', value: size),
-          ],
         ),
-        _Section(
-          // Named for the decision it drives, not for the data it shows.
-          title: 'How to wash it',
-          trailing: ConfidenceChip(
-            confidence: item.care.confidence,
-            source: item.care.source,
-          ),
-          children: [
-            // One row for each instruction, the label's symbol beside the
-            // words and never instead of them: an instruction with no exact
-            // symbol (a 20° wash) is still spelled out.
-            _CareFact(
-              label: 'Wash',
-              value: washSummary(care.wash),
-              symbols: symbols(CareSymbolGroup.wash),
-            ),
-            _CareFact(
-              label: 'Dry',
-              value: drySummary(care.dry),
-              symbols: symbols(CareSymbolGroup.dry),
-            ),
-            _CareFact(
-              label: 'Iron',
-              value: ironSummary(care.iron),
-              symbols: symbols(CareSymbolGroup.iron),
-            ),
-            _CareFact(
-              label: 'Bleach',
-              value: care.bleach.label,
-              symbols: symbols(CareSymbolGroup.bleach),
-            ),
-            // Shown only when the label actually said something. A garment
-            // whose label is silent about dry cleaning would otherwise grow a
-            // row asserting a permission nobody gave. The label comes from
-            // `careFieldLabel` so this row and the review screen's diff cannot
-            // drift into two words for one thing.
-            if (dryCleanSummary(care) case final String line)
-              _CareFact(
-                label: careFieldLabel('professional.doNotDryClean'),
-                value: line,
-                symbols: symbols(CareSymbolGroup.professional),
-              ),
-            if (care.warnings.isNotEmpty)
-              _CareFact(
-                label: 'Take care',
-                value: care.warnings.map((w) => w.label).join(', '),
-                symbols: const [],
-              ),
-          ],
-        ),
-        _Section(
-          title: 'Laundry',
-          children: [
-            // An empty palette still produces a colour class, because
-            // `ColorClass` has a default and the sorter must put the garment
-            // somewhere. Said plainly rather than shown as a decision: it
-            // lands in darks because that is the harmless mistake, not because
-            // anything looked at the garment.
-            _Fact(
-              label: 'Sorts into',
-              value: item.colors.value.colors.isEmpty
-                  ? '${item.colorClass.label} — assumed, no color recorded'
-                  : item.colorClass.label,
-            ),
-            _Fact(label: 'Fabric weight', value: item.fabricClass.label),
-            if (item.isLikelyToBleed)
-              const _Fact(
-                label: 'Dye',
-                // The condition is `isLikelyToBleed`, which is already
-                // restricted to items washed fewer than three times, so the
-                // explanation can state the reason rather than the rule.
-                value: 'Still new enough to run — wash separately',
-              ),
-            if (item.producesLint)
-              const _Fact(label: 'Lint', value: 'Sheds onto other fabrics'),
-            if (item.attractsLint)
-              const _Fact(label: 'Lint', value: 'Shows other fabrics\' lint'),
-          ],
-        ),
-        _Section(
-          title: 'Use',
-          trailing: _WoreItButton(id: item.id),
-          children: [
-            _Fact(label: 'Worn', value: '${item.usage.timesWorn} times'),
-            _Fact(label: 'Washed', value: '${item.usage.timesWashed} times'),
-            _Fact(
-              label: 'Goes in the wash',
-              value: washAfterStatus(item),
-              action: TextButton(
-                onPressed: () => changeWashAfter(context, item),
-                child: const Text('Change'),
-              ),
-            ),
-            if (item.costPerWear case final double cost)
-              // With the currency it was recorded in. A bare "4.99" is not a
-              // number anyone can act on, and assuming the user's local
-              // currency would silently misstate what they paid.
-              _Fact(
-                label: 'Cost per wear',
-                value: formatMoney(cost, item.purchase?.currencyCode ?? ''),
-              ),
-            _Fact(label: 'Status', value: item.lifecycle.label),
-          ],
-        ),
-        if (item.notes case final String notes)
-          _Section(
-            title: 'Notes',
-            children: [_Fact(label: '', value: notes)],
-          ),
       ],
     );
   }
@@ -300,11 +322,18 @@ class _ScanPrompt extends ConsumerWidget {
           // keeps the emphasis. Telling the app is the way out for the case
           // scanning cannot reach — worn away, cut out, never sewn in — which
           // this prompt used to have no answer for at all.
+          //
+          // In the warning's own colours: the default tonal blue all but
+          // disappeared into the amber (about 1.1:1).
           Wrap(
             alignment: WrapAlignment.end,
             spacing: 8,
+            runSpacing: 8,
             children: [
               TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onTertiaryContainer,
+                ),
                 onPressed: () async {
                   final stated = await showOwnCareSheet(context, item: item);
                   if (stated == null) return;
@@ -315,7 +344,11 @@ class _ScanPrompt extends ConsumerWidget {
                 },
                 child: const Text('No label? Tell it'),
               ),
-              FilledButton.tonal(
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.onTertiaryContainer,
+                  foregroundColor: scheme.tertiaryContainer,
+                ),
                 onPressed: () =>
                     context.push('/item/${item.id.value}/care-label'),
                 child: const Text('Scan the label'),
@@ -679,68 +712,90 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // A `Wrap` rather than the value and the chip as two more children
+    // of the row. A chip reading "Confident · from the care label" is
+    // nearly 200dp wide, and unflexed beside a 110dp label column it
+    // overflowed a 320dp phone outright — and a 393dp one as soon as
+    // the system text size went up a notch, which is the case this
+    // screen is most likely to be read in.
+    //
+    // The cost is that the chip now sits after the value rather than
+    // flush right, so the chips down the screen no longer line up. That
+    // is worth it: the alternative is content that cannot be seen at
+    // all, and no flex arrangement can say "take your natural width if
+    // it fits, shrink if it does not" without measuring the text.
+    final valueWrap = Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        // Never an empty string. A fact the app has nothing to say
+        // about used to render as a label, a gap and a lone chip —
+        // which reads as a broken screen rather than as missing
+        // information, and was reported as one. Colour is the row that
+        // hits it: a scan whose palette came back empty leaves an
+        // "Unsure · assumed" chip floating beside nothing.
+        Text(
+          value.trim().isEmpty ? 'Not known' : value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: value.trim().isEmpty ? null : FontWeight.w700,
+            // Greyed and italic when there is nothing, so absence does
+            // not read as a garment whose colour is called "Not known".
+            color: value.trim().isEmpty
+                ? theme.colorScheme.onSurfaceVariant
+                : null,
+            fontStyle: value.trim().isEmpty ? FontStyle.italic : null,
+          ),
+        ),
+        // Only the doubtful ones. "Confident" on every line was a
+        // column of badges to read past, and hid the one that
+        // mattered; the edit page still says where each came from.
+        if (belief case final Confident<Object> belief
+            when ConfidenceThresholds.bandFor(belief.confidence) !=
+                ConfidenceBand.high)
+          ConfidenceChip.of(belief),
+        ?action,
+      ],
+    );
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 110,
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          // A `Wrap` rather than the value and the chip as two more children
-          // of the row. A chip reading "Confident · from the care label" is
-          // nearly 200dp wide, and unflexed beside a 110dp label column it
-          // overflowed a 320dp phone outright — and a 393dp one as soon as
-          // the system text size went up a notch, which is the case this
-          // screen is most likely to be read in.
-          //
-          // The cost is that the chip now sits after the value rather than
-          // flush right, so the chips down the screen no longer line up. That
-          // is worth it: the alternative is content that cannot be seen at
-          // all, and no flex arrangement can say "take your natural width if
-          // it fits, shrink if it does not" without measuring the text.
-          Expanded(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (label.isEmpty) return valueWrap;
+          final stacked = largeText || constraints.maxWidth < 260;
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Never an empty string. A fact the app has nothing to say
-                // about used to render as a label, a gap and a lone chip —
-                // which reads as a broken screen rather than as missing
-                // information, and was reported as one. Colour is the row that
-                // hits it: a scan whose palette came back empty leaves an
-                // "Unsure · assumed" chip floating beside nothing.
                 Text(
-                  value.trim().isEmpty ? 'Not known' : value,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: value.trim().isEmpty ? null : FontWeight.w700,
-                    // Greyed and italic when there is nothing, so absence does
-                    // not read as a garment whose colour is called "Not known".
-                    color: value.trim().isEmpty
-                        ? theme.colorScheme.onSurfaceVariant
-                        : null,
-                    fontStyle: value.trim().isEmpty ? FontStyle.italic : null,
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                // Only the doubtful ones. "Confident" on every line was a
-                // column of badges to read past, and hid the one that
-                // mattered; the edit page still says where each came from.
-                if (belief case final Confident<Object> belief
-                    when ConfidenceThresholds.bandFor(belief.confidence) !=
-                        ConfidenceBand.high)
-                  ConfidenceChip.of(belief),
-                ?action,
+                const SizedBox(height: 2),
+                valueWrap,
               ],
-            ),
-          ),
-        ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 110,
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Expanded(child: valueWrap),
+            ],
+          );
+        },
       ),
     );
   }

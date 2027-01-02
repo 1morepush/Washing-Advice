@@ -16,6 +16,7 @@ import '../../core/theme.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/state_view.dart';
+import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 import 'outfit_controller.dart';
 import 'outfit_picture.dart';
@@ -36,10 +37,14 @@ class SavedOutfitsTab extends ConsumerWidget {
       ),
       data: (outfits) => outfits.isEmpty
           ? const _Empty()
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              itemCount: outfits.length,
-              itemBuilder: (_, index) => _SavedCard(outfit: outfits[index]),
+          : LayoutBuilder(
+              builder: (context, constraints) => ListView.builder(
+                padding:
+                    const EdgeInsets.fromLTRB(16, 8, 16, 32) +
+                    readableMargin(constraints.maxWidth),
+                itemCount: outfits.length,
+                itemBuilder: (_, index) => _SavedCard(outfit: outfits[index]),
+              ),
             ),
     );
   }

@@ -18,6 +18,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../widgets/back_navigation.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/notice.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
@@ -64,35 +65,44 @@ class StainScreen extends ConsumerWidget {
           ),
           title: const Text('Treat a stain'),
         ),
-        body: switch (state) {
-          StainIdle() => _Ask(id: id, controller: controller),
-          StainThinking() => const LoadingView(
-            title: 'Working out what is safe for this garment…',
-          ),
-          StainAdvised() => _Advice(
-            id: id,
-            state: state,
-            controller: controller,
-          ),
-          StainFailed(:final message, :final isRetryable) => StatusMessage(
-            icon: Icons.error_outline,
-            title: 'Could not work out a treatment',
-            detail: message,
-            action: isRetryable
-                ? TextButton(
-                    onPressed: controller.reset,
-                    child: const Text('Try again'),
-                  )
-                : null,
-          ),
-        },
+        body: ContentSwitch(
+          child: switch (state) {
+            StainIdle() => _Ask(
+              key: const ValueKey('idle'),
+              id: id,
+              controller: controller,
+            ),
+            StainThinking() => const LoadingView(
+              key: ValueKey('thinking'),
+              title: 'Working out what is safe for this garment…',
+            ),
+            StainAdvised() => _Advice(
+              key: const ValueKey('advised'),
+              id: id,
+              state: state,
+              controller: controller,
+            ),
+            StainFailed(:final message, :final isRetryable) => StatusMessage(
+              key: const ValueKey('failed'),
+              icon: Icons.error_outline,
+              title: 'Could not work out a treatment',
+              detail: message,
+              action: isRetryable
+                  ? TextButton(
+                      onPressed: controller.reset,
+                      child: const Text('Try again'),
+                    )
+                  : null,
+            ),
+          },
+        ),
       ),
     );
   }
 }
 
 class _Ask extends ConsumerStatefulWidget {
-  const _Ask({required this.id, required this.controller});
+  const _Ask({required this.id, required this.controller, super.key});
 
   final ItemId id;
   final StainController controller;
@@ -126,7 +136,7 @@ class _AskState extends ConsumerState<_Ask> {
     final theme = Theme.of(context);
     final item = ref.watch(itemProvider(widget.id)).valueOrNull;
 
-    return ListView(
+    return ReadableList(
       padding: const EdgeInsets.all(16),
       children: [
         if (item != null)
@@ -206,6 +216,7 @@ class _Advice extends ConsumerWidget {
     required this.id,
     required this.state,
     required this.controller,
+    super.key,
   });
 
   final ItemId id;
@@ -220,7 +231,7 @@ class _Advice extends ConsumerWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
+          child: ReadableList(
             padding: const EdgeInsets.all(16),
             children: [
               Text(state.substance, style: theme.textTheme.headlineSmall),
@@ -258,7 +269,10 @@ class _Advice extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (final (index, step) in plan.steps.indexed)
-                        _Step(number: index + 1, step: step),
+                        Reveal(
+                          key: ValueKey('step-$index'),
+                          child: _Step(number: index + 1, step: step),
+                        ),
                     ],
                   ),
                 ),
@@ -392,31 +406,41 @@ class _Done extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => SafeArea(
     top: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(
-        children: [
-          TextButton(
-            onPressed: controller.reset,
-            child: const Text('Something else'),
+    child: ReadableBody(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        // The two do not fit side by side on a phone; stacked, the one that
+        // finishes the job stays under the thumb.
+        child: SizedBox(
+          width: double.infinity,
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 8,
+            overflowSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: controller.reset,
+                child: const Text('Something else'),
+              ),
+              FilledButton.icon(
+                // Both at once: the treatment goes in the garment's history, and
+                // the garment goes in the basket. Almost every stain treatment
+                // ends with "now wash it", and leaving the user to go and do that
+                // by hand is how a half-finished job gets forgotten.
+                onPressed: () async {
+                  await controller.record(state.substance);
+                  await ref.read(laundryControllerProvider).move([
+                    id,
+                  ], LifecycleState.inLaundry);
+                  if (context.mounted) context.go('/laundry');
+                },
+                icon: const Icon(Icons.local_laundry_service_outlined),
+                label: const Text('Done — put it in the wash'),
+              ),
+            ],
           ),
-          const Spacer(),
-          FilledButton.icon(
-            // Both at once: the treatment goes in the garment's history, and
-            // the garment goes in the basket. Almost every stain treatment
-            // ends with "now wash it", and leaving the user to go and do that
-            // by hand is how a half-finished job gets forgotten.
-            onPressed: () async {
-              await controller.record(state.substance);
-              await ref.read(laundryControllerProvider).move([
-                id,
-              ], LifecycleState.inLaundry);
-              if (context.mounted) context.go('/laundry');
-            },
-            icon: const Icon(Icons.local_laundry_service_outlined),
-            label: const Text('Done — put it in the wash'),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -473,10 +497,12 @@ class _StillWriting extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Text(
-          'Working out the rest…',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        Flexible(
+          child: Text(
+            'Working out the rest…',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],

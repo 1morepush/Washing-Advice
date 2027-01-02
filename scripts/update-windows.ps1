@@ -13,11 +13,20 @@
     If Windows refuses to run scripts, start it this way:
       powershell -ExecutionPolicy Bypass -File scripts\update-windows.ps1
 
+.PARAMETER Server
+    The address of your server, such as https://wash.example.com. The app then
+    starts out knowing it. An address saved in the app's settings still wins.
+
 .PARAMETER NoPull
     Build the code as it is here, without downloading anything.
 #>
 [CmdletBinding()]
-param([switch]$NoPull)
+param(
+    [ValidatePattern('^(https?://\S+)?$')]
+    [string]$Server = '',
+
+    [switch]$NoPull
+)
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -55,7 +64,9 @@ $version = (Select-String -Path (Join-Path $AppDir 'pubspec.yaml') -Pattern '^ve
 Write-Host "==> Building $version (a minute or two)" -ForegroundColor Cyan
 Push-Location $AppDir
 try {
-    & flutter build windows --release
+    $defines = @()
+    if ($Server) { $defines += "--dart-define=BACKEND_URL=$Server" }
+    & flutter build windows --release @defines
     $built = $LASTEXITCODE -eq 0
     # The build rewrites these with other line endings, which would look like an
     # edit. Left alone when something in them really changed.

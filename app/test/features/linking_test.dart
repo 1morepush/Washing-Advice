@@ -551,6 +551,8 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.textContaining('2 garments have arrived'), findsOneWidget);
+      // The code is a key, and has done its work.
+      expect(find.byType(QrView), findsNothing);
       expect(find.textContaining('Photos are still coming'), findsOneWidget);
 
       sync.photos = const PhotoReport(received: 2);
@@ -576,6 +578,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('1 garment has arrived'), findsOneWidget);
     }, variant: windows);
+
+    for (final text in [1.0, 2.0]) {
+      testWidgets('a wide window has room for both, at text $text', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          stored: linked(),
+          size: const Size(1280, 800),
+          text: text,
+        );
+        await tap(tester, find.text('Show the code'));
+        expect(
+          tester.getTopLeft(find.byType(QrView)).dx,
+          greaterThan(tester.getTopRight(find.text('Link another device')).dx),
+        );
+      }, variant: windows);
+    }
 
     testWidgets('it stops looking when the code is hidden', (tester) async {
       await open(tester, stored: {'backendUrl': linkedTo});

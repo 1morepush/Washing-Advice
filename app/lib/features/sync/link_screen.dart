@@ -37,6 +37,9 @@ import 'sync_section.dart' show SyncStatus;
 
 const linkRoute = '/link';
 
+/// Wide enough for the code and the instructions side by side.
+const _wideShare = 880.0;
+
 /// Whether this is a phone's browser tab beside a possible installed app.
 /// Overridden in tests.
 final phoneBrowserTabProvider = Provider<bool>((ref) => isPhoneBrowserTab);
@@ -128,14 +131,20 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
   @override
   Widget build(BuildContext context) {
     final linked = ref.watch(syncTokenProvider) != null;
+    // The code beside what to do with it, where there is room for both.
+    final sharing = linked && _code == null && !_done;
+    final width = sharing && MediaQuery.sizeOf(context).width >= _wideShare
+        ? _wideShare
+        : setupPageWidth;
 
     return Scaffold(
       appBar: ReadableAppBar(
-        width: setupPageWidth,
+        width: width,
         leading: backLeading(context, '/settings'),
         title: const Text('Link a device'),
       ),
       body: SetupPage(
+        width: width,
         children: [
           if (_code case final code?)
             _Confirm(
@@ -829,6 +838,12 @@ class _Share extends ConsumerStatefulWidget {
 
 class _ShareState extends ConsumerState<_Share> {
   late bool _shown = widget.shown;
+
+  /// The other device has used the code, and its clothes are here.
+  bool _came = false;
+
+  /// Kept as it is when the code beside it goes.
+  final _arrivals = GlobalKey();
   bool _copied = false;
 
   @override
@@ -859,85 +874,118 @@ class _ShareState extends ConsumerState<_Share> {
               '$httpsAdvice'
         : null;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Heading('Link another device'),
-        const _Words(
-          'On a phone, open Washing Advice, go to Settings, Sync, Link a '
-          'device, and press Scan the code. On a computer, copy the code, send '
-          'it to yourself, and paste it in the same place.',
+    final arrivals = _Arrivals(
+      key: _arrivals,
+      onArrived: () => setState(() => _came = true),
+      onTimeUp: () => setState(() => _shown = false),
+    );
+    // The code has done its work, and is a key: it is put away.
+    if (_came) return arrivals;
+
+    final instructions = [
+      const _Heading('Link another device'),
+      const _Words(
+        'On a phone, open Washing Advice, go to Settings, Sync, Link a '
+        'device, and press Scan the code. On a computer, copy the code, send '
+        'it to yourself, and paste it in the same place.',
+      ),
+      const SizedBox(height: 12),
+      _Server(code.server),
+      const SizedBox(height: 12),
+      if (warning != null) ...[_Problem(warning), const SizedBox(height: 12)],
+      InsetPanel(
+        child: Text(
+          'The code is the key to your wardrobe. Show it only to your own '
+          'devices, and delete the message once you have used it.',
+          style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: 12),
-        _Server(code.server),
-        const SizedBox(height: 12),
-        if (warning != null) ...[_Problem(warning), const SizedBox(height: 12)],
-        InsetPanel(
-          child: Text(
-            'The code is the key to your wardrobe. Show it only to your own '
-            'devices, and delete the message once you have used it.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Asked for, so that opening the screen on a train does not hold up
-        // the key for the carriage.
-        if (_shown) ...[
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: ClipRRect(
-                borderRadius: context.rinse.tileBorderRadius,
-                child: QrView(
-                  data: code.linkFor(app),
-                  label: 'QR code for linking another device',
-                ),
+      ),
+      if (_shown) ...[const SizedBox(height: 12), arrivals],
+    ];
+
+    final square = [
+      // Asked for, so that opening the screen on a train does not hold up
+      // the key for the carriage.
+      if (_shown) ...[
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: ClipRRect(
+              borderRadius: context.rinse.tileBorderRadius,
+              child: QrView(
+                data: code.linkFor(app),
+                label: 'QR code for linking another device',
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => setState(() => _shown = false),
-            child: const Text('Hide the code'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => setState(() => _shown = false),
+          child: const Text('Hide the code'),
+        ),
+      ] else
+        FilledButton.icon(
+          onPressed: () => setState(() => _shown = true),
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('Show the code'),
+        ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () async {
+          try {
+            await Clipboard.setData(ClipboardData(text: code!.encode()));
+            if (mounted) setState(() => _copied = true);
+          } on Object {
+            widget.onProblem(
+              'The code could not be copied. Scan the square instead.',
+            );
+          }
+        },
+        icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
+        label: Text(_copied ? 'Copied' : 'Copy the code'),
+      ),
+      if (_shown)
+        ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          title: const Text('Type it by hand'),
+          children: [
+            const _Words(
+              'On the other device choose "Type it by hand instead", and '
+              'give it the server address above and this key.',
+            ),
+            const SizedBox(height: 8),
+            InsetPanel(child: SelectableText(code.typedKey)),
+          ],
+        ),
+    ];
+
+    if (MediaQuery.sizeOf(context).width < _wideShare) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [...instructions, const SizedBox(height: 16), ...square],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: instructions,
           ),
-          const SizedBox(height: 16),
-          _Arrivals(onTimeUp: () => setState(() => _shown = false)),
-          ExpansionTile(
-            shape: const Border(),
-            collapsedShape: const Border(),
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-            title: const Text('Type it by hand'),
-            children: [
-              const _Words(
-                'On the other device choose "Type it by hand instead", and '
-                'give it the server address above and this key.',
-              ),
-              const SizedBox(height: 8),
-              InsetPanel(child: SelectableText(code.typedKey)),
-            ],
+        ),
+        const SizedBox(width: 40),
+        SizedBox(
+          width: 320,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: square,
           ),
-        ] else
-          FilledButton.icon(
-            onPressed: () => setState(() => _shown = true),
-            icon: const Icon(Icons.qr_code_2),
-            label: const Text('Show the code'),
-          ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () async {
-            try {
-              await Clipboard.setData(ClipboardData(text: code!.encode()));
-              if (mounted) setState(() => _copied = true);
-            } on Object {
-              widget.onProblem(
-                'The code could not be copied. Scan the square instead.',
-              );
-            }
-          },
-          icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
-          label: Text(_copied ? 'Copied' : 'Copy the code'),
         ),
       ],
     );
@@ -977,7 +1025,10 @@ class _Linked extends ConsumerWidget {
 /// waits for the app to be opened or come back to. Somebody who has just
 /// scanned the code is looking at this screen and doing neither.
 class _Arrivals extends ConsumerStatefulWidget {
-  const _Arrivals({required this.onTimeUp});
+  const _Arrivals({required this.onArrived, required this.onTimeUp, super.key});
+
+  /// The first of the other device's clothes are here.
+  final VoidCallback onArrived;
 
   /// Nobody came. The code is a key, and is not left on show for the evening.
   final VoidCallback onTimeUp;
@@ -1023,6 +1074,7 @@ class _ArrivalsState extends ConsumerState<_Arrivals> {
     if (!mounted) return;
     final before = _before ??= now;
     if (now - before > _arrived) {
+      if (_arrived == 0) widget.onArrived();
       setState(() => _arrived = now - before);
       _quiet = Duration.zero;
     }

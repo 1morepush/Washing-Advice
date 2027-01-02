@@ -64,6 +64,9 @@ changes. If the app is open, it waits for you to close it. Your wardrobe is kept
 [somewhere else](#where-your-wardrobe-is) and is not touched, and if the build
 fails you keep the app you had.
 
+Add `-Server https://wash.example.com`, with your server's address, and a new
+computer does not have to be told where it is.
+
 ## What is different
 
 - Navigation is a rail down the side when the window is wide enough.

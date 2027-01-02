@@ -3,7 +3,7 @@ description: >-
   AI wardrobe and laundry assistant. Presentation only — every judgement about
   how to treat a garment lives in the wardrobe_core package.
 publish_to: 'none'
-version: 0.50.0+1
+version: 0.51.0+1
 
 environment:
   sdk: ^3.12.2
@@ -72,6 +72,10 @@ dependencies:
   # The squares of a QR code, for linking a second device. Pure Dart and it
   # only does the encoding; drawing them is ours (features/sync/qr_view.dart).
   qr: ^4.0.1
+
+  # Reads those squares back from the phone's camera (features/sync/qr_reader.dart).
+  # Pure Dart, so no picture leaves the device to be read.
+  zxing2: ^0.2.4
 
 dev_dependencies:
   # Direct, for the backup tests: they open the archive the app made, and make

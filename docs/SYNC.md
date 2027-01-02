@@ -88,25 +88,29 @@ If you use the app from a different web address than the project's own, add it t
 
 ## Link your devices
 
-1. On the device that has your wardrobe, open **Settings → Advanced** and enter
-   the server address.
-2. Go to **Settings → Sync → Link a device** and press **Turn on sync**. Keep the
-   app open until it finishes: the first sync sends every photo.
+Start from either device. With a phone and a computer, start on the computer, so
+that the phone can scan its screen. An empty wardrobe is fine: both devices end
+up with everything.
+
+1. On the first device, open **Settings → Advanced** and enter the server address.
+2. Go to **Settings → Sync → Link a device** and press **Turn on sync**.
 3. Press **Show the code** for a square to scan, or **Copy the code** to send it
    to yourself.
 4. On the other device, do one of these:
-   - **Scan** the square with its camera, and open the link.
+   - **Scan** it: on a phone, open the app, go to **Settings → Sync → Link a
+     device** and press **Scan the code**.
    - **Paste** the code under **Settings → Sync → Link a device**. A new device
      also offers **Link to my other device** on its first screen.
    - **Type it by hand instead**: the server address and the key.
 5. It names the server and asks before joining. Tick **The code is from my own
-   device** if it asks, then press **Link this device**.
+   device** if it asks, then press **Link this device**. Keep the app open until
+   it finishes: the first sync sends every photo.
 
 If both devices already have garments, both sets are kept.
 
-**On an iPhone, use paste.** The camera opens a Safari tab, and the app on your
-Home Screen can keep a separate wardrobe. Copy the code in the tab, open the app
-from its icon, and paste it there.
+**On an iPhone, scan from inside the app**, not with the Camera app. The Camera
+app opens a Safari tab, and the app on your Home Screen can keep a separate
+wardrobe. The pictures are read on the phone; none is saved or sent.
 
 **The code is the key to your wardrobe.** Anyone who has it can read and change
 everything, and it cannot be recovered. Show it only to your own devices, delete

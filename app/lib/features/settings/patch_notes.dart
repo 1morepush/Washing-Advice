@@ -102,6 +102,20 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.51.0',
+    name: 'Spot Check',
+    date: DateTime.utc(2027, 1, 2),
+    headline: 'Scan the code on your computer from inside the app',
+    changes: [
+      'New: Scan the code, under Settings, Sync, Link a device. Show the '
+          'square on your computer and point your phone at it. On an iPhone '
+          'this links the app on your Home Screen, which the iPhone\u2019s own '
+          'camera could not do.',
+      'The camera is only on while you are scanning. Its pictures are read on '
+          'your phone, and none is saved or sent.',
+    ],
+  ),
+  Release(
     version: '0.50.0',
     name: 'A Matching Pair',
     date: DateTime.utc(2027, 1, 2),

@@ -21,6 +21,7 @@ import 'package:washing_advice/features/laundry/evening_nudge.dart';
 import 'package:washing_advice/features/sync/link_screen.dart';
 import 'package:washing_advice/features/sync/pairing.dart';
 import 'package:washing_advice/features/sync/pairing_code.dart';
+import 'package:washing_advice/features/sync/photo_transfer.dart';
 import 'package:washing_advice/features/sync/qr_view.dart';
 import 'package:washing_advice/features/sync/scan_camera.dart';
 import 'package:washing_advice/features/sync/sync_controller.dart';
@@ -516,6 +517,85 @@ void main() {
       );
       expect(find.textContaining('means this device itself'), findsOneWidget);
     });
+  });
+
+  group('a new computer, filled from a phone', () {
+    const windows = TargetPlatformVariant({TargetPlatform.windows});
+    final show = find.widgetWithText(FilledButton, 'Show a code for my phone');
+
+    /// The phone has used the code and sent what it has.
+    void phoneSends(List<WardrobeItem> garments, {int photosToCome = 0}) {
+      sync
+        ..photos = PhotoReport(elsewhere: photosToCome)
+        ..onRun = () =>
+            container.read(wardrobeRepositoryProvider).saveAll(garments);
+    }
+
+    testWidgets('one button puts the code on screen', (tester) async {
+      await open(tester, stored: {'backendUrl': linkedTo});
+      await tap(tester, show);
+      final data = tester.widget<QrView>(find.byType(QrView)).data;
+      expect(PairingCode.parse(data).token, settings.syncToken);
+      expect(find.textContaining('Waiting for your other'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('it sees the clothes arrive without being touched', (
+      tester,
+    ) async {
+      await open(tester, stored: {'backendUrl': linkedTo});
+      await tap(tester, show);
+      phoneSends([
+        confidentItem(id: 'a', name: 'Tee'),
+        confidentItem(id: 'b', name: 'Jeans'),
+      ], photosToCome: 2);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 garments have arrived'), findsOneWidget);
+      expect(find.textContaining('Photos are still coming'), findsOneWidget);
+
+      sync.photos = const PhotoReport(received: 2);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('still coming'), findsNothing);
+
+      await tap(tester, find.text('See my wardrobe'));
+      expect(find.text('Tee'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('a server asleep is said, and tried again', (tester) async {
+      await open(tester, stored: {'backendUrl': linkedTo});
+      await tap(tester, show);
+      sync.fails = const SyncFailed('The server is asleep.', isRetryable: true);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('The server is asleep.'), findsOneWidget);
+
+      sync.fails = null;
+      phoneSends([confidentItem(id: 'a', name: 'Tee')]);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 garment has arrived'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('it stops looking when the code is hidden', (tester) async {
+      await open(tester, stored: {'backendUrl': linkedTo});
+      await tap(tester, show);
+      await tap(tester, find.text('Hide the code'));
+      final runs = sync.runs;
+      await tester.pump(const Duration(minutes: 1));
+      expect(sync.runs, runs);
+    }, variant: windows);
+
+    testWidgets('and puts the code away when nobody comes', (tester) async {
+      await open(tester, stored: {'backendUrl': linkedTo});
+      await tap(tester, show);
+      for (var i = 0; i < 121; i++) {
+        await tester.pump(const Duration(seconds: 5));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(QrView), findsNothing);
+      expect(find.text('Show the code'), findsOneWidget);
+    }, variant: windows);
   });
 
   group('in settings', () {

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/settings.dart';
+import '../sync/link_screen.dart' show isComputer, linkRoute;
 
 const serverSetupRoute = '/server';
 
@@ -43,11 +44,31 @@ class ServerSetupButton extends ConsumerWidget {
   const ServerSetupButton({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      ref.watch(serverMissingProvider)
-      ? OutlinedButton(
-          onPressed: () => context.push(serverSetupRoute),
-          child: const Text('Set up a server'),
-        )
-      : const SizedBox.shrink();
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The clothes of somebody at a computer are most likely on their phone.
+    final link =
+        isComputer &&
+        ref.watch(liveAppProvider) &&
+        ref.watch(syncTokenProvider) == null;
+    final server = ref.watch(serverMissingProvider);
+    if (!link && !server) return const SizedBox.shrink();
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        if (link)
+          FilledButton.icon(
+            onPressed: () => context.push(linkRoute),
+            icon: const Icon(Icons.devices_outlined),
+            label: const Text('Bring my clothes from my phone'),
+          ),
+        if (server)
+          OutlinedButton(
+            onPressed: () => context.push(serverSetupRoute),
+            child: const Text('Set up a server'),
+          ),
+      ],
+    );
+  }
 }

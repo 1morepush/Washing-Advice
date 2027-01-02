@@ -199,11 +199,12 @@ class Settings(BaseSettings):
         description="Addresses tracked at once; the least recently seen is evicted.",
     )
     rate_limit_trust_forwarded_for: bool = Field(
-        default=True,
+        default=False,
         description=(
-            "Identify clients by Cloudflare's CF-Connecting-IP header. Right "
-            "behind Render's edge; disable it when running without that trusted "
-            "proxy. X-Forwarded-For is not used because caller values can persist."
+            "Identify clients by Cloudflare's CF-Connecting-IP header only when "
+            "traffic is guaranteed to pass through Render's public edge. Off by "
+            "default because direct callers can forge request headers. "
+            "X-Forwarded-For is never used because caller values can persist."
         ),
     )
 

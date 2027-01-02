@@ -17,6 +17,20 @@ The public demo and unauthenticated AI routes remain susceptible to quota
 exhaustion and denial of service; in-process limits are best effort and reset
 on restart.
 
+## Proxy and self-hosted deployments
+
+Rate limits use the socket peer by default. The Render Blueprint opts into
+Cloudflare's `CF-Connecting-IP` because the public Render edge validates and
+sets that header on public traffic. Do not enable that setting for direct
+self-hosting or Render private-network traffic, which can bypass Cloudflare.
+Never use the first `X-Forwarded-For` value for identity; a caller can supply
+the first entry in that chain.
+
+For Tailscale Serve, bind the backend to `127.0.0.1` and let Serve proxy to
+that local listener. The backend sees Serve as the peer, so all clients share
+one rate-limit bucket. This is intentionally conservative; using identity
+headers would require a separate authenticated identity integration.
+
 ## Reporting
 
 Please report suspected vulnerabilities privately to the repository owner

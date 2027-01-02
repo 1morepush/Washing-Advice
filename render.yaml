@@ -58,10 +58,11 @@ services:
       #   RATE_LIMIT_PER_DAY=200          per client address, rolling 24 hours
       #   RATE_LIMIT_GLOBAL_PER_DAY=1000  everyone together, rolling 24 hours
       #   RATE_LIMIT_MAX_CLIENTS=2000     addresses tracked at once
-      #   RATE_LIMIT_TRUST_FORWARDED_FOR=true
-      # Clients are told apart by the first X-Forwarded-For address, which
-      # Render's proxy sets. Behind any other host, or none, set the last one to
-      # false: the header is otherwise whatever the caller writes.
+      # Public Render requests pass through Cloudflare, which supplies
+      # CF-Connecting-IP. This must stay false on direct/self-hosted servers
+      # and on Render private-network paths that can bypass Cloudflare.
+      - key: RATE_LIMIT_TRUST_FORWARDED_FOR
+        value: true
       # Garment cutouts run a small bundled model (u2netp) whose peak is about
       # 395 MB of the free plan's 512 MB (ADR 0010). If the instance is ever
       # OOM-killed, set CUTOUT_REMOVER=classical here: peak drops to about 160

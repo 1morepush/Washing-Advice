@@ -79,6 +79,11 @@ const _outfitsFile = 'data/outfits.json';
 const _listingsFile = 'data/listings.json';
 const _settingsFile = 'data/settings.json';
 const _imagesFile = 'data/images.json';
+// A backup is opened fully in memory by the ZIP decoder. Bound both the file
+// and its declared expanded contents before the decoder reads any entry.
+const _maxBackupBytes = 256 * 1024 * 1024;
+const _maxExpandedBackupBytes = 512 * 1024 * 1024;
+const _maxBackupEntries = 10_000;
 
 /// Builds backups.
 abstract final class BackupWriter {
@@ -245,9 +250,31 @@ abstract final class BackupReader {
   /// suggest it could be interleaved with something that changes the data it
   /// is checking.
   static OpenedBackup open(Uint8List bytes) {
+    if (bytes.length > _maxBackupBytes) {
+      throw const BackupCorrupt(
+        'This backup is too large to open safely on this device.',
+      );
+    }
+
+    var entries = 0;
+    var expandedBytes = 0;
     final Archive archive;
     try {
-      archive = ZipDecoder().decodeBytes(bytes, verify: true);
+      archive = ZipDecoder().decodeBytes(
+        bytes,
+        verify: true,
+        callback: (entry) {
+          entries++;
+          if (entries > _maxBackupEntries ||
+              entry.size < 0 ||
+              entry.size > _maxExpandedBackupBytes - expandedBytes) {
+            throw const BackupCorrupt(
+              'This backup contains too much data to open safely on this device.',
+            );
+          }
+          expandedBytes += entry.size;
+        },
+      );
     } on Object {
       // The zip layer's own errors are about offsets and signatures. What
       // the person needs to know is that this file is not usable, and why

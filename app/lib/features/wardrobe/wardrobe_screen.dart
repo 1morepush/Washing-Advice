@@ -29,6 +29,9 @@ import '../history/undo.dart';
 /// is doing, and it ends the moment the last garment is unpicked.
 final wardrobeSelectionProvider = StateProvider<Set<ItemId>>((ref) => {});
 
+/// A desktop shortcut can focus the search while this branch is already open.
+final wardrobeSearchRequestProvider = StateProvider<int>((ref) => 0);
+
 /// Duplicate groups the user has opened up.
 ///
 /// Collapsing is the default because six identical socks crowd out the garment
@@ -109,6 +112,7 @@ class WardrobeScreen extends ConsumerWidget {
           preferredSize: const Size.fromHeight(56),
           child: _SearchField(
             query: ref.watch(wardrobeQueryProvider),
+            focusRequest: ref.watch(wardrobeSearchRequestProvider),
             onChanged: (text) => ref
                 .read(wardrobeQueryProvider.notifier)
                 .update((q) => q.copyWith(text: text)),
@@ -761,10 +765,15 @@ class _SelectionActions extends StatelessWidget {
 }
 
 class _SearchField extends StatefulWidget {
-  const _SearchField({required this.query, required this.onChanged});
+  const _SearchField({
+    required this.query,
+    required this.onChanged,
+    required this.focusRequest,
+  });
 
   final WardrobeQuery query;
   final ValueChanged<String> onChanged;
+  final int focusRequest;
 
   @override
   State<_SearchField> createState() => _SearchFieldState();
@@ -772,6 +781,7 @@ class _SearchField extends StatefulWidget {
 
 class _SearchFieldState extends State<_SearchField> {
   late final _controller = TextEditingController(text: widget.query.text);
+  final _focusNode = FocusNode();
 
   /// Follows the query when something other than this field changes it.
   ///
@@ -787,6 +797,9 @@ class _SearchFieldState extends State<_SearchField> {
   @override
   void didUpdateWidget(_SearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusRequest != widget.focusRequest) {
+      _focusNode.requestFocus();
+    }
     final text = widget.query.text ?? '';
     if (text != _controller.text) _controller.text = text;
   }
@@ -794,6 +807,7 @@ class _SearchFieldState extends State<_SearchField> {
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -815,6 +829,7 @@ class _SearchFieldState extends State<_SearchField> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: TextField(
         controller: _controller,
+        focusNode: _focusNode,
         onChanged: widget.onChanged,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(

@@ -7,7 +7,8 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,7 @@ import 'data/images/memory_image_store.dart';
 import 'data/images/store_factory.dart';
 import 'data/notifications/local_nudges.dart';
 import 'data/notifications/nudges.dart';
+import 'data/platform_support.dart';
 import 'features/laundry/evening_nudge.dart';
 import 'features/laundry/wash_timers.dart';
 import 'features/sell/listing_controller.dart';
@@ -84,7 +86,7 @@ Future<void> main() async {
   // notifications will not start still has a wardrobe, so that failure is
   // logged and the feature is absent rather than the app.
   Nudges nudges = const NoNudges();
-  if (!kIsWeb) {
+  if (!kIsWeb && platformSupportsEveningNotifications(defaultTargetPlatform)) {
     try {
       nudges = await LocalNudges.open();
     } catch (error, stack) {
@@ -249,6 +251,7 @@ class _WashingAdviceAppState extends ConsumerState<WashingAdviceApp> {
     return MaterialApp.router(
       title: 'Washing Advice',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _DesktopScrollBehavior(),
       theme: AppTheme.light(look),
       darkTheme: appearance.darkThemeFor(look),
       // Follows the system unless the person chose otherwise. A laundry app is
@@ -266,4 +269,15 @@ class _WashingAdviceAppState extends ConsumerState<WashingAdviceApp> {
       backButtonDispatcher: _router.backButtonDispatcher,
     );
   }
+}
+
+/// Lets desktop users drag lists with a mouse as well as scroll the wheel.
+class _DesktopScrollBehavior extends MaterialScrollBehavior {
+  const _DesktopScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    ...super.dragDevices,
+    PointerDeviceKind.mouse,
+  };
 }

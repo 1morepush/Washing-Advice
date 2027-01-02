@@ -9,6 +9,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_updater.dart';
 import 'setting_info.dart';
@@ -32,28 +35,44 @@ class _UpdateSectionState extends State<UpdateSection> {
     if (mounted) setState(() => _updating = false);
   }
 
+  Future<void> _openWindowsDownloads() async {
+    await launchUrl(
+      Uri.parse('https://github.com/1morepush/Washing-Advice/releases/latest'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TitleWithInfo(
-          'App updates',
+          windows ? 'Windows app updates' : 'App updates',
           style: theme.textTheme.titleMedium,
-          info:
-              'If the app looks outdated after a change, use this instead of '
-              'deleting and re-adding the home screen icon — it clears what '
-              'the browser cached and reloads.',
+          info: windows
+              ? 'Windows builds are unsigned. Windows SmartScreen may warn the '
+                    'first time you open a downloaded build.'
+              : 'If the app looks outdated after a change, use this instead of '
+                    'deleting and re-adding the home screen icon — it clears what '
+                    'the browser cached and reloads.',
         ),
         const SizedBox(height: 4),
         Row(
           children: [
             FilledButton.tonalIcon(
-              onPressed: _updating ? null : _check,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Check for updates'),
+              onPressed: windows
+                  ? _openWindowsDownloads
+                  : _updating
+                  ? null
+                  : _check,
+              icon: Icon(windows ? Icons.download_outlined : Icons.refresh),
+              label: Text(
+                windows ? 'Download latest build' : 'Check for updates',
+              ),
             ),
             const SizedBox(width: 12),
             if (_updating)

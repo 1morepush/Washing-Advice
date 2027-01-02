@@ -3,7 +3,8 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -181,7 +182,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               // Only where there is a service worker to clear — a native
               // build, should one ever exist, has no stale cache to get past.
-              if (kIsWeb) ...[
+              if (kIsWeb ||
+                  defaultTargetPlatform == TargetPlatform.windows) ...[
                 const RowDivider(),
                 const UpdateSection(),
                 const RowDivider(),

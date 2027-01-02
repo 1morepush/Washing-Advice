@@ -17,6 +17,8 @@ import '../../widgets/state_view.dart';
 import 'care_tag_controller.dart';
 import 'care_tag_review.dart';
 import 'scan_parts.dart';
+import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 class CareTagScreen extends ConsumerWidget {
   const CareTagScreen({required this.id, super.key});
@@ -36,7 +38,8 @@ class CareTagScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          width: twoPaneWidth,
           leading: backLeading(
             context,
             '/item/${id.value}',

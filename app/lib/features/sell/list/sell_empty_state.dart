@@ -20,6 +20,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../widgets/rinse_kit.dart';
 import '../new_listing_screen.dart' show newFromPhotosRoute;
+import '../../../widgets/wide_layout.dart';
 
 class SellEmptyState extends StatelessWidget {
   const SellEmptyState({super.key});
@@ -60,13 +61,15 @@ class SellEmptyState extends StatelessWidget {
                   style: theme.textTheme.bodyMedium?.copyWith(color: quiet),
                 ),
                 const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => context.push(newFromPhotosRoute),
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Photograph something to sell'),
-                  ),
+                ButtonGroup(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => context.push(newFromPhotosRoute),
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: const Text('Photograph something to sell'),
+                    ),
+                  ],
                 ),
               ],
             ),

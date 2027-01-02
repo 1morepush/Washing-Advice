@@ -14,23 +14,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../data/weather/weather_models.dart';
+import '../../widgets/device_word.dart';
 import '../weather/weather_providers.dart';
 import 'setting_info.dart';
 
 /// What the group's info button says, and the privacy statement in full.
-const weatherInfo =
+String get weatherInfo =>
     'Outfit ideas can take today\'s weather into account: a layer when it is '
     'cold, a waterproof one when it will rain, lighter pieces in the heat.\n\n'
-    'You type a city and pick it from the matches; the phone\'s location is '
-    'never used. What leaves your phone: the text you search for, and the '
+    'You type a city and pick it from the matches; the $deviceWord\'s location is '
+    'never used. What leaves your $deviceWord: the text you search for, and the '
     'coordinates of the city you pick, which go to Open-Meteo (a free weather '
     'service, no account) to get the forecast. Nothing about your wardrobe is '
     'sent.';
 
 /// The one-line version, shown under the controls.
-const weatherPrivacyLine =
+String get weatherPrivacyLine =>
     'Only the city you search for and its coordinates are sent to Open-Meteo. '
-    'Nothing about your wardrobe leaves the phone.';
+    'Nothing about your wardrobe leaves the $deviceWord.';
 
 class WeatherSection extends ConsumerStatefulWidget {
   const WeatherSection({super.key});

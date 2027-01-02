@@ -10,6 +10,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/theme.dart';
 import '../../widgets/confidence_chip.dart';
 import 'care_text.dart';
+import '../../widgets/wide_layout.dart';
 
 /// A field's heading, showing where the current value came from.
 ///
@@ -142,8 +143,8 @@ class CompositionEditor extends StatelessWidget {
         if (!composition.containsKey(fiber)) fiber,
     ];
 
-    final chosen = await showModalBottomSheet<Fiber>(
-      context: context,
+    final chosen = await showSheet<Fiber>(
+      context,
       showDragHandle: true,
       builder: (context) => ListView(
         shrinkWrap: true,

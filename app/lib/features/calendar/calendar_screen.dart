@@ -29,6 +29,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import 'calendar_providers.dart';
 import 'calendar_words.dart';
+import '../../widgets/wide_layout.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -52,6 +53,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Calendar'),
+        width: wideWidth,
         actions: [
           IconButton(
             tooltip: 'Plan the week',
@@ -125,14 +127,59 @@ class _Month extends StatelessWidget {
     final summary = calendar.summaryFor(year, month);
     final days = {for (final d in calendar.inMonth(year, month)) d.date: d};
 
+    final bar = _MonthBar(
+      title: monthTitle(year, month),
+      onPrevious: here > first ? () => step(-1) : null,
+      onNext: here < last ? () => step(1) : null,
+    );
+    final grid = [
+      const _WeekdayRow(),
+      const SizedBox(height: 4),
+      _Grid(year: year, month: month, today: today, days: days),
+    ];
+
+    // The month fills the page, and what is said about it stands beside it
+    // rather than pushing its last week off the bottom.
+    if (isWide(context)) {
+      final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
+      return ReadableList(
+        width: wideWidth,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 260 * scale,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    bar,
+                    const SizedBox(height: 12),
+                    _Summary(summary: summary, month: month),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Arrive(
+                  trigger: (year, month),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: grid,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return ReadableList(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
-        _MonthBar(
-          title: monthTitle(year, month),
-          onPrevious: here > first ? () => step(-1) : null,
-          onNext: here < last ? () => step(1) : null,
-        ),
+        bar,
         const SizedBox(height: 8),
         Arrive(
           trigger: (year, month),
@@ -141,9 +188,7 @@ class _Month extends StatelessWidget {
             children: [
               _Summary(summary: summary, month: month),
               const SizedBox(height: 16),
-              const _WeekdayRow(),
-              const SizedBox(height: 4),
-              _Grid(year: year, month: month, today: today, days: days),
+              ...grid,
             ],
           ),
         ),
@@ -256,7 +301,7 @@ class _WeekdayRow extends StatelessWidget {
               label: name,
               excludeSemantics: true,
               child: Text(
-                name.substring(0, 1),
+                name.substring(0, isWide(context) ? 3 : 1),
                 textAlign: TextAlign.center,
                 style: style,
               ),
@@ -325,6 +370,7 @@ class _DayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = this.date;
+    final wide = isWide(context);
     final number = date == null
         ? const SizedBox.shrink()
         : _Number(day: date.day, today: today, quiet: wear == null);
@@ -339,7 +385,8 @@ class _DayCell extends StatelessWidget {
           child: Center(child: number),
         ),
         AspectRatio(
-          aspectRatio: 1,
+          // Squares this wide would put the end of the month below the fold.
+          aspectRatio: wide ? 1.6 : 1,
           child: wear == null
               ? const SizedBox.shrink()
               : Padding(
@@ -357,7 +404,7 @@ class _DayCell extends StatelessWidget {
             ? null
             : '${dayTitle(date)}${today ? ', today' : ''}, nothing logged',
         excludeSemantics: true,
-        child: Padding(padding: const EdgeInsets.all(2), child: body),
+        child: _frame(context, wide && date != null, body),
       );
     }
 
@@ -372,10 +419,27 @@ class _DayCell extends StatelessWidget {
       child: InkWell(
         borderRadius: context.rinse.tileBorderRadius,
         onTap: () => context.push('/calendar/${dateSlug(date)}'),
-        child: Padding(padding: const EdgeInsets.all(2), child: body),
+        child: _frame(context, wide, body),
       ),
     );
   }
+
+  /// On its own ground in a wide window, where the days are too far apart to
+  /// read as a grid without one.
+  static Widget _frame(BuildContext context, bool framed, Widget body) =>
+      Padding(
+        padding: const EdgeInsets.all(2),
+        child: framed
+            ? Ink(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardTheme.color,
+                  borderRadius: context.rinse.tileBorderRadius,
+                ),
+                padding: const EdgeInsets.all(4),
+                child: body,
+              )
+            : body,
+      );
 
   static double _numberHeight(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(13) * 1.45 + 6;

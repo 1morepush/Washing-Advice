@@ -18,17 +18,19 @@ import '../../core/look.dart';
 import '../../core/theme.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: ReadableAppBar(title: const Text('More')),
+    appBar: ReadableAppBar(title: const Text('More'), width: wideWidth),
     body: ReadableList(
+      width: wideWidth,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        GroupCard(
+        _Places(
           children: [
             // First, since they were a tap away until somebody moved them.
             for (final place in AppDestination.values)
@@ -38,7 +40,10 @@ class MoreScreen extends ConsumerWidget {
                   title: place.label,
                   subtitle: switch (place) {
                     AppDestination.sell => 'Listings, prices and what sold',
-                    _ => 'Moved here from the bottom bar',
+                    _ =>
+                      isWide(context)
+                          ? 'Moved here from the side bar'
+                          : 'Moved here from the bottom bar',
                   },
                   route: place.route,
                   onBar: true,
@@ -108,6 +113,58 @@ class MoreScreen extends ConsumerWidget {
       ],
     ),
   );
+}
+
+/// One card of rows on a phone, and a card each, side by side, in a window where
+/// those rows would put the arrow an arm's length from the words.
+class _Places extends StatelessWidget {
+  const _Places({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isWide(context)) return GroupCard(children: children);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            (constraints.maxWidth / MediaQuery.textScalerOf(context).scale(320))
+                .floor()
+                .clamp(1, 3);
+        // A grid of one height, and not columns each at their own pace: the
+        // cards all say the same kind of thing. Tall enough for a second line
+        // of words, which most need at the narrower widths.
+        final height = 40 + MediaQuery.textScalerOf(context).scale(56);
+        return Column(
+          spacing: 16,
+          children: [
+            for (var row = 0; row < children.length; row += columns)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 16,
+                children: [
+                  for (var i = row; i < row + columns; i++)
+                    Expanded(
+                      child: i < children.length
+                          ? RinseCard(
+                              padding: EdgeInsets.zero,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(minHeight: height),
+                                child: Center(
+                                  heightFactor: 1,
+                                  child: children[i],
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _Place extends StatelessWidget {

@@ -12,6 +12,8 @@
 /// the actions are the controller's; this lays out what they say.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,7 @@ import 'list/listing_groups.dart';
 import 'list/listing_money.dart';
 import 'list/sell_empty_state.dart';
 import 'new_listing_screen.dart' show newFromPhotosRoute;
+import '../../widgets/wide_layout.dart';
 
 /// How far the list ends above the bottom edge, so that its last card can be
 /// scrolled clear of the floating button.
@@ -74,12 +77,30 @@ class _SellScreenState extends ConsumerState<SellScreen> {
   Widget build(BuildContext context) {
     final listings = ref.watch(listingsProvider);
     final now = ref.watch(listingClockProvider)();
+    final hasListings = listings.valueOrNull?.isNotEmpty ?? false;
+    final wide = isWide(context);
 
     return Scaffold(
-      appBar: ReadableAppBar(title: const Text('Sell')),
+      appBar: ReadableAppBar(
+        title: const Text('Sell'),
+        width: wideWidth,
+        actions: [
+          if (wide && hasListings)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: FilledButton.icon(
+                onPressed: () => context.push(newFromPhotosRoute),
+                icon: const Icon(Icons.add),
+                label: const Text('New listing'),
+              ),
+            ),
+        ],
+      ),
       // Only once there is a list to add to. The empty state has its own
       // button to start, and a floating one over it at 320 wide covers it.
-      floatingActionButton: (listings.valueOrNull?.isNotEmpty ?? false)
+      // In a wide window it is up with the title: the bottom corner there is
+      // nowhere near the listings.
+      floatingActionButton: hasListings && !wide
           ? FloatingActionButton.extended(
               // Its own tag: the Wardrobe's button is on the screen next door,
               // and two heroes sharing a tag collide when a screen is pushed
@@ -129,16 +150,38 @@ class _Listings extends StatelessWidget {
   final DateTime now;
 
   @override
-  Widget build(BuildContext context) => ReadableList(
-    padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
-    children: [
-      if (groups.drafts.isNotEmpty) ..._section('Drafts', groups.drafts),
-      if (groups.listed.isNotEmpty) ..._section('Listed', groups.listed),
+  Widget build(BuildContext context) {
+    final sections = [
+      if (groups.drafts.isNotEmpty) _section('Drafts', groups.drafts),
+      if (groups.listed.isNotEmpty) _section('Listed', groups.listed),
       if (groups.sold.isNotEmpty)
-        ..._section('Sold', groups.sold, summary: groups.soldTotals.summary),
-      const _FeeNote(),
-    ],
-  );
+        _section('Sold', groups.sold, summary: groups.soldTotals.summary),
+    ];
+    // Which section each of the children below belongs to.
+    final sectionOf = [
+      for (final (index, section) in sections.indexed)
+        for (final _ in section) index,
+    ];
+
+    return ReadableList(
+      width: wideWidth,
+      padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
+      children: [
+        // A column for each stage a listing goes through. One list of children
+        // and not a list in each column, so that a listing that changes stage
+        // keeps its card.
+        CardColumns(
+          gap: 0,
+          // Each card brings its own margin of 16 on either side.
+          columnGap: -16,
+          minColumnWidth: 330,
+          columnOf: (index, columns) => math.min(sectionOf[index], columns - 1),
+          children: [for (final section in sections) ...section],
+        ),
+        const _FeeNote(),
+      ],
+    );
+  }
 
   List<Widget> _section(
     String title,
@@ -189,10 +232,12 @@ class _FeeNote extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Text(
-        feeNote(),
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+      child: Prose(
+        child: Text(
+          feeNote(),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

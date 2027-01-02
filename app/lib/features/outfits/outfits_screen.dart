@@ -28,6 +28,7 @@ import 'stylist_section.dart';
 import 'weather_strip.dart';
 import '../../widgets/motion.dart';
 import '../history/wear_log.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The two views of "what to wear", in the order they are shown.
 ///
@@ -60,12 +61,8 @@ class OutfitsScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: ReadableAppBar(
           title: const Text('Outfits'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Ideas'),
-              Tab(text: 'Saved'),
-            ],
-          ),
+          width: wideWidth,
+          bottom: _Tabs(wide: isWide(context)),
         ),
         body: TabBarView(
           children: [
@@ -102,6 +99,7 @@ class OutfitsScreen extends ConsumerWidget {
                       child: ReadableList(
                         // Always scrollable so the gesture works on a short list.
                         physics: const AlwaysScrollableScrollPhysics(),
+                        width: wideWidth,
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                         children: [
                           WeatherStrip(reasons: shared),
@@ -130,12 +128,18 @@ class OutfitsScreen extends ConsumerWidget {
                             data: (list) => list.isEmpty
                                 ? [_Empty(occasion: request.occasion)]
                                 : [
-                                    for (final suggestion in list)
-                                      _SuggestionCard(
-                                        suggestion: suggestion,
-                                        occasion: request.occasion,
-                                        alreadySaid: shared,
-                                      ),
+                                    CardColumns(
+                                      // A card has its own space beneath it.
+                                      gap: 0,
+                                      children: [
+                                        for (final suggestion in list)
+                                          _SuggestionCard(
+                                            suggestion: suggestion,
+                                            occasion: request.occasion,
+                                            alreadySaid: shared,
+                                          ),
+                                      ],
+                                    ),
                                   ],
                           ),
                           // After the outfits, not before them: worth knowing,
@@ -157,6 +161,33 @@ class OutfitsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The two tabs: half the screen each on a phone, and words at the start of the
+/// page in a window too wide for halves.
+class _Tabs extends StatelessWidget implements PreferredSizeWidget {
+  const _Tabs({required this.wide});
+
+  final bool wide;
+
+  static const _tabs = [Tab(text: 'Ideas'), Tab(text: 'Saved')];
+
+  @override
+  Size get preferredSize => const TabBar(tabs: _tabs).preferredSize;
+
+  @override
+  Widget build(BuildContext context) => wide
+      ? const ReadableBody(
+          width: wideWidth,
+          child: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            labelPadding: EdgeInsetsDirectional.only(end: 32),
+            tabs: _tabs,
+          ),
+        )
+      : const TabBar(tabs: _tabs);
 }
 
 /// The weather reasons every one of [suggestions] gives, in order.
@@ -225,6 +256,7 @@ class _ChipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ReadableBody(
+    width: wideWidth,
     child: SizedBox(
       width: double.infinity,
       child: FadedEdges(

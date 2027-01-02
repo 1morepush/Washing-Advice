@@ -18,6 +18,7 @@ import '../../../widgets/stored_image.dart';
 import '../../../widgets/one_finger_drags.dart';
 import 'edit_session.dart';
 import 'photo_actions.dart';
+import '../../../widgets/wide_layout.dart';
 
 /// What stands in for a photograph that cannot be shown: the silhouette of what
 /// is being sold, on the well every garment sits on.
@@ -236,8 +237,8 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
 Future<ListingShot?> showShotPicker(
   BuildContext context, {
   required Set<ListingShot> missing,
-}) => showModalBottomSheet<ListingShot>(
-  context: context,
+}) => showSheet<ListingShot>(
+  context,
   isScrollControlled: true,
   useSafeArea: true,
   builder: (_) => _ShotPicker(missing: missing),

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../widgets/wide_layout.dart';
 
 /// "After 6 wears", for the garment's page and the choices in the sheet.
 String washAfterWords(int? limit) => switch (limit) {
@@ -36,8 +37,8 @@ String washAfterStatus(WardrobeItem item) {
 Future<void> changeWashAfter(BuildContext context, WardrobeItem item) async {
   final container = ProviderScope.containerOf(context, listen: false);
   // -1 for "the usual", since a dismissed sheet is null.
-  final chosen = await showModalBottomSheet<int>(
-    context: context,
+  final chosen = await showSheet<int>(
+    context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => _Choices(item: item),

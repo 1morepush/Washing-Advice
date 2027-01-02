@@ -321,8 +321,9 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, initialLocation: '/settings');
-      // Tall enough that the list builds all three groups at once.
-      tester.view.physicalSize = const Size(1000, 5000);
+      // Tall enough that the list builds all three groups at once, and
+      // narrow enough to be one column: in two, first is not the same as above.
+      tester.view.physicalSize = const Size(800, 5000);
       await tester.pumpAndSettle();
 
       double top(String text) => tester.getTopLeft(find.text(text)).dy;

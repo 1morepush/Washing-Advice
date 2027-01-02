@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../features/scan/scan_parts.dart' show ScanHeading;
+import 'wide_layout.dart';
 
 class CollectedPhotos extends StatelessWidget {
   const CollectedPhotos({
@@ -50,56 +51,57 @@ class CollectedPhotos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ScanHeading(heading, body: body),
-              if (extra case final Widget extra) ...[
-                const SizedBox(height: 8),
-                extra,
-              ],
-              const SizedBox(height: 16),
-              Wrap(spacing: 12, runSpacing: 12, children: tiles),
-            ],
-          ),
-        ),
+    final add = FilledButton.tonalIcon(
+      onPressed: onAdd,
+      icon: const Icon(Icons.add_a_photo_outlined),
+      label: Text(addLabel),
+    );
+    final undo = IconButton(
+      onPressed: onUndo,
+      icon: const Icon(Icons.undo),
+      tooltip: 'Remove the last photo',
+    );
+    final primary = FilledButton.icon(
+      onPressed: onPrimary,
+      icon: Icon(primaryIcon),
+      label: Text(primaryLabel),
+    );
+
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          ScanHeading(heading, body: body),
+          if (extra case final Widget extra) ...[
+            const SizedBox(height: 8),
+            extra,
+          ],
+          const SizedBox(height: 16),
+          Wrap(spacing: 12, runSpacing: 12, children: tiles),
+        ],
+      ),
+      actions: [
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: onAdd,
-                        icon: const Icon(Icons.add_a_photo_outlined),
-                        label: Text(addLabel),
+            child: isWide(context)
+                ? ButtonGroup(children: [primary, add, undo])
+                : Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: add),
+                          const SizedBox(width: 12),
+                          undo,
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    IconButton(
-                      onPressed: onUndo,
-                      icon: const Icon(Icons.undo),
-                      tooltip: 'Remove the last photo',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: onPrimary,
-                    icon: Icon(primaryIcon),
-                    label: Text(primaryLabel),
+                      const SizedBox(height: 8),
+                      SizedBox(width: double.infinity, child: primary),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ],

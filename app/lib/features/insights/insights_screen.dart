@@ -22,6 +22,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
+import '../../widgets/wide_layout.dart';
 
 class InsightsScreen extends ConsumerWidget {
   const InsightsScreen({super.key});
@@ -34,6 +35,7 @@ class InsightsScreen extends ConsumerWidget {
       appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Insights'),
+        width: wideWidth,
       ),
       body: ContentSwitch(
         alignment: Alignment.center,
@@ -51,69 +53,69 @@ class InsightsScreen extends ConsumerWidget {
               ? const _Empty(key: ValueKey('empty'))
               : ReadableList(
                   key: const ValueKey('data'),
-
+                  width: wideWidth,
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   children: [
-                    _Readiness(summary: data),
-                    const SizedBox(height: 16),
-                    _Totals(summary: data),
-                    const SizedBox(height: 16),
-                    _Breakdown(
-                      title: 'What it is made of',
-                      subtitle:
-                          'Counted per garment. A cotton–polyester blend is '
-                          'in both rows.',
-                      tallies: [
-                        for (final tally in data.byFiber.take(6))
-                          (label: tally.key.label, tally: tally),
+                    CardColumns(
+                      gap: 16,
+                      children: [
+                        _Readiness(summary: data),
+                        _Totals(summary: data),
+                        _Breakdown(
+                          title: 'What it is made of',
+                          subtitle:
+                              'Counted per garment. A cotton–polyester blend is '
+                              'in both rows.',
+                          tallies: [
+                            for (final tally in data.byFiber.take(6))
+                              (label: tally.key.label, tally: tally),
+                          ],
+                        ),
+                        _Breakdown(
+                          title: 'The piles it sorts into',
+                          subtitle:
+                              'Which loads your wardrobe naturally makes.',
+                          tallies: [
+                            for (final tally in data.byColorClass)
+                              (label: tally.key.label, tally: tally),
+                          ],
+                        ),
+                        _Breakdown(
+                          title: 'By category',
+                          subtitle: null,
+                          tallies: [
+                            for (final tally in data.byCategory.take(8))
+                              (label: tally.key.label, tally: tally),
+                          ],
+                        ),
+                        // Only once a label has actually been read. On a young
+                        // wardrobe this is empty, and an empty chart headed
+                        // "Where it was made" reads as a broken feature rather
+                        // than as a question nobody has answered yet.
+                        if (data.byCountryOfOrigin.isNotEmpty)
+                          _Breakdown(
+                            title: 'Where it was made',
+                            // The unknowns are named rather than folded in.
+                            // Without this line a wardrobe with three read
+                            // labels charts as though it came overwhelmingly
+                            // from one country.
+                            subtitle: data.withoutCountry == 0
+                                ? 'Read from care labels.'
+                                : 'Read from care labels. '
+                                      '${data.withoutCountry} '
+                                      '${data.withoutCountry == 1 ? 'garment has' : 'garments have'} '
+                                      'no country on record.',
+                            tallies: [
+                              for (final tally in data.byCountryOfOrigin.take(
+                                8,
+                              ))
+                                (label: tally.key, tally: tally),
+                            ],
+                          ),
+                        _Neglected(summary: data),
+                        _Value(summary: data),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    _Breakdown(
-                      title: 'The piles it sorts into',
-                      subtitle: 'Which loads your wardrobe naturally makes.',
-                      tallies: [
-                        for (final tally in data.byColorClass)
-                          (label: tally.key.label, tally: tally),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _Breakdown(
-                      title: 'By category',
-                      subtitle: null,
-                      tallies: [
-                        for (final tally in data.byCategory.take(8))
-                          (label: tally.key.label, tally: tally),
-                      ],
-                    ),
-                    // Only once a label has actually been read. On a young
-                    // wardrobe this is empty, and an empty chart headed
-                    // "Where it was made" reads as a broken feature rather
-                    // than as a question nobody has answered yet.
-                    if (data.byCountryOfOrigin.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      _Breakdown(
-                        title: 'Where it was made',
-                        // The unknowns are named rather than folded in.
-                        // Without this line a wardrobe with three read
-                        // labels charts as though it came overwhelmingly
-                        // from one country.
-                        subtitle: data.withoutCountry == 0
-                            ? 'Read from care labels.'
-                            : 'Read from care labels. '
-                                  '${data.withoutCountry} '
-                                  '${data.withoutCountry == 1 ? 'garment has' : 'garments have'} '
-                                  'no country on record.',
-                        tallies: [
-                          for (final tally in data.byCountryOfOrigin.take(8))
-                            (label: tally.key, tally: tally),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    _Neglected(summary: data),
-                    const SizedBox(height: 16),
-                    _Value(summary: data),
                   ],
                 ),
         ),

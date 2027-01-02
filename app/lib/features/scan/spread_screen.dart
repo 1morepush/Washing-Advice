@@ -20,6 +20,7 @@ import '../../widgets/status_message.dart';
 import 'scan_parts.dart';
 import 'spread_controller.dart';
 import 'save_button.dart';
+import '../../widgets/wide_layout.dart';
 
 class SpreadScanScreen extends ConsumerWidget {
   const SpreadScanScreen({super.key});
@@ -32,7 +33,8 @@ class SpreadScanScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          width: twoPaneWidth,
           leading: backLeading(context, '/', onLeave: controller.reset),
           title: const AppBarTitle('Lay several out'),
         ),
@@ -84,57 +86,59 @@ class _Start extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Column(
-      children: [
-        Expanded(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const IconBadge(Icons.grid_view_outlined, size: 112),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Lay them out and take one photo',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Spread a few garments on a bed or the floor so none of '
-                    'them overlaps, and photograph the lot. Each one becomes '
-                    'its own garment, with its own picture cut out of the '
-                    'photo.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Said here rather than discovered later. Somebody deciding
-                  // between this and photographing each garment properly needs
-                  // to know what they are giving up.
-                  Text(
-                    'Quick rather than thorough: no backs and no care labels. '
-                    'Add those later for the garments that need them.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    return ActionPage(
+      width: 560,
+      centered: true,
+      body: Center(
+        heightFactor: isWide(context) ? 1 : null,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const IconBadge(Icons.grid_view_outlined, size: 112),
+              const SizedBox(height: 24),
+              Text(
+                'Lay them out and take one photo',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Spread a few garments on a bed or the floor so none of '
+                'them overlaps, and photograph the lot. Each one becomes '
+                'its own garment, with its own picture cut out of the '
+                'photo.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Said here rather than discovered later. Somebody deciding
+              // between this and photographing each garment properly needs
+              // to know what they are giving up.
+              Text(
+                'Quick rather than thorough: no backs and no care labels. '
+                'Add those later for the garments that need them.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+      actions: [
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Expanded(
+                RowFill(
                   child: FilledButton.icon(
                     onPressed: controller.capture,
                     icon: const Icon(Icons.camera_alt_outlined),
@@ -167,26 +171,30 @@ class _Reviewing extends StatelessWidget {
     final accepted = state.accepted.length;
     final owned = state.alreadyOwnedCount;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          ScanHeading(
+            state.finds.length == 1
+                ? '1 garment found'
+                : '${state.finds.length} garments found',
+            body: owned == 0
+                ? 'Untick anything that is not a garment, fix a name if it '
+                      'is wrong, then save.'
+                : owned == 1
+                ? 'One of these is already in your wardrobe and is not '
+                      'ticked. The rest are new.'
+                : '$owned of these are already in your wardrobe and are '
+                      'not ticked. The rest are new.',
+          ),
+          const SizedBox(height: 16),
+          CardColumns.dealt(
+            gap: 0,
+            maxColumns: 2,
             children: [
-              ScanHeading(
-                state.finds.length == 1
-                    ? '1 garment found'
-                    : '${state.finds.length} garments found',
-                body: owned == 0
-                    ? 'Untick anything that is not a garment, fix a name if it '
-                          'is wrong, then save.'
-                    : owned == 1
-                    ? 'One of these is already in your wardrobe and is not '
-                          'ticked. The rest are new.'
-                    : '$owned of these are already in your wardrobe and are '
-                          'not ticked. The rest are new.',
-              ),
-              const SizedBox(height: 16),
               for (final (index, find) in state.finds.indexed)
                 _FindCard(
                   find: find,
@@ -196,24 +204,27 @@ class _Reviewing extends StatelessWidget {
                 ),
             ],
           ),
-        ),
+        ],
+      ),
+      actions: [
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: SaveButton(
-                icon: Icons.check,
-                total: accepted,
-                onSave: accepted == 0
-                    ? null
-                    : (progress) =>
-                          controller.saveAccepted(onProgress: progress),
-                label: accepted == 1
-                    ? 'Add 1 garment'
-                    : 'Add $accepted garments',
-              ),
+            child: ButtonGroup(
+              children: [
+                SaveButton(
+                  icon: Icons.check,
+                  total: accepted,
+                  onSave: accepted == 0
+                      ? null
+                      : (progress) =>
+                            controller.saveAccepted(onProgress: progress),
+                  label: accepted == 1
+                      ? 'Add 1 garment'
+                      : 'Add $accepted garments',
+                ),
+              ],
             ),
           ),
         ),

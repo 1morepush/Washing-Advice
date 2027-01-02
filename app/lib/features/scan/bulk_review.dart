@@ -15,6 +15,7 @@ import 'bulk_controller.dart';
 import 'scan_controller.dart' show ScanShot;
 import 'scan_parts.dart';
 import 'save_button.dart';
+import '../../widgets/wide_layout.dart';
 
 class BulkReviewList extends StatelessWidget {
   const BulkReviewList({
@@ -35,34 +36,41 @@ class BulkReviewList extends StatelessWidget {
       // Still a list rather than a single message: even when every one of
       // them failed, which garment was which is the thing the user has to
       // work out before they can do anything about it.
-      return Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+      return ActionPage(
+        width: twoPaneWidth,
+        body: ListView(
+          shrinkWrap: isWide(context),
+          padding: const EdgeInsets.all(16),
+          children: [
+            const ScanHeading(
+              'None of them could be read',
+              body:
+                  'Here is what you photographed, so you can find them '
+                  'again.',
+            ),
+            const SizedBox(height: 16),
+            CardColumns(
+              gap: 0,
+              maxColumns: 2,
               children: [
-                const ScanHeading(
-                  'None of them could be read',
-                  body:
-                      'Here is what you photographed, so you can find them '
-                      'again.',
-                ),
-                const SizedBox(height: 16),
                 for (final outcome in state.failed)
                   _FailureCard(outcome: outcome),
               ],
             ),
-          ),
+          ],
+        ),
+        actions: [
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonal(
-                  onPressed: controller.reset,
-                  child: const Text('Start again'),
-                ),
+              child: ButtonGroup(
+                children: [
+                  FilledButton.tonal(
+                    onPressed: controller.reset,
+                    child: const Text('Start again'),
+                  ),
+                ],
               ),
             ),
           ),
@@ -70,52 +78,62 @@ class BulkReviewList extends StatelessWidget {
       );
     }
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ScanHeading(
-                '${state.readable.length} read',
-                body:
-                    'Everything is ticked. Untick anything you do not want, '
-                    'fix a name if it is wrong, then save the lot.',
-              ),
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          ScanHeading(
+            '${state.readable.length} read',
+            body:
+                'Everything is ticked. Untick anything you do not want, '
+                'fix a name if it is wrong, then save the lot.',
+          ),
 
-              // Said at the top and shown before the successes. Anything that
-              // needs the user to walk back to the pile has to be seen before
-              // they press Save and put the phone down — under forty cards it
-              // may as well not be there.
-              if (state.failed.isNotEmpty || state.labelUnread.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                _NeedsAnotherLook(
-                  failed: state.failed.length,
-                  labelUnread: state.labelUnread.length,
-                ),
-              ],
+          // Said at the top and shown before the successes. Anything that
+          // needs the user to walk back to the pile has to be seen before
+          // they press Save and put the phone down — under forty cards it
+          // may as well not be there.
+          if (state.failed.isNotEmpty || state.labelUnread.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _NeedsAnotherLook(
+              failed: state.failed.length,
+              labelUnread: state.labelUnread.length,
+            ),
+          ],
 
-              if (state.failed.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                SectionLabel(
-                  state.failed.length == 1
-                      ? '1 could not be read'
-                      : '${state.failed.length} could not be read',
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                ),
+          if (state.failed.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SectionLabel(
+              state.failed.length == 1
+                  ? '1 could not be read'
+                  : '${state.failed.length} could not be read',
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            ),
+            CardColumns(
+              gap: 0,
+              maxColumns: 2,
+              children: [
                 for (final outcome in state.failed)
                   _FailureCard(outcome: outcome),
-                Text(
-                  'These are not saved. Photograph them again — the pictures '
-                  'above are here to help you find them, and go when you '
-                  'leave this screen.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
               ],
+            ),
+            Text(
+              'These are not saved. Photograph them again — the pictures '
+              'above are here to help you find them, and go when you '
+              'leave this screen.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
 
-              const SizedBox(height: 16),
+          const SizedBox(height: 16),
+          CardColumns.dealt(
+            gap: 0,
+            maxColumns: 2,
+            children: [
               for (final outcome in state.readable)
                 _OutcomeCard(
                   outcome: outcome,
@@ -128,24 +146,27 @@ class BulkReviewList extends StatelessWidget {
                 ),
             ],
           ),
-        ),
+        ],
+      ),
+      actions: [
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: SaveButton(
-                icon: Icons.check,
-                total: accepted,
-                onSave: accepted == 0
-                    ? null
-                    : (progress) =>
-                          controller.saveAccepted(onProgress: progress),
-                label: accepted == 1
-                    ? 'Save 1 garment'
-                    : 'Save $accepted garments',
-              ),
+            child: ButtonGroup(
+              children: [
+                SaveButton(
+                  icon: Icons.check,
+                  total: accepted,
+                  onSave: accepted == 0
+                      ? null
+                      : (progress) =>
+                            controller.saveAccepted(onProgress: progress),
+                  label: accepted == 1
+                      ? 'Save 1 garment'
+                      : 'Save $accepted garments',
+                ),
+              ],
             ),
           ),
         ),

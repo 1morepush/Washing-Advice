@@ -18,6 +18,7 @@ import '../../widgets/status_message.dart';
 import '../wardrobe/mask_edit.dart' show MaskGeometry;
 import 'crop.dart';
 import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 /// Opens the cropper for [image] and returns the cropped version.
 ///
@@ -113,7 +114,8 @@ class _CropScreenState extends State<CropScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: wideWidth,
         leading: const CloseButton(),
         title: const AppBarTitle('Frame the garment'),
       ),
@@ -124,107 +126,117 @@ class _CropScreenState extends State<CropScreen> {
           detail: failure,
         ),
         (_, null) => const Center(child: CircularProgressIndicator()),
-        (_, final ui.Image decoded) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                'Drag the corners in so the garment fills the frame. The '
-                'background is worked out from the edges of the photo, so the '
-                'less of the room is in shot the better the cutout.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+        (_, final ui.Image decoded) => ReadableBody(
+          width: wideWidth,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Prose(
+                  child: Text(
+                    'Drag the corners in so the garment fills the frame. The '
+                    'background is worked out from the edges of the photo, so the '
+                    'less of the room is in shot the better the cutout.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final geometry = MaskGeometry.fit(
-                      _imageSize,
-                      constraints.biggest,
-                    );
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final geometry = MaskGeometry.fit(
+                        _imageSize,
+                        constraints.biggest,
+                      );
 
-                    return Listener(
-                      key: cropCanvasKey,
-                      onPointerDown: (event) {
-                        setState(() {
-                          _holding = handleAt(
-                            _crop!,
-                            geometry.toImage(event.localPosition),
-                            // A comfortable finger radius, converted once so
-                            // the tolerance is the same on any screen.
-                            tolerance: geometry.brushToImage(28),
-                          );
-                        });
-                      },
-                      onPointerMove: (event) {
-                        if (_holding case final CropHandle handle) {
+                      return Listener(
+                        key: cropCanvasKey,
+                        onPointerDown: (event) {
                           setState(() {
-                            _crop = dragHandle(
-                              crop: _crop!,
-                              handle: handle,
-                              point: geometry.toImage(event.localPosition),
-                              delta: Offset(
-                                event.delta.dx / geometry.scale,
-                                event.delta.dy / geometry.scale,
-                              ),
-                              imageSize: _imageSize,
+                            _holding = handleAt(
+                              _crop!,
+                              geometry.toImage(event.localPosition),
+                              // A comfortable finger radius, converted once so
+                              // the tolerance is the same on any screen.
+                              tolerance: geometry.brushToImage(28),
                             );
                           });
-                        }
-                      },
-                      onPointerUp: (_) => setState(() => _holding = null),
-                      onPointerCancel: (_) => setState(() => _holding = null),
-                      child: CustomPaint(
-                        painter: _CropPainter(
-                          image: decoded,
-                          crop: _crop!,
-                          geometry: geometry,
-                          scrim: theme.colorScheme.scrim,
-                          line: Colors.white,
+                        },
+                        onPointerMove: (event) {
+                          if (_holding case final CropHandle handle) {
+                            setState(() {
+                              _crop = dragHandle(
+                                crop: _crop!,
+                                handle: handle,
+                                point: geometry.toImage(event.localPosition),
+                                delta: Offset(
+                                  event.delta.dx / geometry.scale,
+                                  event.delta.dy / geometry.scale,
+                                ),
+                                imageSize: _imageSize,
+                              );
+                            });
+                          }
+                        },
+                        onPointerUp: (_) => setState(() => _holding = null),
+                        onPointerCancel: (_) => setState(() => _holding = null),
+                        child: CustomPaint(
+                          painter: _CropPainter(
+                            image: decoded,
+                            crop: _crop!,
+                            geometry: geometry,
+                            scrim: theme.colorScheme.scrim,
+                            line: Colors.white,
+                          ),
+                          size: Size.infinite,
                         ),
-                        size: Size.infinite,
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(
-                  children: [
-                    FilledButton.tonal(
-                      onPressed: _saving
-                          ? null
-                          : () =>
-                                setState(() => _crop = wholeFrame(_imageSize)),
-                      child: const Text('Reset'),
-                    ),
-                    const Spacer(),
-                    if (_saving)
-                      const Padding(
-                        padding: EdgeInsets.only(right: 12),
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      FilledButton.tonal(
+                        onPressed: _saving
+                            ? null
+                            : () => setState(
+                                () => _crop = wholeFrame(_imageSize),
+                              ),
+                        child: const Text('Reset'),
                       ),
-                    FilledButton(
-                      onPressed: _saving ? null : _apply,
-                      child: const Text('Use this'),
-                    ),
-                  ],
+                      if (isWide(context))
+                        const SizedBox(width: 12)
+                      else
+                        const Spacer(),
+                      if (_saving)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 12),
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      FilledButton(
+                        onPressed: _saving ? null : _apply,
+                        child: const Text('Use this'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       },
     );

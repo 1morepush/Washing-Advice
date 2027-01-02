@@ -25,6 +25,7 @@ import 'outfit_source.dart';
 import 'saved_outfits.dart';
 import 'stylist_controller.dart';
 import '../history/wear_log.dart';
+import '../../widgets/wide_layout.dart';
 
 /// Whether to also ask what the wardrobe is missing.
 ///
@@ -114,61 +115,74 @@ class _Intro extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // What it is, and beside it in a wide window how to ask.
+    return CardColumns(
+      gap: 16,
+      columnGap: 32,
+      maxColumns: 2,
       children: [
-        Text(
-          // Saying plainly what happens and what it is worth. The outfits above
-          // can defend every one of their reasons; this is taste, and someone
-          // deciding whether to take the advice needs to know that up front
-          // rather than infer it from a heading.
-          'Sends what your wardrobe is made of — not your photographs — and '
-          'asks for outfits. It notices things the app cannot: pattern against '
-          'pattern, proportion, how dressy something reads. Treat it as an '
-          'opinion.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: note,
-          decoration: const InputDecoration(
-            labelText: 'Anything to add? (optional)',
-            hintText: 'e.g. it will be cold, or I am meeting a client',
-          ),
-          textInputAction: TextInputAction.done,
-          maxLines: 2,
-          minLines: 1,
-        ),
-        const SizedBox(height: 8),
-        CheckboxListTile(
-          value: ref.watch(suggestGapsProvider),
-          onChanged: (on) =>
-              ref.read(suggestGapsProvider.notifier).state = on ?? false,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('Also say what I am missing'),
-          subtitle: Text(
-            'Names pieces you do not own that would go with your clothes.',
-            style: theme.textTheme.bodySmall?.copyWith(
+        Prose(
+          child: Text(
+            // Saying plainly what happens and what it is worth. The outfits above
+            // can defend every one of their reasons; this is taste, and someone
+            // deciding whether to take the advice needs to know that up front
+            // rather than infer it from a heading.
+            'Sends what your wardrobe is made of — not your photographs — and '
+            'asks for outfits. It notices things the app cannot: pattern against '
+            'pattern, proportion, how dressy something reads. Treat it as an '
+            'opinion.',
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          onPressed: onAsk,
-          icon: const Icon(Icons.auto_awesome, size: 18),
-          label: const Text('Ask for ideas'),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Uses the occasion and season chosen on this tab.',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: note,
+              decoration: const InputDecoration(
+                labelText: 'Anything to add? (optional)',
+                hintText: 'e.g. it will be cold, or I am meeting a client',
+              ),
+              textInputAction: TextInputAction.done,
+              maxLines: 2,
+              minLines: 1,
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              value: ref.watch(suggestGapsProvider),
+              onChanged: (on) =>
+                  ref.read(suggestGapsProvider.notifier).state = on ?? false,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Also say what I am missing'),
+              subtitle: Text(
+                'Names pieces you do not own that would go with your clothes.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ButtonGroup(
+              children: [
+                FilledButton.icon(
+                  onPressed: onAsk,
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: const Text('Ask for ideas'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Uses the occasion and season chosen on this tab.',
+              textAlign: isWide(context) ? null : TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -207,8 +221,13 @@ class _Ideas extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final outfit in state.outfits)
-          _IdeaCard(outfit: outfit, occasion: state.occasion),
+        CardColumns(
+          gap: 0,
+          children: [
+            for (final outfit in state.outfits)
+              _IdeaCard(outfit: outfit, occasion: state.occasion),
+          ],
+        ),
         if (state.pieces.isNotEmpty) _Missing(pieces: state.pieces),
         if (state.setAside.isNotEmpty) ...[
           const SizedBox(height: 4),
@@ -235,7 +254,10 @@ class _Ideas extends ConsumerWidget {
             style: theme.textTheme.bodyMedium,
           ),
         ),
-        Center(
+        Align(
+          alignment: isWide(context)
+              ? AlignmentDirectional.centerStart
+              : Alignment.center,
           child: TextButton.icon(
             onPressed: onAskAgain,
             icon: const Icon(Icons.refresh, size: 18),
@@ -290,7 +312,10 @@ class _Missing extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        for (final piece in pieces) _MissingCard(piece: piece),
+        CardColumns(
+          gap: 0,
+          children: [for (final piece in pieces) _MissingCard(piece: piece)],
+        ),
       ],
     );
   }

@@ -36,6 +36,7 @@ import 'price_links.dart';
 import 'price_results.dart';
 import 'price_suggestion.dart';
 import 'typed_prices.dart';
+import '../../../widgets/wide_layout.dart';
 
 class PriceSection extends ConsumerStatefulWidget {
   const PriceSection({required this.listing, required this.session, super.key});
@@ -173,18 +174,19 @@ class _PriceSectionState extends ConsumerState<PriceSection> {
               session.edit((listing) => _withPhrase(listing, retail: text)),
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: why == null && !_looking ? _lookUp : null,
-            icon: _looking
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.search),
-            label: Text(_looking ? 'Looking up prices…' : 'Look up prices'),
-          ),
+        ButtonGroup(
+          children: [
+            FilledButton.icon(
+              onPressed: why == null && !_looking ? _lookUp : null,
+              icon: _looking
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.search),
+              label: Text(_looking ? 'Looking up prices…' : 'Look up prices'),
+            ),
+          ],
         ),
         if (why != null) ...[const SizedBox(height: 8), QuietText(why)],
         if (_looking && _waking) ...[

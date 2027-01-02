@@ -20,14 +20,17 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import 'saved_filters.dart';
 import 'wardrobe_screen.dart';
+import '../../widgets/wide_layout.dart';
 
 /// Opens the filter sheet, applying changes as they are made.
-Future<void> showFilterSheet(BuildContext context) => showModalBottomSheet(
-  context: context,
+Future<void> showFilterSheet(BuildContext context) => showSheet(
+  context,
+  width: 760,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (context) =>
-      const FractionallySizedBox(heightFactor: 0.85, child: FilterSheet()),
+  builder: (context) => isWide(context)
+      ? const FilterSheet()
+      : const FractionallySizedBox(heightFactor: 0.85, child: FilterSheet()),
 );
 
 /// Whether [query] shows only what can be worn right now.
@@ -46,6 +49,7 @@ class FilterSheet extends ConsumerWidget {
         ref.read(wardrobeQueryProvider.notifier).update(change);
 
     return Column(
+      mainAxisSize: isWide(context) ? MainAxisSize.min : MainAxisSize.max,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -66,8 +70,9 @@ class FilterSheet extends ConsumerWidget {
             ],
           ),
         ),
-        Expanded(
+        RowFill(
           child: ListView(
+            shrinkWrap: isWide(context),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
             children: [
               const _SavedSection(),
@@ -175,7 +180,7 @@ class FilterSheet extends ConsumerWidget {
         ),
         SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: EdgeInsets.fromLTRB(16, isWide(context) ? 12 : 0, 16, 16),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final hasSave = query != WardrobeScreen.baseline;
@@ -199,7 +204,7 @@ class FilterSheet extends ConsumerWidget {
                 return Row(
                   children: [
                     if (hasSave) ...[save, const SizedBox(width: 8)],
-                    Expanded(child: show),
+                    RowFill(child: show),
                   ],
                 );
               },

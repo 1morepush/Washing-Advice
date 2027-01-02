@@ -20,6 +20,8 @@ import '../../core/providers.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/status_message.dart';
 import 'edit_item_fields.dart';
+import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 class EditItemScreen extends ConsumerWidget {
   const EditItemScreen({required this.id, super.key});
@@ -31,7 +33,8 @@ class EditItemScreen extends ConsumerWidget {
     final item = ref.watch(itemProvider(id));
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: twoPaneWidth,
         leading: backLeading(context, '/item/${id.value}'),
         title: const Text('Edit item'),
       ),
@@ -199,106 +202,131 @@ class _FormState extends ConsumerState<_Form> {
     final theme = Theme.of(context);
     final preview = _edited;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+    return ActionPage(
+      width: twoPaneWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          CardColumns(
+            gap: 24,
+            columnGap: 32,
+            maxColumns: 2,
+            // What it is called and how it is kept, beside what it is made of and what
+            // that means for the wash.
+            columnOf: (index, _) => const [0, 1, 1, 0, 1][index],
             children: [
-              TextField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'Name'),
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _brand,
-                decoration: const InputDecoration(labelText: 'Brand'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _size,
-                decoration: const InputDecoration(labelText: 'Size'),
-              ),
-
-              const SizedBox(height: 24),
-              FieldHeading(
-                title: 'Type',
-                belief: widget.original.type,
-                isEdited: _type != widget.original.type.value,
-              ),
-              DropdownButtonFormField<ItemType>(
-                initialValue: _type,
-                isExpanded: true,
-                items: [
-                  for (final type in ItemType.values)
-                    DropdownMenuItem(value: type, child: Text(type.label)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _name,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _brand,
+                    decoration: const InputDecoration(labelText: 'Brand'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _size,
+                    decoration: const InputDecoration(labelText: 'Size'),
+                  ),
+                  const SizedBox(height: 24),
+                  FieldHeading(
+                    title: 'Type',
+                    belief: widget.original.type,
+                    isEdited: _type != widget.original.type.value,
+                  ),
+                  DropdownButtonFormField<ItemType>(
+                    initialValue: _type,
+                    isExpanded: true,
+                    items: [
+                      for (final type in ItemType.values)
+                        DropdownMenuItem(value: type, child: Text(type.label)),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _type = value ?? _type),
+                  ),
                 ],
-                onChanged: (value) => setState(() => _type = value ?? _type),
               ),
-
-              const SizedBox(height: 24),
-              FieldHeading(
-                title: 'Fabric',
-                belief: widget.original.composition,
-                isEdited: !_sameComposition,
-              ),
-              CompositionEditor(
-                composition: _composition,
-                onChanged: (value) => setState(() => _composition = value),
-              ),
-
-              const SizedBox(height: 24),
-              FieldHeading(
-                title: 'Color',
-                belief: widget.original.colors,
-                isEdited: !_sameColors,
-              ),
-              ColorEditor(
-                colors: _colors,
-                onChanged: (value) => setState(() => _colors = value),
-              ),
-
-              const SizedBox(height: 24),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _isFavorite,
-                onChanged: (value) => setState(() => _isFavorite = value),
-                title: const Text('Favorite'),
-              ),
-              DropdownButtonFormField<LifecycleState>(
-                initialValue: _lifecycle,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Status'),
-                items: [
-                  // Not "Removed". That is what Delete does, and it is a
-                  // tombstone rather than a status anyone sets by hand.
-                  for (final state in LifecycleState.values)
-                    if (state != LifecycleState.removed)
-                      DropdownMenuItem(value: state, child: Text(state.label)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FieldHeading(
+                    title: 'Fabric',
+                    belief: widget.original.composition,
+                    isEdited: !_sameComposition,
+                  ),
+                  CompositionEditor(
+                    composition: _composition,
+                    onChanged: (value) => setState(() => _composition = value),
+                  ),
                 ],
-                onChanged: (value) =>
-                    setState(() => _lifecycle = value ?? _lifecycle),
               ),
-
-              const SizedBox(height: 12),
-              TextField(
-                controller: _notes,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Notes'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FieldHeading(
+                    title: 'Color',
+                    belief: widget.original.colors,
+                    isEdited: !_sameColors,
+                  ),
+                  ColorEditor(
+                    colors: _colors,
+                    onChanged: (value) => setState(() => _colors = value),
+                  ),
+                ],
               ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _isFavorite,
+                    onChanged: (value) => setState(() => _isFavorite = value),
+                    title: const Text('Favorite'),
+                  ),
+                  DropdownButtonFormField<LifecycleState>(
+                    initialValue: _lifecycle,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Status'),
+                    items: [
+                      // Not "Removed". That is what Delete does, and it is a
+                      // tombstone rather than a status anyone sets by hand.
+                      for (final state in LifecycleState.values)
+                        if (state != LifecycleState.removed)
+                          DropdownMenuItem(
+                            value: state,
+                            child: Text(state.label),
+                          ),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _lifecycle = value ?? _lifecycle),
+                  ),
 
-              const SizedBox(height: 24),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _notes,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Notes'),
+                  ),
+                ],
+              ),
               CarePreview(item: preview, theme: theme),
             ],
           ),
-        ),
+        ],
+      ),
+      actions: [
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Expanded(
+                RowFill(
                   child: OutlinedButton(
                     onPressed: () =>
                         context.backOr('/item/${widget.original.id.value}'),
@@ -306,7 +334,7 @@ class _FormState extends ConsumerState<_Form> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
+                RowFill(
                   flex: 2,
                   child: FilledButton(
                     onPressed: _saving ? null : _save,

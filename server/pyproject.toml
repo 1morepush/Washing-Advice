@@ -35,7 +35,13 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-filterwarnings = ["error"]
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "error",
+    # Raised inside anyio's own pytest plugin as it loads, with pytest 9.2. As an
+    # error it stops the run before the first test. Remove once anyio has moved.
+    "ignore:_pytest.python.CallSpec2:pytest.PytestRemovedIn10Warning",
+]
 
 [tool.ruff]
 # 100 rather than 88: this codebase carries a lot of explanatory prose in

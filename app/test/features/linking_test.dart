@@ -22,6 +22,7 @@ import 'package:washing_advice/features/sync/link_screen.dart';
 import 'package:washing_advice/features/sync/pairing.dart';
 import 'package:washing_advice/features/sync/pairing_code.dart';
 import 'package:washing_advice/features/sync/qr_view.dart';
+import 'package:washing_advice/features/sync/scan_camera.dart';
 import 'package:washing_advice/features/sync/sync_controller.dart';
 import 'package:washing_advice/main.dart';
 
@@ -66,6 +67,7 @@ void main() {
     List<WardrobeItem> wardrobe = const [],
     bool live = true,
     bool browserTab = false,
+    ScanCamera? camera,
     String? page,
     Size size = const Size(400, 1600),
     double text = 1,
@@ -90,6 +92,7 @@ void main() {
         imageStoreProvider.overrideWithValue(MemoryImageStore()),
         nudgesProvider.overrideWithValue(RecordingNudges()),
         phoneBrowserTabProvider.overrideWithValue(browserTab),
+        scanCameraProvider.overrideWithValue(camera),
         pageAddressProvider.overrideWithValue(
           page == null ? null : Uri.parse(page),
         ),
@@ -279,6 +282,78 @@ void main() {
       await tap(tester, tick);
       await tap(tester, linkButton);
       expect(settings.syncToken, _theirs.token);
+    });
+
+    group('with the camera', () {
+      late ValueChanged<String> sees;
+      late ValueChanged<String> fails;
+      final picture = find.byKey(const Key('picture'));
+      Widget camera({
+        required ValueChanged<String> onText,
+        required ValueChanged<String> onProblem,
+      }) {
+        sees = onText;
+        fails = onProblem;
+        return const SizedBox.expand(key: Key('picture'));
+      }
+
+      testWidgets('the camera waits to be asked', (tester) async {
+        await open(tester, camera: camera);
+        expect(picture, findsNothing);
+        await tap(tester, find.text('Scan the code'));
+        expect(picture, findsOneWidget);
+        await tap(tester, find.text('Stop scanning'));
+        expect(picture, findsNothing);
+      });
+
+      testWidgets('a scanned code still waits to be agreed to', (tester) async {
+        await open(tester, camera: camera);
+        await tap(tester, find.text('Scan the code'));
+        final link = _theirs.linkFor(Uri.parse('https://app.example.com/'));
+        sees(link);
+        sees(link);
+        await tester.pumpAndSettle();
+
+        expect(picture, findsNothing);
+        expect(find.text('https://wash.example.com'), findsOneWidget);
+        expect(settings.syncToken, isNull);
+
+        await tap(tester, tick);
+        await tap(tester, linkButton);
+        expect(settings.syncToken, _theirs.token);
+      });
+
+      testWidgets('some other square is said, and it keeps looking', (
+        tester,
+      ) async {
+        await open(tester, camera: camera);
+        await tap(tester, find.text('Scan the code'));
+        sees('https://example.com/menu');
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('not a Washing Advice code'),
+          findsOneWidget,
+        );
+        expect(picture, findsOneWidget);
+      });
+
+      testWidgets('no camera is said, and pasting still works', (tester) async {
+        await open(tester, camera: camera);
+        await tap(tester, find.text('Scan the code'));
+        fails('The camera could not be opened.');
+        await tester.pumpAndSettle();
+        expect(picture, findsNothing);
+        expect(find.text('The camera could not be opened.'), findsOneWidget);
+
+        clipboard = _theirs.encode();
+        await tap(tester, find.text('Paste the code'));
+        expect(find.text('https://wash.example.com'), findsOneWidget);
+      });
+
+      testWidgets('a computer is not offered it', (tester) async {
+        await open(tester);
+        expect(find.text('Scan the code'), findsNothing);
+      });
     });
 
     testWidgets('says what will be sent when there is a wardrobe here', (

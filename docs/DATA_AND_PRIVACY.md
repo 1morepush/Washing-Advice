@@ -128,6 +128,9 @@ Stated plainly, because the code says so too.
   for it, and the refusal paths are tested — but a container has no camera, so
   the happy path is unverified until someone runs it on a handset. That is the
   one thing here that needs hardware rather than code.
+- **Scanning another device's code has not been tried on a handset.** It was run
+  in Chromium with a recorded picture for a camera. The pictures it looks at are
+  read in the app and dropped: none is stored or sent.
 - **The bottom bar, the Rinse look and the picture viewer have only been seen in
   a web build.** Every screen was driven in a browser in Light, Dark and AMOLED
   and is covered by widget tests, but none of it has run on a handset. That

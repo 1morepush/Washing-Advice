@@ -29,6 +29,7 @@ import 'address_bar.dart';
 import 'pairing.dart';
 import 'pairing_code.dart';
 import 'qr_view.dart';
+import 'scan_camera.dart';
 import 'sync_controller.dart';
 import 'sync_section.dart' show SyncStatus;
 
@@ -148,7 +149,7 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
 }
 
 /// Asks for the code from the other device.
-class _Enter extends StatefulWidget {
+class _Enter extends ConsumerStatefulWidget {
   const _Enter({
     required this.problem,
     required this.onEntered,
@@ -160,20 +161,88 @@ class _Enter extends StatefulWidget {
   final ValueChanged<PairingCode> onTyped;
 
   @override
-  State<_Enter> createState() => _EnterState();
+  ConsumerState<_Enter> createState() => _EnterState();
 }
 
-class _EnterState extends State<_Enter> {
+class _EnterState extends ConsumerState<_Enter> {
   final _text = TextEditingController();
 
   /// The button found nothing to paste, or was not allowed to look.
   bool _nothingPasted = false;
+
+  bool _scanning = false;
+
+  /// Why the camera is of no use, or what it is looking at instead.
+  String? _scanProblem;
 
   @override
   void dispose() {
     _text.dispose();
     super.dispose();
   }
+
+  void _scanned(String text) {
+    // The camera may have one more look before it is put away.
+    if (!mounted || !_scanning) return;
+    if (PairingCode.looksLikeOne(text)) {
+      setState(() => _scanning = false);
+      widget.onEntered(text);
+      return;
+    }
+    // Some other square: on a parcel, or a washing machine. Keep looking.
+    const other =
+        'That is not a Washing Advice code. Point the camera at the square on '
+        'your other device.';
+    if (_scanProblem != other) setState(() => _scanProblem = other);
+  }
+
+  List<Widget> _scanner(ScanCamera camera) => [
+    if (_scanProblem case final problem?) _Problem(problem),
+    if (_scanning) ...[
+      Center(
+        // Kept as it is when a message appears above it.
+        key: const ValueKey('camera'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: ClipRRect(
+            borderRadius: context.rinse.tileBorderRadius,
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Semantics(
+                label: 'Camera, looking for the code',
+                child: camera(
+                  onText: _scanned,
+                  onProblem: (problem) => setState(() {
+                    _scanning = false;
+                    _scanProblem = problem;
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      const _Words('Move closer until the square fills most of the picture.'),
+      const SizedBox(height: 12),
+      OutlinedButton(
+        onPressed: () => setState(() {
+          _scanning = false;
+          _scanProblem = null;
+        }),
+        child: const Text('Stop scanning'),
+      ),
+    ] else
+      FilledButton.icon(
+        onPressed: () => setState(() {
+          _scanning = true;
+          _scanProblem = null;
+        }),
+        icon: const Icon(Icons.qr_code_scanner),
+        label: const Text('Scan the code'),
+      ),
+    const SizedBox(height: 16),
+  ];
 
   Future<void> _paste() async {
     String? text;
@@ -191,54 +260,65 @@ class _EnterState extends State<_Enter> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const _Heading('Join a wardrobe you already have'),
-      const _Words(
-        'On your other device, open Settings, then Sync, then "Link another '
-        'device". Scan the square with this device\'s camera, or copy the '
-        'code there and paste it here.',
-      ),
-      const SizedBox(height: 16),
-      TextField(
-        controller: _text,
-        autocorrect: false,
-        enableSuggestions: false,
-        minLines: 1,
-        maxLines: 4,
-        // Said outright: a box of several lines otherwise takes Enter to mean
-        // another line, and at a keyboard Enter is how this is sent.
-        keyboardType: TextInputType.text,
-        textInputAction: TextInputAction.done,
-        onSubmitted: widget.onEntered,
-        decoration: InputDecoration(
-          labelText: 'Code from the other device',
-          hintText: 'WA1-…',
-          errorText: _nothingPasted
-              ? 'There was nothing to paste. If you have copied the code, '
-                    'press and hold in this box and choose Paste.'
-              : widget.problem,
-          errorMaxLines: 6,
+  Widget build(BuildContext context) {
+    final camera = ref.watch(scanCameraProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Heading('Join a wardrobe you already have'),
+        _Words(
+          'On your other device, open Settings, then Sync, then "Link a device", '
+          'and turn on sync if it is off. '
+          '${camera == null ? 'Copy the code there and paste it here.' : 'Press "Show the code" there and scan it from here, or copy the code and paste it.'}',
         ),
-      ),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: _paste,
-        icon: const Icon(Icons.content_paste),
-        label: const Text('Paste the code'),
-      ),
-      const SizedBox(height: 8),
-      OutlinedButton(
-        onPressed: () {
-          setState(() => _nothingPasted = false);
-          widget.onEntered(_text.text);
-        },
-        child: const Text('Continue'),
-      ),
-      _TypeIt(onTyped: widget.onTyped),
-    ],
-  );
+        const SizedBox(height: 16),
+        if (camera != null) ..._scanner(camera),
+        TextField(
+          controller: _text,
+          autocorrect: false,
+          enableSuggestions: false,
+          minLines: 1,
+          maxLines: 4,
+          // Said outright: a box of several lines otherwise takes Enter to mean
+          // another line, and at a keyboard Enter is how this is sent.
+          keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.done,
+          onSubmitted: widget.onEntered,
+          decoration: InputDecoration(
+            labelText: 'Code from the other device',
+            hintText: 'WA1-…',
+            errorText: _nothingPasted
+                ? 'There was nothing to paste. If you have copied the code, '
+                      'press and hold in this box and choose Paste.'
+                : widget.problem,
+            errorMaxLines: 6,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (camera == null)
+          FilledButton.icon(
+            onPressed: _paste,
+            icon: const Icon(Icons.content_paste),
+            label: const Text('Paste the code'),
+          )
+        else
+          FilledButton.tonalIcon(
+            onPressed: _paste,
+            icon: const Icon(Icons.content_paste),
+            label: const Text('Paste the code'),
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: () {
+            setState(() => _nothingPasted = false);
+            widget.onEntered(_text.text);
+          },
+          child: const Text('Continue'),
+        ),
+        _TypeIt(onTyped: widget.onTyped),
+      ],
+    );
+  }
 }
 
 /// For two devices that can neither see nor message each other: the address
@@ -671,8 +751,9 @@ class _BrowserTabNoteState extends State<_BrowserTabNote> {
         Text(
           'Do you open Washing Advice from your Home Screen? That app can keep '
           'a wardrobe of its own, apart from this browser, and linking here '
-          'would not link it. Copy the code, open the '
-          'app there, and paste it under Settings, Sync, Link a device.',
+          'would not link it. Open the app there instead, go to Settings, Sync, '
+          'Link a device, and press Scan the code. Or copy the code here and '
+          'paste it there.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 10),
@@ -736,9 +817,9 @@ class _ShareState extends ConsumerState<_Share> {
       children: [
         const _Heading('Link another device'),
         const _Words(
-          'Scan the square with the other device\'s camera. Or copy the code, '
-          'send it to yourself, and paste it there under Settings, Sync, Link '
-          'a device.',
+          'On a phone, open Washing Advice, go to Settings, Sync, Link a '
+          'device, and press Scan the code. On a computer, copy the code, send '
+          'it to yourself, and paste it in the same place.',
         ),
         const SizedBox(height: 12),
         _Server(code.server),

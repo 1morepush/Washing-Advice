@@ -478,9 +478,13 @@ def _gaussian(values: np.ndarray, sigma: float) -> np.ndarray:
     kernel /= kernel.sum()
 
     padded = np.pad(values, reach)
-    horizontal = sum(
-        weight * padded[:, reach + offset : reach + offset + values.shape[1]]
-        for offset, weight in zip(offsets.tolist(), kernel.tolist(), strict=True)
+    # `asarray` because `sum` is typed as possibly its starting 0; never so here,
+    # the kernel always has a middle.
+    horizontal = np.asarray(
+        sum(
+            weight * padded[:, reach + offset : reach + offset + values.shape[1]]
+            for offset, weight in zip(offsets.tolist(), kernel.tolist(), strict=True)
+        )
     )
     vertical = sum(
         weight * horizontal[reach + offset : reach + offset + values.shape[0], :]

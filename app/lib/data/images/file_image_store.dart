@@ -10,7 +10,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'image_store.dart';
 
-class FileImageStore implements ImageStore, FileBackedImageStore {
+class FileImageStore
+    implements ImageStore, FileBackedImageStore, NamedImageStore {
   FileImageStore._(this._directory);
 
   /// Opens a store over a directory chosen by the caller.
@@ -40,12 +41,39 @@ class FileImageStore implements ImageStore, FileBackedImageStore {
 
   final Directory _directory;
 
+  /// Written beside the real file and then moved over it, so that an app killed
+  /// halfway leaves the old picture, or none, and never the top half of a new
+  /// one. A half-written photograph would look present to everything that
+  /// checks, and sync would take it for the real one.
   @override
   Future<String> save(Uint8List bytes, {required String name}) async {
-    final file = File(p.join(_directory.path, '$name.png'));
-    await file.writeAsBytes(bytes, flush: true);
-    return file.uri.toString();
+    final file = _named(name);
+    final partial = File('${file.path}.part');
+    await partial.writeAsBytes(bytes, flush: true);
+    try {
+      await partial.rename(file.path);
+    } on FileSystemException {
+      // Windows refuses to move over a file somebody is reading. Writing into
+      // it still works, and is what this did for every save before.
+      await file.writeAsBytes(bytes, flush: true);
+      await partial.delete();
+    }
+    return uriFor(name);
   }
+
+  @override
+  String uriFor(String name) => _named(name).uri.toString();
+
+  @override
+  Future<String?> stampOf(String uri) async {
+    final file = _fileFor(uri);
+    if (file == null) return null;
+    final stat = await file.stat();
+    if (stat.type == FileSystemEntityType.notFound) return null;
+    return '${stat.modified.microsecondsSinceEpoch}:${stat.size}';
+  }
+
+  File _named(String name) => File(p.join(_directory.path, '$name.png'));
 
   @override
   Future<Uint8List?> read(String uri) async {

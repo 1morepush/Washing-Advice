@@ -34,6 +34,9 @@ dependencies:
   # Direct, not transitive: multipart parts need an explicit MediaType.
   http_parser: ^4.1.2
 
+  # SHA-256, which is how sync tells whether two devices hold the same bytes.
+  crypto: ^3.0.6
+
   # Small preferences: chosen machines, backend URL.
   shared_preferences: ^2.3.3
 

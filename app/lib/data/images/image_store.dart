@@ -47,6 +47,22 @@ abstract interface class FileBackedImageStore {
   String? pathFor(String uri);
 }
 
+/// An [ImageStore] that can say where a picture *would* be.
+///
+/// What sync needs, and optional for the same reason [FileBackedImageStore] is.
+/// A garment arriving from another device names its pictures as that device
+/// stored them; each has to be pointed at this device's place for a picture of
+/// that name before the picture itself is here.
+abstract interface class NamedImageStore {
+  /// The URI [ImageStore.save] would return for [name].
+  String uriFor(String name);
+
+  /// Something cheap that is different once the image at [uri] is, or null when
+  /// there is no image. Saves hashing every photograph to find the one that
+  /// changed.
+  Future<String?> stampOf(String uri);
+}
+
 /// Names a stored image deterministically.
 ///
 /// Derived from the item and role rather than random, so re-running a cutout
@@ -97,7 +113,7 @@ const handEditedSuffix = '-edited';
 /// treating every existing cutout as hand-made — would make "Redo cutouts" a
 /// button that does nothing on exactly the wardrobes that need it.
 bool isHandEditedCutout(String? cutoutUri) =>
-    cutoutUri != null && cutoutUri.contains('-cutout$handEditedSuffix');
+    cutoutUri != null && isHandFinishedCutout(cutoutUri);
 
 /// Names a stored photograph on a listing.
 ///

@@ -52,6 +52,18 @@ flutter build windows --release
 The app is then in `app\build\windows\x64\runner\Release`. Keep the folder
 together: the `.exe` needs the files beside it.
 
+## Keep your build up to date
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\update-windows.ps1
+```
+
+This downloads the newest code, builds it, and replaces the app in
+`build\windows\Washing Advice`, so there is one folder and its path never
+changes. If the app is open, it waits for you to close it. Your wardrobe is kept
+[somewhere else](#where-your-wardrobe-is) and is not touched, and if the build
+fails you keep the app you had.
+
 ## What is different
 
 - Navigation is a rail down the side when the window is wide enough.

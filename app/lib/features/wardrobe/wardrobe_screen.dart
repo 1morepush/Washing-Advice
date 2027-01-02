@@ -13,6 +13,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/motion.dart';
 import '../laundry/laundry_controller.dart';
+import '../onboarding/server_nudge.dart';
 import 'bulk_edit.dart';
 import 'filter_sheet.dart';
 import 'saved_filters.dart';
@@ -180,6 +181,10 @@ Future<void> _chooseHowToAdd(BuildContext context) async {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Before the photographs are taken, not after they fail to send.
+            ServerNeededTile(
+              onTap: () => Navigator.pop(context, serverSetupRoute),
+            ),
             ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
               title: const Text('One garment'),
@@ -885,6 +890,7 @@ class _EmptyState extends StatelessWidget {
           icon: Icons.checkroom_outlined,
           title: 'Your wardrobe is empty',
           detail: 'Scan a garment to add the first item.',
+          action: ServerSetupButton(),
         );
 }
 

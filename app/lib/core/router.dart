@@ -5,6 +5,8 @@
 /// CI without an emulator. `/item/abc` opens that item directly.
 library;
 
+import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
@@ -18,6 +20,9 @@ import '../features/laundry/laundry_screen.dart';
 import '../features/laundry/worn_today_photo_screen.dart';
 import '../features/laundry/worn_today_screen.dart';
 import '../features/more/more_screen.dart';
+import '../features/onboarding/server_nudge.dart' show serverSetupRoute;
+import '../features/onboarding/server_setup_screen.dart';
+import '../features/onboarding/welcome_screen.dart';
 import '../features/outfits/outfits_screen.dart';
 import '../features/packing/packing_screen.dart';
 import '../features/pile/pile_screen.dart';
@@ -35,6 +40,9 @@ import '../features/sell/new_listing_screen.dart';
 import '../features/sell/sell_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/stains/stain_screen.dart';
+import '../features/sync/address_bar.dart';
+import '../features/sync/link_screen.dart';
+import '../features/sync/pairing.dart' show incomingCodeProvider;
 import '../features/today/today_screen.dart';
 import '../features/wardrobe/seasonal_swap_screen.dart';
 import '../features/wardrobe/edit_item_screen.dart';
@@ -42,6 +50,7 @@ import '../features/wardrobe/item_detail_screen.dart';
 import '../features/wardrobe/mask_editor_screen.dart';
 import '../features/wardrobe/wardrobe_screen.dart';
 import '../features/year/year_screen.dart';
+import 'settings.dart' show liveAppProvider;
 import '../widgets/app_shell.dart';
 import '../widgets/photo_viewer.dart';
 
@@ -78,6 +87,24 @@ GoRouter buildRouter({String initialLocation = '/'}) {
 /// The day a `?day=2026-03-04` asks about, or null for today.
 CalendarDate? _day(GoRouterState state) =>
     parseDateSlug(state.uri.queryParameters['day'] ?? '');
+
+/// Sends the demo home from the screens that are about somebody's own device.
+String? _liveOnly(BuildContext context, GoRouterState _) =>
+    ProviderScope.containerOf(context, listen: false).read(liveAppProvider)
+    ? null
+    : '/';
+
+/// Takes the code out of a pairing link, wipes the address, and goes to the
+/// screen that asks about it. Here rather than in a screen, so that no page is
+/// ever open at an address with somebody's sync token in it.
+String _receiveCode(BuildContext context, GoRouterState state) {
+  replaceAddress(linkRoute);
+  final container = ProviderScope.containerOf(context, listen: false);
+  if (container.read(liveAppProvider)) {
+    container.read(incomingCodeProvider).put(state.pathParameters['code']!);
+  }
+  return linkRoute;
+}
 
 GoRouter _router(String initialLocation) => GoRouter(
   initialLocation: initialLocation,
@@ -248,6 +275,26 @@ GoRouter _router(String initialLocation) => GoRouter(
     GoRoute(path: '/scan/spread', builder: (_, _) => const SpreadScanScreen()),
     GoRoute(path: '/scan/worn', builder: (_, _) => const WornPhotoScreen()),
     GoRoute(path: '/pile', builder: (_, _) => const PileScreen()),
+    // The first-run welcome and what it leads to, and linking a device. A code
+    // comes in on the last of these, from a QR code or a link.
+    GoRoute(
+      path: welcomeRoute,
+      redirect: _liveOnly,
+      builder: (_, _) => const WelcomeScreen(),
+    ),
+    GoRoute(
+      path: serverSetupRoute,
+      redirect: _liveOnly,
+      builder: (_, state) => ServerSetupScreen(
+        firstRun: state.uri.queryParameters['first'] == '1',
+      ),
+    ),
+    GoRoute(
+      path: linkRoute,
+      redirect: _liveOnly,
+      builder: (_, _) => const LinkScreen(),
+    ),
+    GoRoute(path: '$linkRoute/:code', redirect: _receiveCode),
     GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
   ],
 );

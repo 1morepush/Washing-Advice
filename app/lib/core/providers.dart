@@ -141,7 +141,11 @@ final itemProvider = FutureProvider.family<WardrobeItem?, ItemId>(
 /// reads `lastDiagnostics` off it. Everything that merely *scans* depends on
 /// the core's interface.
 final aiGatewayProvider = Provider<AiGateway>((ref) {
-  final gateway = AiGateway(baseUrl: _baseUri(ref.watch(backendUrlProvider)));
+  final gateway = AiGateway(
+    baseUrl: _baseUri(ref.watch(backendUrlProvider)),
+    serverChosen:
+        !ref.watch(liveAppProvider) || ref.watch(serverConfiguredProvider),
+  );
   ref.onDispose(gateway.close);
   return gateway;
 });

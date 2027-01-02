@@ -51,10 +51,17 @@ final class SyncDone extends SyncState {
 }
 
 final class SyncFailed extends SyncState {
-  const SyncFailed(this.message, {required this.isRetryable});
+  const SyncFailed(
+    this.message, {
+    required this.isRetryable,
+    this.garmentsSynced = false,
+  });
 
   final String message;
   final bool isRetryable;
+
+  /// Only the photographs were cut off; every garment went through.
+  final bool garmentsSynced;
 }
 
 /// Persists the cursors in the same store as every other setting.
@@ -206,7 +213,11 @@ class SyncController extends StateNotifier<SyncState> {
         // A failure although the garments are through, because it is one that
         // is worth another go and this is the state that says so.
         show(
-          SyncFailed(photos.problem!, isRetryable: photos.stopped!.isRetryable),
+          SyncFailed(
+            photos.problem!,
+            isRetryable: photos.stopped!.isRetryable,
+            garmentsSynced: true,
+          ),
         );
         return false;
       }

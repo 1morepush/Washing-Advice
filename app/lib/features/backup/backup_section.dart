@@ -16,6 +16,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/rinse_kit.dart' show InsetPanel;
 import 'backup_controller.dart';
+import 'backup_service.dart' show RestoreOutcome;
 import 'restore_dialogs.dart';
 
 /// The explanation behind the Backup group's info button.
@@ -132,10 +133,27 @@ class BackupSection extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: state.busy ? null : () => _restore(context, ref),
+          onPressed: state.busy ? null : () => restoreFromFile(context, ref),
           icon: const Icon(Icons.upload_file_outlined),
           label: const Text('Restore from a backup'),
         ),
+        const BackupActivityView(),
+      ],
+    );
+  }
+}
+
+/// How the chore in hand is getting on, or what the last one had to say.
+/// Nothing when there is neither.
+class BackupActivityView extends ConsumerWidget {
+  const BackupActivityView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(backupControllerProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         if (state.busy) ...[
           const SizedBox(height: 12),
           _Progress(state: state),
@@ -147,41 +165,46 @@ class BackupSection extends ConsumerWidget {
       ],
     );
   }
+}
 
-  Future<void> _restore(BuildContext context, WidgetRef ref) async {
-    final controller = ref.read(backupControllerProvider.notifier);
+/// Asks for a backup file, how to apply it, and applies it. Null when it was
+/// called off or did not work, which [BackupActivityView] explains.
+Future<RestoreOutcome?> restoreFromFile(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final controller = ref.read(backupControllerProvider.notifier);
 
-    final chosen = await controller.choose();
-    if (chosen == null || !context.mounted) return;
+  final chosen = await controller.choose();
+  if (chosen == null || !context.mounted) return null;
 
-    final previews = await controller.previews(chosen.backup);
-    final current = await controller.currentCounts();
-    if (!context.mounted) return;
+  final previews = await controller.previews(chosen.backup);
+  final current = await controller.currentCounts();
+  if (!context.mounted) return null;
 
-    final mode = await showDialog<RestoreMode>(
+  final mode = await showDialog<RestoreMode>(
+    context: context,
+    builder: (_) => RestoreChoiceDialog(
+      backup: chosen.backup,
+      fileName: chosen.fileName,
+      previews: previews,
+    ),
+  );
+  if (mode == null || !context.mounted) return null;
+
+  if (mode == RestoreMode.replace) {
+    final sure = await showDialog<bool>(
       context: context,
-      builder: (_) => RestoreChoiceDialog(
+      builder: (_) => ReplaceConfirmDialog(
         backup: chosen.backup,
-        fileName: chosen.fileName,
-        previews: previews,
+        current: current,
+        plan: previews[RestoreMode.replace]!,
       ),
     );
-    if (mode == null || !context.mounted) return;
-
-    if (mode == RestoreMode.replace) {
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (_) => ReplaceConfirmDialog(
-          backup: chosen.backup,
-          current: current,
-          plan: previews[RestoreMode.replace]!,
-        ),
-      );
-      if (sure != true || !context.mounted) return;
-    }
-
-    await controller.restore(chosen.backup, mode);
+    if (sure != true || !context.mounted) return null;
   }
+
+  return controller.restore(chosen.backup, mode);
 }
 
 class _Progress extends StatelessWidget {

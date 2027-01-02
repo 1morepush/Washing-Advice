@@ -25,6 +25,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          liveAppProvider.overrideWithValue(true),
           settingsStoreProvider.overrideWithValue(settings),
           syncControllerProvider.overrideWith(_Stuck.new),
         ],
@@ -53,14 +54,23 @@ void main() {
       'Garments up to date. 2 photos received.',
     ),
     (
+      'that only photos are still to come, when the garments went through',
+      const SyncFailed(
+        'Your garments are synced, but only 3 of 9 photos.',
+        isRetryable: true,
+        garmentsSynced: true,
+      ),
+      'Some photos are still to come. It will carry on by itself.',
+    ),
+    (
       'which photos did not fit',
       SyncDone(_nothingNew, photos: const PhotoReport(noRoom: 4, total: 4)),
-      'Garments up to date. The server has no room left: 4 photos not sent.',
+      'The server has no room left: 4 photos not sent.',
     ),
     (
       'nothing about photos when there is nothing to say',
       SyncDone(_nothingNew),
-      'Already up to date.',
+      'Up to date.',
     ),
   ]) {
     testWidgets('says $name', (tester) async {
@@ -69,6 +79,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            liveAppProvider.overrideWithValue(true),
             settingsStoreProvider.overrideWithValue(settings),
             syncControllerProvider.overrideWith((ref) => _Fixed(ref, state)),
           ],

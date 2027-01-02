@@ -29,6 +29,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     container = ProviderContainer(
       overrides: [
+        liveAppProvider.overrideWithValue(true),
         settingsStoreProvider.overrideWithValue(
           SettingsStore(await SharedPreferences.getInstance()),
         ),
@@ -136,7 +137,7 @@ void main() {
 
     // The server, on the folded row.
     await reveal(tester, find.text('Advanced'));
-    expect(find.text(defaultBackendUrl), findsOneWidget);
+    expect(find.text('Not set up'), findsOneWidget);
   });
 
   testWidgets('long explanations are behind a tap, and still there', (
@@ -206,7 +207,10 @@ void main() {
     );
     await tester.pump();
 
-    final row = find.byType(ExpansionTile);
+    final row = find.ancestor(
+      of: find.widgetWithText(TextField, 'Server address'),
+      matching: find.byType(ExpansionTile),
+    );
     expect(
       find.descendant(of: row, matching: find.text('http://saved.example')),
       findsOneWidget,
@@ -268,10 +272,7 @@ void main() {
       'Server address',
       'What\'s new',
     ]) {
-      // A field's label is drawn as text inside the field, not as a Text.
-      final finder = text == 'Sync token'
-          ? find.widgetWithText(TextField, text)
-          : find.text(text);
+      final finder = find.text(text);
       await reveal(tester, finder);
       expect(finder, findsOneWidget, reason: text);
     }

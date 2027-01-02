@@ -9,9 +9,10 @@ FROM python:3.11-slim AS builder
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
 
-COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14 /uv /usr/local/bin/uv
 
 WORKDIR /src
 
@@ -26,10 +27,14 @@ RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.11-slim AS runtime
 
+# RATE_LIMIT_TRUST_FORWARDED_FOR is off here, unlike the server's own default,
+# which suits Render's proxy. Facing a network directly, that header is whatever
+# the caller writes, and believing it would let anyone dodge the request limit.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/src/.venv/bin:$PATH" \
     SYNC_DB_PATH=/data/sync.db \
+    RATE_LIMIT_TRUST_FORWARDED_FOR=false \
     PORT=8000
 
 # Create a dedicated non-root user and writable directory for sync SQLite data.

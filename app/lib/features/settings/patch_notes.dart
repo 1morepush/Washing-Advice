@@ -104,7 +104,7 @@ final patchNotes = <Release>[
   Release(
     version: '0.50.0',
     name: 'A Matching Pair',
-    date: DateTime.utc(2027, 1, 1),
+    date: DateTime.utc(2027, 1, 2),
     headline: 'Two devices, one wardrobe, photos included',
     changes: [
       'Sync now carries your photos and cutouts, not only the garments. You '

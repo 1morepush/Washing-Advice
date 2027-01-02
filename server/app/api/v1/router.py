@@ -21,10 +21,11 @@ from app.core.request_limit import enforce_cutout_limit, enforce_request_limit
 
 api_router = APIRouter(prefix="/v1")
 
-# Health and sync are open and unmetered; they spend no AI allowance. Everything
-# else is listed here behind one dependency rather than limited inside each
-# endpoint: a new endpoint in an existing router is covered without a line, and
-# a new router must be added here to be, which is the choice to make.
+# Health is open and unmetered, and sync meters itself (see `sync.py`): neither
+# spends an AI allowance. Everything else is listed here behind one dependency
+# rather than limited inside each endpoint: a new endpoint in an existing router
+# is covered without a line, and a new router must be added here to be, which is
+# the choice to make.
 _limited = [Depends(enforce_request_limit)]
 
 api_router.include_router(health.router)

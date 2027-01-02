@@ -10,6 +10,7 @@ nobody can contribute to.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -21,7 +22,11 @@ from app.api.v1.dependencies import close_providers
 from app.api.v1.router import api_router
 from app.config import get_settings
 from app.core.errors import install_error_handlers
-from app.core.request_limit import cutout_limiter_from_settings, limiter_from_settings
+from app.core.request_limit import (
+    cutout_limiter_from_settings,
+    limiter_from_settings,
+    sync_limiter_from_settings,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +74,8 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.state.request_limiter = limiter_from_settings()
     app.state.cutout_limiter = cutout_limiter_from_settings()
+    app.state.sync_limiter = sync_limiter_from_settings()
+    app.state.sync_uploads = asyncio.Semaphore(3)
     app.include_router(api_router)
 
     return app

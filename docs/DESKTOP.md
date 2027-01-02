@@ -33,7 +33,7 @@ Install Git, Flutter (CI uses 3.47.7), and Visual Studio or its Build Tools with
 the **Desktop development with C++** workload. In the same installer, under
 individual components, add **C++ ATL** for the newest build tools it lists (x86
 and x64). The workload leaves ATL out, and the build stops at a missing
-`atlstr.h` without it. This was built with Build Tools 2026.
+`atlbase.h` without it. This was built with Build Tools 2026.
 
 Put Flutter at a path with no spaces, such as `C:\sdk\flutter`. Its Windows
 tooling can fail when the path has one.

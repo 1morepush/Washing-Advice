@@ -10,6 +10,7 @@ guessing at it.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
@@ -20,6 +21,10 @@ import httpx
 # half of it is the usual wait, and a client that waits it and is still
 # refused will be told again.
 DEFAULT_RETRY_AFTER_SECONDS = 30.0
+
+# Google names the key in some refusals ("Consumer 'api_key:AIza...' has been
+# suspended"), and this text is logged and can reach the app.
+_KEY = re.compile(r"api_key:[^\s'\"]+|AIza[\w-]+")
 
 
 def gemini_error_reason(response: httpx.Response) -> str:
@@ -44,7 +49,7 @@ def gemini_error_reason(response: httpx.Response) -> str:
     if not isinstance(message, str) or not message.strip():
         return ""
 
-    return f": {message.strip()[:300]}"
+    return f": {_KEY.sub('[key]', message.strip())[:300]}"
 
 
 def retry_after_seconds(response: httpx.Response) -> float:

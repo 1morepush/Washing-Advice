@@ -193,7 +193,7 @@ class GeminiStainAdviser:
                     if (text := _sse_text(line)) is not None:
                         yield text
         except httpx.HTTPError as error:
-            raise ProviderError(self.name, f"request failed: {error}") from error
+            raise ProviderError(self.name, f"request failed: {type(error).__name__}") from error
 
     def _body(self, parts: list[dict[str, Any]]) -> dict[str, Any]:
         return {
@@ -237,7 +237,7 @@ class GeminiStainAdviser:
         try:
             response = await self._http().post(url, json=body, headers=headers)
         except httpx.HTTPError as error:
-            raise ProviderError(self.name, f"request failed: {error}") from error
+            raise ProviderError(self.name, f"request failed: {type(error).__name__}") from error
 
         if response.status_code != 200:
             raise ProviderError(

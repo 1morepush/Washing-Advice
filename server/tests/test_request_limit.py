@@ -15,8 +15,8 @@ from app.core.request_limit import (
     DAY,
     UNKNOWN_CLIENT,
     RequestLimiter,
+    _normalise,
     client_key,
-    parse_forwarded_for,
 )
 from app.main import create_app
 
@@ -198,32 +198,31 @@ class TestMemoryBound:
         assert len(lim._clients["a"]) == 5
 
 
-class TestForwardedFor:
+class TestWhoIsAsking:
     @pytest.mark.parametrize(
         ("header", "expected"),
         [
             ("203.0.113.7", "203.0.113.7"),
-            ("203.0.113.7, 10.0.0.1, 10.0.0.2", "203.0.113.7"),
-            ("  203.0.113.7  ,10.0.0.1", "203.0.113.7"),
+            ("  203.0.113.7  ", "203.0.113.7"),
             ("203.0.113.7:51234", "203.0.113.7"),
             ("2001:db8::1", "2001:db8::/64"),
             ("[2001:db8::1]:443", "2001:db8::/64"),
-            ("2001:db8:0:0:1:2:3:4, 1.2.3.4", "2001:db8::/64"),
+            ("2001:db8:0:0:1:2:3:4", "2001:db8::/64"),
             ("::ffff:203.0.113.7", "203.0.113.7"),
         ],
     )
-    def test_reads_the_first_address(self, header: str, expected: str) -> None:
-        assert parse_forwarded_for(header) == expected
+    def test_reads_an_address(self, header: str, expected: str) -> None:
+        assert _normalise(header) == expected
 
     def test_addresses_in_one_ipv6_prefix_share_a_key(self) -> None:
-        assert parse_forwarded_for("2001:db8::1") == parse_forwarded_for("2001:db8::ffff")
+        assert _normalise("2001:db8::1") == _normalise("2001:db8::ffff")
 
     @pytest.mark.parametrize(
         "header",
-        [None, "", "   ", ",1.2.3.4", "garbage", "999.1.1.1", "[2001:db8::1", "a:b:c", "1.2.3"],
+        ["", "   ", "1.2.3.4, 5.6.7.8", "garbage", "999.1.1.1", "[2001:db8::1", "a:b:c", "1.2.3"],
     )
-    def test_garbage_is_not_an_address(self, header: str | None) -> None:
-        assert parse_forwarded_for(header) is None
+    def test_garbage_is_not_an_address(self, header: str) -> None:
+        assert _normalise(header) is None
 
     @staticmethod
     def _request(headers: dict[str, str], peer: str | None) -> Request:

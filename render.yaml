@@ -58,11 +58,18 @@ services:
       #   RATE_LIMIT_PER_DAY=200          per client address, rolling 24 hours
       #   RATE_LIMIT_GLOBAL_PER_DAY=1000  everyone together, rolling 24 hours
       #   RATE_LIMIT_MAX_CLIENTS=2000     addresses tracked at once
-      # Public Render requests pass through Cloudflare, which supplies
-      # CF-Connecting-IP. This must stay false on direct/self-hosted servers
-      # and on Render private-network paths that can bypass Cloudflare.
+      # Callers are told apart by CF-Connecting-IP, which Render's edge
+      # (Cloudflare) sets and will not accept from outside. Right on Render and
+      # wrong elsewhere: a server reached any other way must leave this unset,
+      # because there the header is whatever the caller writes.
       - key: RATE_LIMIT_TRUST_FORWARDED_FOR
         value: true
+      # Render sets this to "*", which has uvicorn take the first address in
+      # X-Forwarded-For as the caller's. A caller can write that one. This is
+      # uvicorn's own default, and it matters for a request that reached the
+      # service without passing the edge and so has no CF-Connecting-IP.
+      - key: FORWARDED_ALLOW_IPS
+        value: 127.0.0.1
       # Garment cutouts run a small bundled model (u2netp) whose peak is about
       # 395 MB of the free plan's 512 MB (ADR 0010). If the instance is ever
       # OOM-killed, set CUTOUT_REMOVER=classical here: peak drops to about 160

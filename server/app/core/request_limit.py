@@ -159,21 +159,14 @@ class RequestLimiter:
 # --- Who is asking ----------------------------------------------------------
 
 
-def parse_forwarded_for(header: str | None) -> str | None:
-    """The first address in an `X-Forwarded-For` value, normalised, or None.
+def _normalise(text: str) -> str | None:
+    """An address as a key, or None when it is not one.
 
     Accepts a bare IPv4 or IPv6, an IPv4 with a port, and a bracketed IPv6 with
-    or without a port. Anything else, including an empty first entry, is None:
-    a garbage value is never used as a key, because the caller would be
-    handing the client a way to choose its own bucket name.
+    or without a port. Anything else is None: a garbage value is never used as a
+    key, because the caller would be choosing its own bucket name.
     """
-    if not header:
-        return None
-    first = header.split(",", 1)[0].strip()
-    return _normalise(first)
-
-
-def _normalise(text: str) -> str | None:
+    text = text.strip()
     if not text:
         return None
     if text.startswith("["):
@@ -199,10 +192,17 @@ def _normalise(text: str) -> str | None:
 def client_key(request: Request, *, trust_forwarded_for: bool) -> str:
     """Who this request is from.
 
-    On Render, Cloudflare supplies `CF-Connecting-IP` as a single visitor
-    address. Do not use the first `X-Forwarded-For` entry: that header can
-    preserve a caller-supplied value before the edge appends its own address.
-    When proxy trust is disabled, use the socket peer.
+    By default, whoever the web server says is connected. That is the other end
+    of the connection, except that uvicorn believes `X-Forwarded-For` from a
+    proxy on this same machine, which is what tells two devices apart behind
+    Tailscale Serve. Serve replaces whatever the caller wrote there, and a caller
+    who connects directly is not on this machine, so neither can choose.
+
+    On Render that is not enough. Its edge *adds* to an `X-Forwarded-For` the
+    caller sent, so the first address in it is the caller's choice, and Render
+    tells uvicorn to believe it. `CF-Connecting-IP` is the one header the edge
+    answers for: a request that arrives with its own is refused there.
+    `trust_forwarded_for` reads that header and no other.
     """
     if trust_forwarded_for:
         forwarded = _normalise(request.headers.get("cf-connecting-ip", ""))

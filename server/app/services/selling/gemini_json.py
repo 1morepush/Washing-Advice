@@ -165,7 +165,7 @@ class GeminiStructured:
             # UnicodeError because a key pasted with a curly quote in it fails
             # as the client builds the header, with an error that is not one of
             # the client's own, and which would otherwise come out as a 400.
-            raise ProviderError(self.name, f"request failed: {error}") from error
+            raise ProviderError(self.name, f"request failed: {type(error).__name__}") from error
 
         if response.status_code == 429:
             # The free tier's ordinary failure, and a temporary one. Said as

@@ -191,7 +191,7 @@ class GeminiVisionProvider:
         try:
             response = await self._http().post(url, json=body, headers=headers)
         except httpx.HTTPError as error:
-            raise ProviderError(self.name, f"request failed: {error}") from error
+            raise ProviderError(self.name, f"request failed: {type(error).__name__}") from error
 
         if response.status_code == 429:
             # The free tier's ordinary failure, and a temporary one. Said as

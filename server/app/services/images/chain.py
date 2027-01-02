@@ -41,7 +41,7 @@ class FallbackRemover:
         except Exception as error:
             # Deliberately broad: whatever the learned remover died of, the
             # photograph is still perfectly cuttable by the classical one.
-            self._report_once(type(error).__name__)
+            self._report_once(str(error))
 
         if first is not None and first.is_plausible:
             return first
@@ -62,10 +62,7 @@ class FallbackRemover:
         if reason in self._reported:
             return
         self._reported.add(reason)
-        logger.warning(
-            "learned cutout unavailable, using the classical remover: %s",
-            reason,
-        )
+        logger.warning("learned cutout unavailable, using the classical remover: %s", reason)
 
 
 def _less_implausible(a: Cutout, b: Cutout) -> Cutout:

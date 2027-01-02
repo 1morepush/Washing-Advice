@@ -24,6 +24,8 @@ dev = [
     "mypy>=1.13",
     "jsonschema>=4.23",
     "referencing>=0.35",
+    # Starlette's test client. 2.12 is the first without a known advisory.
+    "httpx2>=2.12.0",
 ]
 
 [tool.pytest.ini_options]

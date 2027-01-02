@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     gemini_api_key: str | None = Field(
         default=None,
+        # Out of `repr()` for the reason given on the search key below.
+        repr=False,
         description="Set to enable the Gemini provider. Never logged.",
     )
     # gemini-2.5-flash was the default until Google stopped issuing it to new
@@ -48,6 +50,7 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: float = 45.0
 
     @field_validator(
+        "gemini_api_key",
         "vision_provider",
         "gemini_model",
         "gemini_base_url",
@@ -201,10 +204,10 @@ class Settings(BaseSettings):
     rate_limit_trust_forwarded_for: bool = Field(
         default=False,
         description=(
-            "Identify clients by Cloudflare's CF-Connecting-IP header only when "
-            "traffic is guaranteed to pass through Render's public edge. Off by "
-            "default because direct callers can forge request headers. "
-            "X-Forwarded-For is never used because caller values can persist."
+            "Identify clients by Cloudflare's CF-Connecting-IP header. Only for a "
+            "server every request reaches through Cloudflare, as on Render: "
+            "anywhere else the header is whatever the caller writes. Off, the "
+            "address is the one the web server reports."
         ),
     )
 

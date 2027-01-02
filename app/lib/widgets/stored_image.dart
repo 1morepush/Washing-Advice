@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart';
 import '../data/images/image_store.dart';
+import 'trimmed_image.dart';
 
 /// How many photographs' bytes are kept after nothing is showing them.
 ///
@@ -111,6 +112,7 @@ class StoredImage extends ConsumerWidget {
     this.alignment = Alignment.center,
     this.filterQuality = FilterQuality.medium,
     this.semanticLabel,
+    this.trimmed = false,
     super.key,
   });
 
@@ -137,6 +139,18 @@ class StoredImage extends ConsumerWidget {
   /// What a screen reader says for the photograph, when it is more than
   /// decoration.
   final String? semanticLabel;
+
+  /// Draw the picture by what can be seen in it: a cutout's empty margin is
+  /// left outside the box, so the garment fills it (see [TrimmedImage]).
+  ///
+  /// For the one large picture of a garment. Not for lists, where it would
+  /// mean reading every picture's pixels back, and it ignores [fit].
+  final bool trimmed;
+
+  /// What a trimmed picture is decoded to, on its longer side: what a scan is
+  /// stored at. By the box's size would be too few, since the garment may be a
+  /// small part of the frame, and would decode again as a window is resized.
+  static const _trimmedExtent = 1600;
 
   /// How much larger than its box a photograph is decoded when [fit] is
   /// [BoxFit.cover].
@@ -169,6 +183,20 @@ class StoredImage extends ConsumerWidget {
       // avoids a spinner per row on a wardrobe of two hundred items.
       if (bytes == null) return fallback;
       source = MemoryImage(bytes);
+    }
+
+    if (trimmed) {
+      return TrimmedImage(
+        key: ValueKey(arrived),
+        provider: ResizeImage(
+          source,
+          width: _trimmedExtent,
+          height: _trimmedExtent,
+          policy: ResizeImagePolicy.fit,
+        ),
+        fallback: fallback,
+        semanticLabel: semanticLabel,
+      );
     }
 
     return LayoutBuilder(
@@ -214,9 +242,14 @@ class StoredImage extends ConsumerWidget {
   /// something smaller than it is about to be drawn.
   int? _decodeExtent(BuildContext context, BoxConstraints constraints) {
     final box = constraints.biggest;
-    final side = fit == BoxFit.cover && box.longestSide.isFinite
+    // The longer side whatever the fit: a landscape photograph shown whole in
+    // a wide window is drawn wider than the window is tall, and decoded to the
+    // height it was soft. In a square tile the two are the same.
+    final side = !box.longestSide.isFinite
+        ? box.shortestSide
+        : fit == BoxFit.cover
         ? box.longestSide * _coverHeadroom
-        : box.shortestSide;
+        : box.longestSide;
     if (!side.isFinite || side <= 0) return null;
     return (side * MediaQuery.devicePixelRatioOf(context)).ceil();
   }

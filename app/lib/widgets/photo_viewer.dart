@@ -14,6 +14,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ import 'back_navigation.dart';
 import 'garment_glyph.dart';
 import 'motion.dart';
 import 'one_finger_drags.dart';
+import 'trimmed_image.dart';
 
 /// "Uniqlo · Sweater": what the garment is, built only from what is recorded,
 /// so a garment with no brand reads just "Sweater". Shared by the garment
@@ -48,6 +50,11 @@ const int photoViewerMaxExtent = 2048;
 /// How far the viewer zooms. One is the whole picture; five is a thread.
 const double photoViewerMinScale = 1;
 const double photoViewerMaxScale = 5;
+
+/// How far past its stored size a whole picture is enlarged to fill the window.
+/// More than on the garment's page, because filling the window is what the
+/// viewer is for, and zooming goes on from here.
+const double _maxUpscale = 4;
 
 /// What a double-tap zooms to.
 const double _doubleTapScale = 2.5;
@@ -270,6 +277,9 @@ class EnlargeOnTap extends StatelessWidget {
                         customBorder: RoundedRectangleBorder(
                           borderRadius: radius,
                         ),
+                        // Said outright: on Windows the default for
+                        // something clickable is the plain arrow.
+                        mouseCursor: SystemMouseCursors.click,
                         onTap: open,
                         excludeFromSemantics: true,
                       ),
@@ -995,7 +1005,8 @@ class _DecodedImage extends StatefulWidget {
   final GlobalKey imageKey;
   final Widget fallback;
 
-  /// Whether to lay the picture on a lighter tile than the ground.
+  /// Whether this is a cutout: laid on a lighter tile than the ground, and
+  /// drawn by the garment and not by the empty frame round it.
   final bool onTile;
 
   @override
@@ -1006,6 +1017,7 @@ class _DecodedImageState extends State<_DecodedImage> {
   ImageStream? _stream;
   ImageStreamListener? _listener;
   ImageInfo? _info;
+  Rect? _visible;
   bool _failed = false;
 
   @override
@@ -1025,6 +1037,7 @@ class _DecodedImageState extends State<_DecodedImage> {
           _info?.dispose();
           _info = info.clone();
         });
+        if (widget.onTile) _measure(info.image.clone());
       },
       onError: (_, _) {
         if (mounted) setState(() => _failed = true);
@@ -1032,6 +1045,12 @@ class _DecodedImageState extends State<_DecodedImage> {
     );
     _stream = stream..addListener(listener);
     _listener = listener;
+  }
+
+  Future<void> _measure(ui.Image image) async {
+    final visible = await visiblePart(image);
+    image.dispose();
+    if (mounted) setState(() => _visible = visible);
   }
 
   @override
@@ -1053,22 +1072,37 @@ class _DecodedImageState extends State<_DecodedImage> {
     final info = _info;
     if (info == null) return const _Loading();
 
-    final width = info.image.width.toDouble();
-    final height = info.image.height.toDouble();
+    final size = Size(info.image.width + 0.0, info.image.height + 0.0);
+    final visible = _visible ?? Offset.zero & size;
     final scale = math.min(
-      widget.viewport.width / width,
-      widget.viewport.height / height,
+      _maxUpscale,
+      math.min(
+        widget.viewport.width / visible.width,
+        widget.viewport.height / visible.height,
+      ),
     );
-    return SizedBox(
+    final box = visible.size * scale;
+    return SizedBox.fromSize(
       key: widget.imageKey,
-      width: width * scale,
-      height: height * scale,
+      size: box,
       child: ColoredBox(
         color: widget.onTile ? const Color(0xFF3C3C3C) : Colors.transparent,
-        child: RawImage(
-          image: info.image,
-          fit: BoxFit.fill,
-          filterQuality: FilterQuality.medium,
+        child: Stack(
+          children: [
+            Positioned.fromRect(
+              rect: placeVisible(
+                image: size,
+                visible: visible,
+                box: box,
+                maxUpscale: _maxUpscale,
+              ),
+              child: RawImage(
+                image: info.image,
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+          ],
         ),
       ),
     );

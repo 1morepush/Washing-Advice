@@ -29,6 +29,7 @@ class ItemThumbnail extends StatelessWidget {
     required this.item,
     this.size = 56,
     this.backdrop = true,
+    this.trimmed = false,
     super.key,
   });
 
@@ -41,6 +42,10 @@ class ItemThumbnail extends StatelessWidget {
   /// colour of whatever is behind it — so a white shirt on a pale card simply
   /// disappears, which is the exact failure the feature exists to prevent.
   final bool backdrop;
+
+  /// Whether the garment fills the picture, a cutout's empty margin left out.
+  /// For the garment's own page; a list shows every picture by its frame.
+  final bool trimmed;
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +86,7 @@ class ItemThumbnail extends StatelessWidget {
             // the shape *is* the information. Cropping to fill a square would
             // cut the sleeves off the thing being recognised.
             fit: BoxFit.contain,
+            trimmed: trimmed,
             // The swatch stands in while the picture loads and if it never
             // does: the file is gone, or it was never an image. A silhouette
             // rather than a gap is what the wardrobe looked like before there

@@ -26,6 +26,7 @@ const { chromium } = require('playwright');
 const BASE = '/Washing-Advice/';
 const site = path.resolve(process.env.BUILD ?? 'build/web');
 const PHOTO = readFileSync('../contracts/compat/assets/photo.png');
+const SCAN = readFileSync('../contracts/compat/samples/scan_garment.json');
 
 const types = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -56,6 +57,12 @@ const api = http.createServer((request, response) => {
   response.setHeader('access-control-allow-methods', '*');
   request.resume();
   request.on('end', () => {
+    // Reads every photograph as the same garment, and can do nothing else.
+    if (request.method === 'POST' && request.url === '/v1/scan/garment') {
+      response.setHeader('content-type', 'application/json');
+      response.end(SCAN);
+      return;
+    }
     response.statusCode = request.method === 'OPTIONS' ? 204 : 503;
     response.end();
   });
@@ -107,3 +114,107 @@ const press = async (name) => {
   await page.getByRole('button', { name }).first().click({ timeout: 15_000 });
   await page.waitForTimeout(800);
 };
+/** Opens Settings and scrolls until [name] is there: the list builds as it goes. */
+async function settingsDownTo(name) {
+  await page.getByRole('tab', { name: 'More' }).click();
+  await page.waitForTimeout(1000);
+  await press(/^Settings/);
+  const wanted = page.getByRole('button', { name });
+  for (let i = 0; i < 40 && (await wanted.count()) === 0; i++) {
+    await page.mouse.move(200, 500);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(250);
+  }
+}
+
+try {
+  const asked = [];
+  page.on('request', (request) => asked.push(new URL(request.url())));
+  await context.addInitScript((url) => {
+    localStorage.setItem('flutter.backendUrl', JSON.stringify(url));
+  }, API);
+
+  await page.goto(`${ORIGIN}${BASE}`);
+  await ready();
+  await shot('start');
+  check('the app starts and draws', (await page.getByRole('tab', { name: 'Wardrobe' }).count()) === 1);
+
+  // A photograph: the browser hands it over as a blob address.
+  await press(/Add garments/);
+  await press(/One garment/);
+  const photos = page.waitForEvent('filechooser');
+  await press(/library/i);
+  await (await photos).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PHOTO });
+  await page.waitForTimeout(2000);
+  await press(/Identify/i);
+  await page.getByRole('button', { name: 'Add to wardrobe' }).waitFor({ timeout: 15_000 });
+  await shot('scanned');
+  check('the configured server is reached', reached.includes('POST /v1/scan/garment'), reached.join(', '));
+
+  await press('Add to wardrobe');
+  await page.getByRole('button', { name: 'View it' }).waitFor({ timeout: 30_000 });
+  if (existsSync(path.join(site, 'ort'))) {
+    // The model is WebAssembly in a module of its own, the likeliest thing here
+    // for a policy to stop. Asked directly for an answer, since the app would
+    // quietly go to the server instead.
+    const size = await page.evaluate(async () =>
+      (await window.waCutout.infer(new Float32Array(3 * 320 * 320), 320)).length);
+    check('the cutout model runs on the device', size === 320 * 320, String(size));
+  } else {
+    console.log('skip the cutout model: tool/prepare_web_cutout.sh was not run');
+  }
+
+  await page.goto(`${ORIGIN}${BASE}`);
+  await ready();
+  await page.waitForTimeout(2000);
+  await shot('reopened');
+  const kept = page.getByRole('button', { name: /Gray tShirt/ });
+  check('what was saved is there after reopening', (await kept.count()) > 0);
+
+  // A backup leaves as a download and comes back as a chosen file.
+  await settingsDownTo(/Save a backup/);
+  const download = page.waitForEvent('download');
+  await press(/Save a backup/);
+  const file = await (await download).path();
+  const backup = { name: 'backup.zip', mimeType: 'application/zip', buffer: readFileSync(file) };
+  check('a backup is saved', backup.buffer.length > PHOTO.length, String(backup.buffer.length));
+  await page.waitForTimeout(1500);
+
+  const chosen = page.waitForEvent('filechooser');
+  await press(/Restore from a backup/);
+  await (await chosen).setFiles(backup);
+  await page.waitForTimeout(3000);
+  await shot('restore');
+  check('and can be opened again', (await page.getByText('Restore this backup?').count()) > 0
+    || (await page.getByRole('button', { name: 'Cancel' }).count()) > 0);
+
+  const outside = asked.filter((url) =>
+    url.protocol.startsWith('http') && url.origin !== ORIGIN && url.origin !== API);
+  check('nothing was fetched from anywhere else', outside.length === 0, outside.join(', '));
+
+  // And it is a policy: markup that got into the page runs nothing.
+  const before = refused.length;
+  check('the browser refused nothing the app does', before === 0, refused.join('; '));
+  const ran = await page.evaluate(async () => {
+    const script = document.createElement('script');
+    script.textContent = 'window.__ran = true';
+    document.head.append(script);
+    const image = document.createElement('img');
+    image.setAttribute('onerror', 'window.__ran = true');
+    image.src = 'data:image/png;base64,AA';
+    document.body.append(image);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return window.__ran === true;
+  });
+  check('injected script does not run', !ran && refused.length > before);
+  // versions.json exists only once the site is laid out by web_site.dart.
+  const real = errors.slice().filter((e) => !/404|503|Content Security Policy/.test(e));
+  check('no errors in the console', real.length === 0, real.join(' | '));
+} finally {
+  await browser.close();
+  pages.close();
+  api.close();
+}
+
+console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`);
+process.exit(failures === 0 ? 0 : 1);

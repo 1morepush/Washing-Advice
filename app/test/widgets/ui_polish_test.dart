@@ -17,7 +17,15 @@ import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/core/settings.dart';
 import 'package:washing_advice/core/theme.dart';
 import 'package:washing_advice/data/images/memory_image_store.dart';
+import 'package:washing_advice/features/buy/buy_screen.dart';
 import 'package:washing_advice/features/calendar/calendar_screen.dart';
+import 'package:washing_advice/features/chat/chat_screen.dart';
+import 'package:washing_advice/features/more/more_screen.dart';
+import 'package:washing_advice/features/plan/week_plan_screen.dart';
+import 'package:washing_advice/features/sell/sell_screen.dart';
+import 'package:washing_advice/features/stains/stain_screen.dart';
+import 'package:washing_advice/features/wardrobe/seasonal_swap_screen.dart';
+import 'package:washing_advice/features/year/year_screen.dart';
 import 'package:washing_advice/features/insights/insights_screen.dart';
 import 'package:washing_advice/features/laundry/laundry_screen.dart';
 import 'package:washing_advice/features/laundry/worn_today_screen.dart';
@@ -344,9 +352,14 @@ void main() {
     }
   });
 
-  group('320 dp at 200% text size', () {
-    Future<void> pumpLarge(WidgetTester tester, Widget screen) async {
-      tester.view.physicalSize = const Size(320, 2400);
+  group('every main screen', () {
+    Future<void> pumpScreen(
+      WidgetTester tester,
+      Widget screen, {
+      required double width,
+      required double text,
+    }) async {
+      tester.view.physicalSize = Size(width, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
@@ -387,6 +400,9 @@ void main() {
             outfitRepositoryProvider.overrideWithValue(
               InMemoryOutfitRepository(),
             ),
+            listingRepositoryProvider.overrideWithValue(
+              InMemoryListingRepository(const []),
+            ),
             imageStoreProvider.overrideWithValue(MemoryImageStore()),
             washerBrandProvider.overrideWith((ref) => null),
             dryerBrandProvider.overrideWith((ref) => null),
@@ -399,7 +415,7 @@ void main() {
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
-              ).copyWith(textScaler: const TextScaler.linear(2.0)),
+              ).copyWith(textScaler: TextScaler.linear(text)),
               child: child!,
             ),
           ),
@@ -419,12 +435,28 @@ void main() {
       ('Calendar', const CalendarScreen()),
       ('Repairs', const RepairsScreen()),
       ('Item detail', const ItemDetailScreen(id: ItemId('jacket'))),
+      ('Stain', const StainScreen(id: ItemId('jacket'))),
+      ('Buy', const BuyScreen()),
+      ('Plan', const WeekPlanScreen()),
+      ('Year', const YearScreen()),
+      ('Seasonal swap', const SeasonalSwapScreen()),
+      ('Sell', const SellScreen()),
+      ('Ask', const ChatScreen()),
+      ('More', const MoreScreen()),
     ]) {
       testWidgets('$name fits without overflow at 320 dp, 200% text', (
         tester,
       ) async {
-        await pumpLarge(tester, screen);
+        await pumpScreen(tester, screen, width: 320, text: 2);
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('$name has named, finger-sized targets', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpScreen(tester, screen, width: 390, text: 1);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        handle.dispose();
       });
     }
   });

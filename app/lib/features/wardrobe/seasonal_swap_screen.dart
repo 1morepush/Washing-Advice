@@ -121,7 +121,7 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
 
           return SafeArea(
             top: false,
-            child: ListView(
+            child: ReadableList(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 SegmentedButton<SwapSeason>(

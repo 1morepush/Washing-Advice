@@ -398,70 +398,75 @@ class _QuickFilters extends ConsumerWidget {
     return FadedEdges(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: Row(
-          children: [
-            ChoiceChip(
-              label: Text(owned == null ? 'All' : 'All $owned'),
-              selected: allOn && !packedAway,
-              onSelected: (_) => notifier.update(
-                (q) => q.copyWith(
-                  categories: {},
-                  needsCareTagScan: false,
-                  lifecycleStates: WardrobeScreen.baseline.lifecycleStates,
-                ),
-              ),
-            ),
-            for (final filter in saved) ...[
-              const SizedBox(width: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // At least a finger tall, and taller when the text is: a fixed height
+        // cut large letters off.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
               ChoiceChip(
-                avatar: const Icon(Icons.bookmark_outline, size: 18),
-                label: Text(filter.name),
-                selected: filter == inUse,
-                // Tapped again, back to everything: a saved filter is a whole
-                // view, and not one more condition on the last one.
-                onSelected: (on) => notifier.state = on
-                    ? filter.query
-                    : WardrobeScreen.baseline,
-              ),
-            ],
-            for (final category in _categories) ...[
-              const SizedBox(width: 8),
-              ChoiceChip(
-                label: Text(category.label),
-                selected:
-                    query.categories.length == 1 &&
-                    query.categories.contains(category),
-                onSelected: (on) => notifier.update(
-                  (q) => q.copyWith(categories: on ? {category} : {}),
-                ),
-              ),
-            ],
-            const SizedBox(width: 8),
-            ChoiceChip(
-              label: const Text('Needs a label'),
-              selected: query.needsCareTagScan,
-              onSelected: (on) =>
-                  notifier.update((q) => q.copyWith(needsCareTagScan: on)),
-            ),
-            // Only once something has been packed away for the season: until
-            // then it would be a chip for nothing.
-            if (packed > 0 || packedAway) ...[
-              const SizedBox(width: 8),
-              ChoiceChip(
-                avatar: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: Text('Packed away $packed'),
-                selected: packedAway,
-                onSelected: (on) => notifier.update(
+                label: Text(owned == null ? 'All' : 'All $owned'),
+                selected: allOn && !packedAway,
+                onSelected: (_) => notifier.update(
                   (q) => q.copyWith(
-                    lifecycleStates: on
-                        ? const WardrobeQuery.packedAway().lifecycleStates
-                        : WardrobeScreen.baseline.lifecycleStates,
+                    categories: {},
+                    needsCareTagScan: false,
+                    lifecycleStates: WardrobeScreen.baseline.lifecycleStates,
                   ),
                 ),
               ),
+              for (final filter in saved) ...[
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  avatar: const Icon(Icons.bookmark_outline, size: 18),
+                  label: Text(filter.name),
+                  selected: filter == inUse,
+                  // Tapped again, back to everything: a saved filter is a whole
+                  // view, and not one more condition on the last one.
+                  onSelected: (on) => notifier.state = on
+                      ? filter.query
+                      : WardrobeScreen.baseline,
+                ),
+              ],
+              for (final category in _categories) ...[
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text(category.label),
+                  selected:
+                      query.categories.length == 1 &&
+                      query.categories.contains(category),
+                  onSelected: (on) => notifier.update(
+                    (q) => q.copyWith(categories: on ? {category} : {}),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Needs a label'),
+                selected: query.needsCareTagScan,
+                onSelected: (on) =>
+                    notifier.update((q) => q.copyWith(needsCareTagScan: on)),
+              ),
+              // Only once something has been packed away for the season: until
+              // then it would be a chip for nothing.
+              if (packed > 0 || packedAway) ...[
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  avatar: const Icon(Icons.inventory_2_outlined, size: 18),
+                  label: Text('Packed away $packed'),
+                  selected: packedAway,
+                  onSelected: (on) => notifier.update(
+                    (q) => q.copyWith(
+                      lifecycleStates: on
+                          ? const WardrobeQuery.packedAway().lifecycleStates
+                          : WardrobeScreen.baseline.lifecycleStates,
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

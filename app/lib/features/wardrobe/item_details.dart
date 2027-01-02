@@ -319,9 +319,12 @@ class _ScanPrompt extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           // Scanning is still the better answer where a label exists, so it
-          // keeps the emphasis. Styled against the warning ground so the button
-          // stands out clearly in Light, Dark and AMOLED (the default tonal
-          // blue sits at ~1.1:1 against the amber surface).
+          // keeps the emphasis. Telling the app is the way out for the case
+          // scanning cannot reach — worn away, cut out, never sewn in — which
+          // this prompt used to have no answer for at all.
+          //
+          // In the warning's own colours: the default tonal blue all but
+          // disappeared into the amber (about 1.1:1).
           Wrap(
             alignment: WrapAlignment.end,
             spacing: 8,
@@ -383,7 +386,6 @@ class _Actions extends ConsumerWidget {
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
     child: Wrap(
       spacing: 8,
-      runSpacing: 8,
       children: [
         // The one-garment way into the basket. A whole load is what the
         // laundry screen is for; the common case is taking one thing off.
@@ -476,82 +478,76 @@ class _CutoutPrompt extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: InsetPanel(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              switch (status) {
-                CutoutStatus.working => 'Removing the background…',
-                CutoutStatus.failed =>
-                  'The garment could not be told apart from its background. '
-                      'You can still mark it out by hand.',
-                CutoutStatus.done => 'Cut out again from the photo.',
-                _ when hasCutout && canCutAgain =>
-                  'Ragged edges, or background left in? Cut it out again, or '
-                      'tidy it by hand.',
-                _ when hasCutout =>
-                  'If the background removal took part of the garment with it, '
-                      'tidy it by hand.',
-                _ => 'Remove the background to make this easier to spot.',
-              },
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: status == CutoutStatus.failed
-                    ? theme.colorScheme.error
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            switch (status) {
+              CutoutStatus.working => 'Removing the background…',
+              CutoutStatus.failed =>
+                'The garment could not be told apart from its background. '
+                    'You can still mark it out by hand.',
+              CutoutStatus.done => 'Cut out again from the photo.',
+              _ when hasCutout && canCutAgain =>
+                'Ragged edges, or background left in? Cut it out again, or '
+                    'tidy it by hand.',
+              _ when hasCutout =>
+                'If the background removal took part of the garment with it, '
+                    'tidy it by hand.',
+              _ => 'Remove the background to make this easier to spot.',
+            },
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: status == CutoutStatus.failed
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.onSurfaceVariant,
             ),
-            Wrap(
-              spacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (status == CutoutStatus.working)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else ...[
-                  // Offered for a garment that has a cutout too. The remover
-                  // gives one photograph the same answer every time, but it is
-                  // not the remover it was: a cutout from an older version is
-                  // worth making again. Gone once this version has had its go.
-                  if (!hasCutout ||
-                      (canCutAgain && status != CutoutStatus.done))
-                    TextButton(
-                      onPressed: () => _cutAgain(context, ref),
-                      child: Text(
-                        status == CutoutStatus.failed
-                            ? 'Try again'
-                            : hasCutout
-                            ? 'Cut out again'
-                            : 'Clean up',
-                      ),
-                    ),
+          ),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (status == CutoutStatus.working)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else ...[
+                // Offered for a garment that has a cutout too. The remover
+                // gives one photograph the same answer every time, but it is
+                // not the remover it was: a cutout from an older version is
+                // worth making again. Gone once this version has had its go.
+                if (!hasCutout || (canCutAgain && status != CutoutStatus.done))
                   TextButton(
-                    onPressed: () => context.push('/item/${id.value}/mask'),
+                    onPressed: () => _cutAgain(context, ref),
                     child: Text(
-                      hasCutout ? 'Tidy by hand' : 'Mark out by hand',
+                      status == CutoutStatus.failed
+                          ? 'Try again'
+                          : hasCutout
+                          ? 'Cut out again'
+                          : 'Clean up',
                     ),
                   ),
-                  // The last resort, and sometimes the only one that works: no
-                  // mask rescues a garment photographed against a wall its own
-                  // colour, with a hand and a shadow in shot. A different
-                  // photograph is the only thing that changes the answer.
-                  TextButton(
-                    onPressed: () => context.push('/item/${id.value}/retake'),
-                    child: const Text('New photo'),
-                  ),
-                ],
+                TextButton(
+                  onPressed: () => context.push('/item/${id.value}/mask'),
+                  child: Text(hasCutout ? 'Tidy by hand' : 'Mark out by hand'),
+                ),
+                // The last resort, and sometimes the only one that works: no
+                // mask rescues a garment photographed against a wall its own
+                // colour, with a hand and a shadow in shot. A different
+                // photograph is the only thing that changes the answer.
+                TextButton(
+                  onPressed: () => context.push('/item/${id.value}/retake'),
+                  child: const Text('New photo'),
+                ),
               ],
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -716,6 +712,18 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // A `Wrap` rather than the value and the chip as two more children
+    // of the row. A chip reading "Confident · from the care label" is
+    // nearly 200dp wide, and unflexed beside a 110dp label column it
+    // overflowed a 320dp phone outright — and a 393dp one as soon as
+    // the system text size went up a notch, which is the case this
+    // screen is most likely to be read in.
+    //
+    // The cost is that the chip now sits after the value rather than
+    // flush right, so the chips down the screen no longer line up. That
+    // is worth it: the alternative is content that cannot be seen at
+    // all, and no flex arrangement can say "take your natural width if
+    // it fits, shrink if it does not" without measuring the text.
     final valueWrap = Wrap(
       spacing: 8,
       runSpacing: 4,

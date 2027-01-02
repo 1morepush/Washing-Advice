@@ -68,39 +68,42 @@ class StatusMessage extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconBadge(icon, size: 80),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (action case final Widget action) ...[
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: messageWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconBadge(icon, size: 80),
               const SizedBox(height: 16),
-              action,
-            ],
-            if (technical case final String technical) ...[
-              const SizedBox(height: 24),
               Text(
-                technical,
+                title,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                detail,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (action case final Widget action) ...[
+                const SizedBox(height: 16),
+                action,
+              ],
+              if (technical case final String technical) ...[
+                const SizedBox(height: 24),
+                Text(
+                  technical,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

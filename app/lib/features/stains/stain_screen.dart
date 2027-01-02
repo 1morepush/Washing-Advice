@@ -136,7 +136,7 @@ class _AskState extends ConsumerState<_Ask> {
     final theme = Theme.of(context);
     final item = ref.watch(itemProvider(widget.id)).valueOrNull;
 
-    return ListView(
+    return ReadableList(
       padding: const EdgeInsets.all(16),
       children: [
         if (item != null)
@@ -231,7 +231,7 @@ class _Advice extends ConsumerWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
+          child: ReadableList(
             padding: const EdgeInsets.all(16),
             children: [
               Text(state.substance, style: theme.textTheme.headlineSmall),

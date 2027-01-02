@@ -111,9 +111,10 @@ class _SellScreenState extends ConsumerState<SellScreen> {
           ),
           data: (all) => all.isEmpty
               ? const SellEmptyState(key: ValueKey('empty'))
-              : ReadableBody(
+              : _Listings(
                   key: const ValueKey('data'),
-                  child: _Listings(groups: ListingGroups.of(all), now: now),
+                  groups: ListingGroups.of(all),
+                  now: now,
                 ),
         ),
       ),
@@ -122,13 +123,13 @@ class _SellScreenState extends ConsumerState<SellScreen> {
 }
 
 class _Listings extends StatelessWidget {
-  const _Listings({required this.groups, required this.now});
+  const _Listings({required this.groups, required this.now, super.key});
 
   final ListingGroups groups;
   final DateTime now;
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => ReadableList(
     padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
     children: [
       if (groups.drafts.isNotEmpty) ..._section('Drafts', groups.drafts),

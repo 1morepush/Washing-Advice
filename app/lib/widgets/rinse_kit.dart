@@ -16,8 +16,11 @@
 ///  * [IconBadge] — an icon on a soft round tint, for empty and status views.
 ///  * [RinseNavBar] — the bottom bar with its top hairline.
 ///  * [FadedEdges] — fades the edge of a horizontal scroller that has more.
-///  * [ReadableBody] — caps single-column reading/card width on wide screens.
+///  * [ReadableList] — a scrolling screen whose cards stop widening on a desktop.
+///  * [ReadableBody] — the same cap for a block inside a list.
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -533,19 +536,60 @@ class _FadedEdgesState extends State<FadedEdges> {
   );
 }
 
-/// Keeps single-column reading and card screens from stretching uncomfortably
-/// across a wide tablet or desktop viewport. Does not add navigation chrome.
+/// The widest a column of cards or sentences is drawn. Past this a line is too
+/// long to read back from, and a row's button is nowhere near its words.
+const double readableWidth = 760;
+
+/// The same for a centred message (an empty list, a failure), whose lines start
+/// in a different place each time and so have to be shorter still.
+const double messageWidth = 480;
+
+/// What is left either side of [readableWidth] in a space [width] across, for a
+/// list that builds its rows as they are needed and so sets its own padding.
+EdgeInsets readableMargin(double width) =>
+    EdgeInsets.symmetric(horizontal: math.max(0, width - readableWidth) / 2);
+
+/// A `ListView` whose content stops at [readableWidth] and sits in the middle.
+///
+/// The list itself still fills the window, with the spare width taken up by its
+/// padding. Narrowing the list instead would leave margins where a mouse wheel
+/// does nothing, and put the scrollbar down the middle of a desktop window.
+class ReadableList extends StatelessWidget {
+  const ReadableList({
+    required this.children,
+    this.padding = EdgeInsets.zero,
+    this.physics,
+    super.key,
+  });
+
+  final List<Widget> children;
+  final EdgeInsets padding;
+  final ScrollPhysics? physics;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      return ListView(
+        physics: physics,
+        padding: padding + readableMargin(constraints.maxWidth),
+        children: children,
+      );
+    },
+  );
+}
+
+/// Caps and centres one block of a wider page, where the rest (a picture
+/// across the top, say) goes edge to edge. For a whole screen, [ReadableList].
 class ReadableBody extends StatelessWidget {
-  const ReadableBody({required this.child, this.maxWidth = 760, super.key});
+  const ReadableBody({required this.child, super.key});
 
   final Widget child;
-  final double maxWidth;
 
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      constraints: const BoxConstraints(maxWidth: readableWidth),
       child: child,
     ),
   );

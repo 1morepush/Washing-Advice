@@ -125,32 +125,29 @@ class _Month extends StatelessWidget {
     final summary = calendar.summaryFor(year, month);
     final days = {for (final d in calendar.inMonth(year, month)) d.date: d};
 
-    return ReadableBody(
-      maxWidth: 720,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-        children: [
-          _MonthBar(
-            title: monthTitle(year, month),
-            onPrevious: here > first ? () => step(-1) : null,
-            onNext: here < last ? () => step(1) : null,
+    return ReadableList(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      children: [
+        _MonthBar(
+          title: monthTitle(year, month),
+          onPrevious: here > first ? () => step(-1) : null,
+          onNext: here < last ? () => step(1) : null,
+        ),
+        const SizedBox(height: 8),
+        Arrive(
+          trigger: (year, month),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Summary(summary: summary, month: month),
+              const SizedBox(height: 16),
+              const _WeekdayRow(),
+              const SizedBox(height: 4),
+              _Grid(year: year, month: month, today: today, days: days),
+            ],
           ),
-          const SizedBox(height: 8),
-          Arrive(
-            trigger: (year, month),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Summary(summary: summary, month: month),
-                const SizedBox(height: 16),
-                const _WeekdayRow(),
-                const SizedBox(height: 4),
-                _Grid(year: year, month: month, today: today, days: days),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

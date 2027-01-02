@@ -29,7 +29,10 @@ class _Centered extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: padded ? const EdgeInsets.all(32) : EdgeInsets.zero,
-        child: column,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: messageWidth),
+          child: column,
+        ),
       ),
     );
   }

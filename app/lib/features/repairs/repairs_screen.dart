@@ -120,47 +120,44 @@ class RepairsScreen extends ConsumerWidget {
                         'how to fix it.',
                   );
                 }
-                return ReadableBody(
+                return ReadableList(
                   key: const ValueKey('data'),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                    children: [
-                      for (final job in jobs)
-                        Padding(
-                          key: ValueKey(
-                            '${job.item.id.value}-${job.type.name}',
-                          ),
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _Job(job: job),
-                        ),
-                      if (unexplained.isNotEmpty)
-                        GroupCard(
-                          title: 'Set aside to be mended',
-                          children: [
-                            for (final item in unexplained)
-                              ListTile(
-                                leading: ItemThumbnail(item: item, size: 48),
-                                title: Text(item.displayName),
-                                onTap: () =>
-                                    context.push('/item/${item.id.value}'),
-                                trailing: TextButton(
-                                  onPressed: () => withUndo(
-                                    context,
-                                    ids: [item.id],
-                                    action: () => ref
-                                        .read(laundryControllerProvider)
-                                        .move([item.id], LifecycleState.active),
-                                    message: () =>
-                                        '${item.displayName} is back in your '
-                                        'wardrobe.',
-                                  ),
-                                  child: const Text('Mended'),
+
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    for (final job in jobs)
+                      Padding(
+                        key: ValueKey('${job.item.id.value}-${job.type.name}'),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _Job(job: job),
+                      ),
+                    if (unexplained.isNotEmpty)
+                      GroupCard(
+                        title: 'Set aside to be mended',
+                        children: [
+                          for (final item in unexplained)
+                            ListTile(
+                              leading: ItemThumbnail(item: item, size: 48),
+                              title: Text(item.displayName),
+                              onTap: () =>
+                                  context.push('/item/${item.id.value}'),
+                              trailing: TextButton(
+                                onPressed: () => withUndo(
+                                  context,
+                                  ids: [item.id],
+                                  action: () => ref
+                                      .read(laundryControllerProvider)
+                                      .move([item.id], LifecycleState.active),
+                                  message: () =>
+                                      '${item.displayName} is back in your '
+                                      'wardrobe.',
                                 ),
+                                child: const Text('Mended'),
                               ),
-                          ],
-                        ),
-                    ],
-                  ),
+                            ),
+                        ],
+                      ),
+                  ],
                 );
               },
             ),

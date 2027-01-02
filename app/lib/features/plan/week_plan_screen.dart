@@ -88,26 +88,25 @@ class WeekPlanScreen extends ConsumerWidget {
               );
             }
             final byId = {for (final item in items) item.id: item};
-            return ReadableBody(
+            return ReadableList(
               key: const ValueKey('data'),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                children: [
-                  for (var i = 0; i < planDays; i++)
-                    Padding(
-                      key: ValueKey(today.plusDays(i)),
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _Day(date: today.plusDays(i), byId: byId),
-                    ),
-                  Text(
-                    'Your plan stays on this device and is in its backup.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                for (var i = 0; i < planDays; i++)
+                  Padding(
+                    key: ValueKey(today.plusDays(i)),
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _Day(date: today.plusDays(i), byId: byId),
                   ),
-                ],
-              ),
+                Text(
+                  'Your plan stays on this device and is in its backup.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             );
           },
         ),

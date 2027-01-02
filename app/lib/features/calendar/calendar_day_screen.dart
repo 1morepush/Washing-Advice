@@ -128,7 +128,7 @@ class _Day extends ConsumerWidget {
         if (piece.item!.lifecycle.isOwned) piece.item!,
     ];
 
-    return ListView(
+    return ReadableList(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         Text(

@@ -47,24 +47,23 @@ class PackingScreen extends ConsumerWidget {
             title: 'Could not work out what to pack',
             error: error,
           ),
-          data: (plan) => ReadableBody(
+          data: (plan) => ReadableList(
             key: const ValueKey('data'),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                _TripForm(trip: trip, onChanged: update),
+
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              _TripForm(trip: trip, onChanged: update),
+              const SizedBox(height: 16),
+              if (plan.notes.isNotEmpty) ...[
+                _Notes(notes: plan.notes),
                 const SizedBox(height: 16),
-                if (plan.notes.isNotEmpty) ...[
-                  _Notes(notes: plan.notes),
-                  const SizedBox(height: 16),
-                ],
-                if (plan.gaps.isNotEmpty) ...[
-                  _Gaps(gaps: plan.gaps),
-                  const SizedBox(height: 16),
-                ],
-                _Bag(plan: plan),
               ],
-            ),
+              if (plan.gaps.isNotEmpty) ...[
+                _Gaps(gaps: plan.gaps),
+                const SizedBox(height: 16),
+              ],
+              _Bag(plan: plan),
+            ],
           ),
         ),
       ),

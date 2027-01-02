@@ -104,34 +104,33 @@ class _YearScreenState extends ConsumerState<YearScreen> {
                     title: 'Could not look back over your year',
                     error: error,
                   ),
-                  data: (review) => ReadableBody(
+                  data: (review) => ReadableList(
                     key: const ValueKey('data'),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                      children: [
-                        if (years.length > 1)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final option in years)
-                                  ChoiceChip(
-                                    label: Text('$option'),
-                                    selected: option == year,
-                                    onSelected: (_) =>
-                                        setState(() => _chosen = option),
-                                  ),
-                              ],
-                            ),
+
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                    children: [
+                      if (years.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final option in years)
+                                ChoiceChip(
+                                  label: Text('$option'),
+                                  selected: option == year,
+                                  onSelected: (_) =>
+                                      setState(() => _chosen = option),
+                                ),
+                            ],
                           ),
-                        Arrive(
-                          trigger: year,
-                          child: _Review(review: review),
                         ),
-                      ],
-                    ),
+                      Arrive(
+                        trigger: year,
+                        child: _Review(review: review),
+                      ),
+                    ],
                   ),
                 );
           },

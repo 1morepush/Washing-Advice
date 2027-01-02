@@ -4,8 +4,7 @@
 /// decoration that has to be waited for. So it is short, it never blocks a
 /// tap, and all of it is gone when the phone asks for reduced motion.
 ///
-///  * [Pressable] — a tile or card gives a little under the finger and answers
-///    a pointer hovering over it.
+///  * [Pressable] — a tile or card gives a little under the finger.
 ///  * [Arrive] — content that has just been swapped fades and slides in.
 ///  * [Reveal] — newly shown content (a streamed step, a first-time card) eases
 ///    in once without re-running on rebuilds.
@@ -34,8 +33,7 @@ const quick = Duration(milliseconds: 140);
 /// A change of content.
 const arrival = Duration(milliseconds: 240);
 
-/// Shrinks its child slightly while a finger is down on it, and gives a gentle
-/// lift when a mouse or trackpad hovers over it.
+/// Shrinks its child slightly while a finger is down on it.
 ///
 /// Watches the pointer without claiming it, so whatever the child does with a
 /// tap, a long-press or a scroll is unchanged. Lets go as soon as the finger
@@ -57,7 +55,6 @@ class _PressableState extends State<Pressable> {
   static const _slop = 10.0;
 
   Offset? _downAt;
-  bool _hovered = false;
 
   void _release([Object? _]) {
     // Still told about a finger after its card has gone: a long-press that
@@ -65,41 +62,26 @@ class _PressableState extends State<Pressable> {
     if (mounted && _downAt != null) setState(() => _downAt = null);
   }
 
-  void _setHovered(bool value) {
-    if (mounted && _hovered != value) setState(() => _hovered = value);
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
-    final still = MediaQuery.disableAnimationsOf(context);
-    final scale = still
-        ? 1.0
-        : _downAt != null
-        ? 0.965
-        : _hovered
-        ? 1.01
-        : 1.0;
-
-    return MouseRegion(
-      onEnter: (_) => _setHovered(true),
-      onExit: (_) => _setHovered(false),
-      child: Listener(
-        onPointerDown: (event) => setState(() => _downAt = event.position),
-        onPointerMove: (event) {
-          final from = _downAt;
-          if (from != null && (event.position - from).distance > _slop) {
-            _release();
-          }
-        },
-        onPointerUp: _release,
-        onPointerCancel: _release,
-        child: AnimatedScale(
-          scale: scale,
-          duration: motion(context, quick),
-          curve: Curves.easeOut,
-          child: widget.child,
-        ),
+    return Listener(
+      onPointerDown: (event) => setState(() => _downAt = event.position),
+      onPointerMove: (event) {
+        final from = _downAt;
+        if (from != null && (event.position - from).distance > _slop) {
+          _release();
+        }
+      },
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: AnimatedScale(
+        scale: _downAt != null && !MediaQuery.disableAnimationsOf(context)
+            ? 0.965
+            : 1,
+        duration: quick,
+        curve: Curves.easeOut,
+        child: widget.child,
       ),
     );
   }

@@ -25,89 +25,87 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('More')),
-    body: ReadableBody(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          GroupCard(
-            children: [
-              // First, since they were a tap away until somebody moved them.
-              for (final place in AppDestination.values)
-                if (ref.watch(lookProvider).offBar.contains(place.route))
-                  _Place(
-                    icon: place.icon,
-                    title: place.label,
-                    subtitle: switch (place) {
-                      AppDestination.sell => 'Listings, prices and what sold',
-                      _ => 'Moved here from the bottom bar',
-                    },
-                    route: place.route,
-                    onBar: true,
-                  ),
-              const _Place(
-                icon: Icons.chat_bubble_outline,
-                title: 'Ask',
-                subtitle: 'Questions about your clothes and their care',
-                route: '/ask',
-              ),
-              const _Place(
-                icon: Icons.shopping_bag_outlined,
-                title: 'Should I buy this?',
-                subtitle: 'Check it against what you own',
-                route: '/buy',
-              ),
-              const _Place(
-                icon: Icons.event_note_outlined,
-                title: 'Plan the week',
-                subtitle: 'Outfits for the days ahead',
-                route: '/plan',
-              ),
-              const _Place(
-                icon: Icons.luggage_outlined,
-                title: 'Packing',
-                subtitle: 'What to take, from what you own',
-                route: '/packing',
-              ),
-              const _Place(
-                icon: Icons.calendar_month_outlined,
-                title: 'Calendar',
-                subtitle: 'What you wore, day by day',
-                route: '/calendar',
-              ),
-              const _Place(
-                icon: Icons.swap_vert,
-                title: 'Seasonal swap',
-                subtitle: 'Pack away what the season does not need',
-                route: '/swap',
-              ),
-              const _Place(
-                icon: Icons.handyman_outlined,
-                title: 'Repairs',
-                subtitle: 'What needs mending, and how',
-                route: '/repairs',
-              ),
-              const _Place(
-                icon: Icons.auto_awesome_outlined,
-                title: 'Year in review',
-                subtitle: 'Most worn, best value and forgotten',
-                route: '/year',
-              ),
-              const _Place(
-                icon: Icons.insights_outlined,
-                title: 'Insights',
-                subtitle: 'What your wardrobe is made of and how it is used',
-                route: '/insights',
-              ),
-              const _Place(
-                icon: Icons.settings_outlined,
-                title: 'Settings',
-                subtitle: 'Machines, reminders, sync and appearance',
-                route: '/settings',
-              ),
-            ],
-          ),
-        ],
-      ),
+    body: ReadableList(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        GroupCard(
+          children: [
+            // First, since they were a tap away until somebody moved them.
+            for (final place in AppDestination.values)
+              if (ref.watch(lookProvider).offBar.contains(place.route))
+                _Place(
+                  icon: place.icon,
+                  title: place.label,
+                  subtitle: switch (place) {
+                    AppDestination.sell => 'Listings, prices and what sold',
+                    _ => 'Moved here from the bottom bar',
+                  },
+                  route: place.route,
+                  onBar: true,
+                ),
+            const _Place(
+              icon: Icons.chat_bubble_outline,
+              title: 'Ask',
+              subtitle: 'Questions about your clothes and their care',
+              route: '/ask',
+            ),
+            const _Place(
+              icon: Icons.shopping_bag_outlined,
+              title: 'Should I buy this?',
+              subtitle: 'Check it against what you own',
+              route: '/buy',
+            ),
+            const _Place(
+              icon: Icons.event_note_outlined,
+              title: 'Plan the week',
+              subtitle: 'Outfits for the days ahead',
+              route: '/plan',
+            ),
+            const _Place(
+              icon: Icons.luggage_outlined,
+              title: 'Packing',
+              subtitle: 'What to take, from what you own',
+              route: '/packing',
+            ),
+            const _Place(
+              icon: Icons.calendar_month_outlined,
+              title: 'Calendar',
+              subtitle: 'What you wore, day by day',
+              route: '/calendar',
+            ),
+            const _Place(
+              icon: Icons.swap_vert,
+              title: 'Seasonal swap',
+              subtitle: 'Pack away what the season does not need',
+              route: '/swap',
+            ),
+            const _Place(
+              icon: Icons.handyman_outlined,
+              title: 'Repairs',
+              subtitle: 'What needs mending, and how',
+              route: '/repairs',
+            ),
+            const _Place(
+              icon: Icons.auto_awesome_outlined,
+              title: 'Year in review',
+              subtitle: 'Most worn, best value and forgotten',
+              route: '/year',
+            ),
+            const _Place(
+              icon: Icons.insights_outlined,
+              title: 'Insights',
+              subtitle: 'What your wardrobe is made of and how it is used',
+              route: '/insights',
+            ),
+            const _Place(
+              icon: Icons.settings_outlined,
+              title: 'Settings',
+              subtitle: 'Machines, reminders, sync and appearance',
+              route: '/settings',
+            ),
+          ],
+        ),
+      ],
     ),
   );
 }

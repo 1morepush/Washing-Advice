@@ -114,7 +114,7 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
                 const gap = 12.0;
                 const maxExtent = 130.0;
                 final inner = math.max(0.0, constraints.maxWidth - 2 * pad);
-                final columns = math.max(1, (inner / maxExtent).ceil());
+                final columns = math.max(1, (inner / (maxExtent + gap)).ceil());
                 final tile = (inner - gap * (columns - 1)) / columns;
                 final scaler = MediaQuery.textScalerOf(context);
                 // Square tile + one line of name + one optional reason line,
@@ -471,7 +471,10 @@ class _Candidate extends StatelessWidget {
                           child: EnlargeOnTap(
                             item: item,
                             onLongPress: true,
-                            child: ItemThumbnail(item: item, size: 120),
+                            child: ItemThumbnail(
+                              item: item,
+                              size: double.infinity,
+                            ),
                           ),
                         ),
                       ),

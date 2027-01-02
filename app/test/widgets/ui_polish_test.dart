@@ -6,7 +6,7 @@
 ///  * polished screens lay out without overflow at 320 dp and 200% text.
 library;
 
-import 'package:flutter/gestures.dart';
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,55 +46,6 @@ void main() {
   });
 
   group('motion extensions', () {
-    testWidgets(
-      'Pressable responds gently to hover and respects reduced motion',
-      (tester) async {
-        double scaleOf() =>
-            tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
-
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: Scaffold(
-              body: Center(
-                child: Pressable(child: SizedBox(width: 120, height: 60)),
-              ),
-            ),
-          ),
-        );
-        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        await mouse.addPointer(location: Offset.zero);
-        await mouse.moveTo(tester.getCenter(find.byType(Pressable)));
-        await tester.pump();
-        expect(scaleOf(), greaterThan(1.0));
-        await mouse.moveTo(Offset.zero);
-        await tester.pump();
-        expect(scaleOf(), 1.0);
-        await mouse.removePointer();
-
-        // Reduced motion keeps scale strictly at 1.0 on hover.
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(disableAnimations: true),
-              child: Scaffold(
-                body: Center(
-                  child: Pressable(child: SizedBox(width: 120, height: 60)),
-                ),
-              ),
-            ),
-          ),
-        );
-        final mouse2 = await tester.createGesture(
-          kind: PointerDeviceKind.mouse,
-        );
-        await mouse2.addPointer(location: Offset.zero);
-        await mouse2.moveTo(tester.getCenter(find.byType(Pressable)));
-        await tester.pump();
-        expect(scaleOf(), 1.0);
-        await mouse2.removePointer();
-      },
-    );
-
     testWidgets('Reveal animates once and is instant under reduced motion', (
       tester,
     ) async {
@@ -177,28 +128,46 @@ void main() {
   });
 
   group('shared Rinse helpers', () {
-    testWidgets(
-      'ReadableBody constrains wide screens without clipping narrow',
-      (tester) async {
+    testWidgets('ReadableList caps its cards but scrolls from the margins', (
+      tester,
+    ) async {
+      Future<void> pumpAt(double width) async {
+        tester.view.physicalSize = Size(width, 600);
+        tester.view.devicePixelRatio = 1;
         await tester.pumpWidget(
-          const MaterialApp(
+          MaterialApp(
             home: Scaffold(
-              body: SizedBox(
-                width: 1200,
-                child: ReadableBody(
-                  maxWidth: 760,
-                  child: SizedBox(width: double.infinity, height: 100),
-                ),
+              body: ReadableList(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  for (var i = 0; i < 20; i++)
+                    SizedBox(key: ValueKey(i), height: 100),
+                ],
               ),
             ),
           ),
         );
-        expect(
-          tester.getSize(find.byType(SizedBox).last).width,
-          lessThanOrEqualTo(760),
-        );
-      },
-    );
+      }
+
+      addTearDown(tester.view.reset);
+      await pumpAt(390);
+      expect(tester.getSize(find.byKey(const ValueKey(0))).width, 390 - 32);
+
+      await pumpAt(1280);
+      final card = tester.getRect(find.byKey(const ValueKey(0)));
+      expect(card.width, readableWidth - 32);
+      expect(card.center.dx, 640);
+
+      // A wheel over the empty margin still scrolls the page.
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(
+          position: Offset(40, 300),
+          scrollDelta: Offset(0, 50),
+        ),
+      );
+      await tester.pump();
+      expect(tester.getTopLeft(find.byKey(const ValueKey(0))).dy, 16 - 50);
+    });
 
     testWidgets('FadedEdges renders horizontal scroller with fade hint', (
       tester,

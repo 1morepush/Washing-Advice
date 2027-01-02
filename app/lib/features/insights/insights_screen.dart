@@ -49,73 +49,72 @@ class InsightsScreen extends ConsumerWidget {
           ),
           data: (data) => data.isEmpty
               ? const _Empty(key: ValueKey('empty'))
-              : ReadableBody(
+              : ReadableList(
                   key: const ValueKey('data'),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                    children: [
-                      _Readiness(summary: data),
-                      const SizedBox(height: 16),
-                      _Totals(summary: data),
-                      const SizedBox(height: 16),
-                      _Breakdown(
-                        title: 'What it is made of',
-                        subtitle:
-                            'Counted per garment. A cotton–polyester blend is '
-                            'in both rows.',
-                        tallies: [
-                          for (final tally in data.byFiber.take(6))
-                            (label: tally.key.label, tally: tally),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _Breakdown(
-                        title: 'The piles it sorts into',
-                        subtitle: 'Which loads your wardrobe naturally makes.',
-                        tallies: [
-                          for (final tally in data.byColorClass)
-                            (label: tally.key.label, tally: tally),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _Breakdown(
-                        title: 'By category',
-                        subtitle: null,
-                        tallies: [
-                          for (final tally in data.byCategory.take(8))
-                            (label: tally.key.label, tally: tally),
-                        ],
-                      ),
-                      // Only once a label has actually been read. On a young
-                      // wardrobe this is empty, and an empty chart headed
-                      // "Where it was made" reads as a broken feature rather
-                      // than as a question nobody has answered yet.
-                      if (data.byCountryOfOrigin.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        _Breakdown(
-                          title: 'Where it was made',
-                          // The unknowns are named rather than folded in.
-                          // Without this line a wardrobe with three read
-                          // labels charts as though it came overwhelmingly
-                          // from one country.
-                          subtitle: data.withoutCountry == 0
-                              ? 'Read from care labels.'
-                              : 'Read from care labels. '
-                                    '${data.withoutCountry} '
-                                    '${data.withoutCountry == 1 ? 'garment has' : 'garments have'} '
-                                    'no country on record.',
-                          tallies: [
-                            for (final tally in data.byCountryOfOrigin.take(8))
-                              (label: tally.key, tally: tally),
-                          ],
-                        ),
+
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    _Readiness(summary: data),
+                    const SizedBox(height: 16),
+                    _Totals(summary: data),
+                    const SizedBox(height: 16),
+                    _Breakdown(
+                      title: 'What it is made of',
+                      subtitle:
+                          'Counted per garment. A cotton–polyester blend is '
+                          'in both rows.',
+                      tallies: [
+                        for (final tally in data.byFiber.take(6))
+                          (label: tally.key.label, tally: tally),
                       ],
+                    ),
+                    const SizedBox(height: 16),
+                    _Breakdown(
+                      title: 'The piles it sorts into',
+                      subtitle: 'Which loads your wardrobe naturally makes.',
+                      tallies: [
+                        for (final tally in data.byColorClass)
+                          (label: tally.key.label, tally: tally),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _Breakdown(
+                      title: 'By category',
+                      subtitle: null,
+                      tallies: [
+                        for (final tally in data.byCategory.take(8))
+                          (label: tally.key.label, tally: tally),
+                      ],
+                    ),
+                    // Only once a label has actually been read. On a young
+                    // wardrobe this is empty, and an empty chart headed
+                    // "Where it was made" reads as a broken feature rather
+                    // than as a question nobody has answered yet.
+                    if (data.byCountryOfOrigin.isNotEmpty) ...[
                       const SizedBox(height: 16),
-                      _Neglected(summary: data),
-                      const SizedBox(height: 16),
-                      _Value(summary: data),
+                      _Breakdown(
+                        title: 'Where it was made',
+                        // The unknowns are named rather than folded in.
+                        // Without this line a wardrobe with three read
+                        // labels charts as though it came overwhelmingly
+                        // from one country.
+                        subtitle: data.withoutCountry == 0
+                            ? 'Read from care labels.'
+                            : 'Read from care labels. '
+                                  '${data.withoutCountry} '
+                                  '${data.withoutCountry == 1 ? 'garment has' : 'garments have'} '
+                                  'no country on record.',
+                        tallies: [
+                          for (final tally in data.byCountryOfOrigin.take(8))
+                            (label: tally.key, tally: tally),
+                        ],
+                      ),
                     ],
-                  ),
+                    const SizedBox(height: 16),
+                    _Neglected(summary: data),
+                    const SizedBox(height: 16),
+                    _Value(summary: data),
+                  ],
                 ),
         ),
       ),
@@ -175,7 +174,7 @@ class _Readiness extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _AnimatedProgress(value: summary.readiness, height: 10),
+            _Progress(value: summary.readiness, height: 10),
             if (outstanding > 0) ...[
               const SizedBox(height: 8),
               Align(
@@ -235,6 +234,13 @@ class _Totals extends StatelessWidget {
             }
             // `IntrinsicHeight` so the three cards are one band rather than
             // three cards of different heights sitting on a shared centre line.
+            // Only one of these labels wraps — "wears recorded" — and left
+            // alone that card grew taller than the two beside it and the row
+            // read as misaligned.
+            //
+            // It is what makes `stretch` legal here: this row is inside a
+            // `ListView`, so its height is unbounded, and stretching against
+            // an unbounded cross axis is an error rather than a layout.
             return IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -394,13 +400,10 @@ class _Bar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                '${tally.count}  ·  ${(tally.share * 100).round()}%',
-                textAlign: TextAlign.end,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            Text(
+              '${tally.count}  ·  ${(tally.share * 100).round()}%',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -409,7 +412,7 @@ class _Bar extends StatelessWidget {
         // Shares are of the wardrobe, so a fibre in every garment fills the
         // bar and one in a third fills a third — comparable across rows
         // even when the counts add to more than the item count.
-        _AnimatedProgress(value: tally.share.clamp(0.0, 1.0), height: 8),
+        _Progress(value: tally.share.clamp(0.0, 1.0), height: 8),
       ],
     );
   }
@@ -600,30 +603,21 @@ class _Empty extends StatelessWidget {
   );
 }
 
-/// Fills a progress bar gently from zero on first paint; instant under reduced
-/// motion.
-class _AnimatedProgress extends StatelessWidget {
-  const _AnimatedProgress({required this.value, required this.height});
+/// A share of the whole, as a rounded bar.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.value, required this.height});
 
   final double value;
   final double height;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: value.clamp(0.0, 1.0)),
-        duration: motion(context, const Duration(milliseconds: 360)),
-        curve: Curves.easeOutCubic,
-        builder: (_, animated, _) => LinearProgressIndicator(
-          value: animated,
-          minHeight: height,
-          color: theme.colorScheme.primary,
-          backgroundColor: context.rinse.well,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(999),
+    child: LinearProgressIndicator(
+      value: value,
+      minHeight: height,
+      color: Theme.of(context).colorScheme.primary,
+      backgroundColor: context.rinse.well,
+    ),
+  );
 }

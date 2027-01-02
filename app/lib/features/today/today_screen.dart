@@ -72,28 +72,25 @@ class TodayScreen extends ConsumerWidget {
                         child: const Text('Add a garment'),
                       ),
                     )
-                  : ReadableBody(
+                  : ReadableList(
                       key: const ValueKey('data'),
-                      maxWidth: 820,
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                        children: [
-                          Text(
-                            dayTitle(today, relativeTo: today),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w700,
-                            ),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                      children: [
+                        Text(
+                          dayTitle(today, relativeTo: today),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(height: 8),
-                          const WeatherStrip(),
-                          const SizedBox(height: 8),
-                          _Dress(items: items),
-                          _gap,
-                          const _Washing(),
-                          const _Tomorrow(),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 8),
+                        const WeatherStrip(),
+                        const SizedBox(height: 8),
+                        _Dress(items: items),
+                        _gap,
+                        const _Washing(),
+                        const _Tomorrow(),
+                      ],
                     ),
             ),
       ),
@@ -310,41 +307,36 @@ class _IdeaState extends ConsumerState<_Idea> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.end,
             spacing: 8,
             runSpacing: 8,
             children: [
-              TextButton(
-                onPressed: () => context.push('/laundry/worn'),
-                child: const Text('Wearing something else'),
-              ),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (ideas.length > 1)
-                    FilledButton.tonal(
-                      onPressed: () => setState(() => _shown++),
-                      child: const Text('Another'),
-                    ),
-                  FilledButton.icon(
-                    onPressed: () => wearWithUndo(
-                      context,
-                      ids: idea.itemIds,
-                      action: () => ref
-                          .read(outfitControllerProvider)
-                          .wearItems(idea.itemIds, occasion: occasion.name),
-                    ),
-                    icon: const Icon(Icons.checkroom_outlined, size: 18),
-                    label: const Text("I'm wearing this"),
-                  ),
-                ],
+              if (ideas.length > 1)
+                FilledButton.tonal(
+                  onPressed: () => setState(() => _shown++),
+                  child: const Text('Another'),
+                ),
+              FilledButton.icon(
+                onPressed: () => wearWithUndo(
+                  context,
+                  ids: idea.itemIds,
+                  action: () => ref
+                      .read(outfitControllerProvider)
+                      .wearItems(idea.itemIds, occasion: occasion.name),
+                ),
+                icon: const Icon(Icons.checkroom_outlined, size: 18),
+                label: const Text("I'm wearing this"),
               ),
             ],
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () => context.push('/laundry/worn'),
+              child: const Text('Wearing something else'),
+            ),
           ),
         ],
       ),

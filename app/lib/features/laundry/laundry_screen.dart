@@ -138,57 +138,59 @@ class _LaundryScreenState extends ConsumerState<LaundryScreen>
         // Three pills, each in its stage's colour, the open one filled. They
         // drive the same [TabController] the swipeable pages listen to, so a
         // swipe and a tap stay in step.
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: AnimatedBuilder(
-            animation: _tabs.animation!,
-            builder: (context, _) {
-              final stages = context.stageColors;
-              final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-              Widget pill(int index, _Pile pile, {required bool intrinsic}) =>
-                  StagePill(
-                    key: _pillKeys[index],
-                    label: pile.label,
-                    count: _count(pile),
-                    color: stages.colorOf(pile.stage)!,
-                    onColor: stages.onColorOf(pile.stage)!,
-                    selected: _tabs.animation!.value.round() == index,
-                    openness: (1 - (_tabs.animation!.value - index).abs())
-                        .clamp(0.0, 1.0),
-                    compact: !large && MediaQuery.sizeOf(context).width < 400,
-                    intrinsic: intrinsic,
-                    onTap: () => _tabs.animateTo(index),
-                  );
-              // At large text three names and counts cannot share a phone's
-              // width without losing letters, and a lost letter on "Washing"
-              // is the one thing the pill is for. They scroll instead, each at
-              // its full size.
-              if (large) {
-                return FadedEdges(
-                  controller: _pillScroll,
-                  child: SingleChildScrollView(
+        child: ReadableBody(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: AnimatedBuilder(
+              animation: _tabs.animation!,
+              builder: (context, _) {
+                final stages = context.stageColors;
+                final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+                Widget pill(int index, _Pile pile, {required bool intrinsic}) =>
+                    StagePill(
+                      key: _pillKeys[index],
+                      label: pile.label,
+                      count: _count(pile),
+                      color: stages.colorOf(pile.stage)!,
+                      onColor: stages.onColorOf(pile.stage)!,
+                      selected: _tabs.animation!.value.round() == index,
+                      openness: (1 - (_tabs.animation!.value - index).abs())
+                          .clamp(0.0, 1.0),
+                      compact: !large && MediaQuery.sizeOf(context).width < 400,
+                      intrinsic: intrinsic,
+                      onTap: () => _tabs.animateTo(index),
+                    );
+                // At large text three names and counts cannot share a phone's
+                // width without losing letters, and a lost letter on "Washing"
+                // is the one thing the pill is for. They scroll instead, each at
+                // its full size.
+                if (large) {
+                  return FadedEdges(
                     controller: _pillScroll,
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final (index, pile) in _Pile.values.indexed) ...[
-                          if (index > 0) const SizedBox(width: 8),
-                          pill(index, pile, intrinsic: true),
+                    child: SingleChildScrollView(
+                      controller: _pillScroll,
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final (index, pile) in _Pile.values.indexed) ...[
+                            if (index > 0) const SizedBox(width: 8),
+                            pill(index, pile, intrinsic: true),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              }
-              return Row(
-                children: [
-                  for (final (index, pile) in _Pile.values.indexed) ...[
-                    if (index > 0) const SizedBox(width: 8),
-                    Expanded(child: pill(index, pile, intrinsic: false)),
+                  );
+                }
+                return Row(
+                  children: [
+                    for (final (index, pile) in _Pile.values.indexed) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(child: pill(index, pile, intrinsic: false)),
+                    ],
                   ],
-                ],
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -233,32 +235,29 @@ class _PileView extends ConsumerWidget {
         ),
         data: (data) => data.isEmpty && pile != _Pile.basket
             ? _Empty(key: ValueKey('empty-${pile.name}'), pile: pile)
-            : ReadableBody(
+            : ReadableList(
                 key: ValueKey('data-${pile.name}'),
-                maxWidth: 820,
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 32),
-                  children: [
-                    // Above the plan, and above the empty state. This is the one
-                    // thing somebody opens the app to do on the way past the
-                    // basket, and it is worth nothing if it is below a list.
-                    if (pile == _Pile.basket) ...const [
-                      SizedBox(height: 4),
-                      _WaysIn(),
-                      SizedBox(height: 12),
-                      // Nothing at all unless the weather is on and has a week.
-                      DryingDaysCard(),
-                    ],
-                    if (data.isEmpty)
-                      _Empty(pile: pile)
-                    else ...[
-                      if (pile == _Pile.basket) const _Plan(),
-                      if (pile == _Pile.washing) const WashTimerCard(),
-                      if (pile == _Pile.drying) DryByCard(items: data),
-                      _Items(items: data, pile: pile),
-                    ],
+                padding: const EdgeInsets.only(bottom: 32),
+                children: [
+                  // Above the plan, and above the empty state. This is the one
+                  // thing somebody opens the app to do on the way past the
+                  // basket, and it is worth nothing if it is below a list.
+                  if (pile == _Pile.basket) ...const [
+                    SizedBox(height: 4),
+                    _WaysIn(),
+                    SizedBox(height: 12),
+                    // Nothing at all unless the weather is on and has a week.
+                    DryingDaysCard(),
                   ],
-                ),
+                  if (data.isEmpty)
+                    _Empty(pile: pile)
+                  else ...[
+                    if (pile == _Pile.basket) const _Plan(),
+                    if (pile == _Pile.washing) const WashTimerCard(),
+                    if (pile == _Pile.drying) DryByCard(items: data),
+                    _Items(items: data, pile: pile),
+                  ],
+                ],
               ),
       ),
     );

@@ -68,6 +68,27 @@ final class PairingCode {
     return PairingCode._(server, token);
   }
 
+  /// From the two things somebody typed by hand, for when neither the camera
+  /// nor the clipboard will do. [key] is a [typedKey], with or without its gaps.
+  factory PairingCode.typed({required Uri server, required String key}) {
+    final packed = key.replaceAll(RegExp(r'\s'), '');
+    // A phone keyboard starts a line with a capital. The keys made here have
+    // none, so the lower-case reading is tried too.
+    for (final text in {packed, packed.toLowerCase()}) {
+      final at = text.length - _checkLetters;
+      if (at <= 0) break;
+      final token = text.substring(0, at);
+      if (text.substring(at) == _check(token)) {
+        return PairingCode(server: server, token: token);
+      }
+    }
+    // Said, rather than used: one wrong letter is another, empty account.
+    throw const PairingCodeException(
+      'That key has a letter wrong or missing. Compare it with the other '
+      'device, four at a time.',
+    );
+  }
+
   /// Reads a code, or a whole link with a code at the end of it.
   factory PairingCode.parse(String text) {
     // A message app wraps a long line, and copying it back brings the breaks.
@@ -170,6 +191,27 @@ final class PairingCode {
     final body = utf8.encode(jsonEncode({'s': '$server', 't': token}));
     final text = base64Url.encode([...body, ..._checksum(body)]);
     return 'WA$_version-${text.replaceAll('=', '')}';
+  }
+
+  /// The token in fours with a check at the end, for reading off one screen and
+  /// typing into another. [PairingCode.typed] reads it back.
+  String get typedKey => '$token${_check(token)}'
+      .replaceAllMapped(RegExp('.{4}'), (four) => '${four[0]} ')
+      .trim();
+
+  static const _checkLetters = 4;
+
+  static String _check(String token) {
+    final sum = _checksum(utf8.encode(token));
+    // 31 letters and digits, leaving out the ones that look like another.
+    const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+    var number = (sum[0] << 24 | sum[1] << 16 | sum[2] << 8 | sum[3]) >>> 0;
+    var text = '';
+    for (var i = 0; i < _checkLetters; i++) {
+      text += letters[number % letters.length];
+      number ~/= letters.length;
+    }
+    return text;
   }
 
   /// A link that opens the app at [app] with this code in hand.

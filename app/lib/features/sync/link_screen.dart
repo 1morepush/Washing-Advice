@@ -9,7 +9,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +20,8 @@ import '../../core/theme.dart';
 import '../../data/api/ai_gateway.dart' show wakingAfter;
 import '../../widgets/back_navigation.dart';
 import '../../widgets/rinse_kit.dart';
+import '../backup/backup_controller.dart';
+import '../backup/backup_section.dart' show BackupActivityView;
 import '../onboarding/server_nudge.dart' show serverMissingProvider;
 import '../onboarding/setup_page.dart';
 import '../settings/server_address.dart';
@@ -131,6 +132,10 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
             _Enter(
               problem: _problem,
               onEntered: (text) => setState(() => _read(text)),
+              onTyped: (code) => setState(() {
+                _code = code;
+                _problem = null;
+              }),
             ),
             const SizedBox(height: 28),
             _BeFirst(onStarted: _linked),
@@ -143,10 +148,15 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
 
 /// Asks for the code from the other device.
 class _Enter extends StatefulWidget {
-  const _Enter({required this.problem, required this.onEntered});
+  const _Enter({
+    required this.problem,
+    required this.onEntered,
+    required this.onTyped,
+  });
 
   final String? problem;
   final ValueChanged<String> onEntered;
+  final ValueChanged<PairingCode> onTyped;
 
   @override
   State<_Enter> createState() => _EnterState();
@@ -155,6 +165,9 @@ class _Enter extends StatefulWidget {
 class _EnterState extends State<_Enter> {
   final _text = TextEditingController();
 
+  /// The button found nothing to paste, or was not allowed to look.
+  bool _nothingPasted = false;
+
   @override
   void dispose() {
     _text.dispose();
@@ -162,14 +175,16 @@ class _EnterState extends State<_Enter> {
   }
 
   Future<void> _paste() async {
-    final String? text;
+    String? text;
     try {
       text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     } on Object {
       // A browser may say no. The field still takes a paste of its own.
-      return;
     }
-    if (!mounted || text == null || text.trim().isEmpty) return;
+    if (!mounted) return;
+    final found = text != null && text.trim().isNotEmpty;
+    setState(() => _nothingPasted = !found);
+    if (!found) return;
     _text.text = text;
     widget.onEntered(text);
   }
@@ -191,11 +206,18 @@ class _EnterState extends State<_Enter> {
         enableSuggestions: false,
         minLines: 1,
         maxLines: 4,
+        // Said outright: a box of several lines otherwise takes Enter to mean
+        // another line, and at a keyboard Enter is how this is sent.
+        keyboardType: TextInputType.text,
+        textInputAction: TextInputAction.done,
         onSubmitted: widget.onEntered,
         decoration: InputDecoration(
           labelText: 'Code from the other device',
           hintText: 'WA1-…',
-          errorText: widget.problem,
+          errorText: _nothingPasted
+              ? 'There was nothing to paste. If you have copied the code, '
+                    'press and hold in this box and choose Paste.'
+              : widget.problem,
           errorMaxLines: 6,
         ),
       ),
@@ -207,9 +229,103 @@ class _EnterState extends State<_Enter> {
       ),
       const SizedBox(height: 8),
       OutlinedButton(
-        onPressed: () => widget.onEntered(_text.text),
+        onPressed: () {
+          setState(() => _nothingPasted = false);
+          widget.onEntered(_text.text);
+        },
         child: const Text('Continue'),
       ),
+      _TypeIt(onTyped: widget.onTyped),
+    ],
+  );
+}
+
+/// For two devices that can neither see nor message each other: the address
+/// and the key, read off one screen and typed into the other.
+class _TypeIt extends StatefulWidget {
+  const _TypeIt({required this.onTyped});
+
+  final ValueChanged<PairingCode> onTyped;
+
+  @override
+  State<_TypeIt> createState() => _TypeItState();
+}
+
+class _TypeItState extends State<_TypeIt> {
+  final _server = TextEditingController();
+  final _key = TextEditingController();
+  String? _serverProblem;
+  String? _keyProblem;
+
+  @override
+  void dispose() {
+    _server.dispose();
+    _key.dispose();
+    super.dispose();
+  }
+
+  void _use() {
+    final (:address, :problem) = readServerAddress(_server.text);
+    setState(() {
+      _serverProblem = address == ''
+          ? 'Type the server address shown on the other device.'
+          : problem;
+      _keyProblem = null;
+    });
+    if (_serverProblem != null) return;
+    try {
+      widget.onTyped(
+        PairingCode.typed(server: Uri.parse(address!), key: _key.text),
+      );
+    } on PairingCodeException catch (error) {
+      setState(() => _keyProblem = error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    shape: const Border(),
+    collapsedShape: const Border(),
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(top: 8, bottom: 8),
+    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    title: const Text('Type it by hand instead'),
+    children: [
+      const _Words(
+        'The other device shows both of these under "Show the code", then '
+        '"Type it by hand".',
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _server,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.next,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: 'Server address',
+          errorText: _serverProblem,
+          errorMaxLines: 4,
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _key,
+        autocorrect: false,
+        enableSuggestions: false,
+        minLines: 1,
+        maxLines: 4,
+        keyboardType: TextInputType.text,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _use(),
+        decoration: InputDecoration(
+          labelText: 'Key',
+          helperText: 'Gaps do not matter.',
+          errorText: _keyProblem,
+          errorMaxLines: 4,
+        ),
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton(onPressed: _use, child: const Text('Use this key')),
     ],
   );
 }
@@ -237,6 +353,7 @@ class _BeFirstState extends ConsumerState<_BeFirst> {
     // takes this half of it away before there is a chance to say so.
     final started = widget.onStarted;
     final server = ref.read(syncBaseUrlProvider);
+    final page = ref.read(pageAddressProvider);
     final health = await ref.read(serverCheckProvider)(server);
     if (!mounted) return;
     String? problem;
@@ -252,7 +369,7 @@ class _BeFirstState extends ConsumerState<_BeFirst> {
     } else {
       problem =
           'Could not reach the server. '
-          '${unreachableHint(server, page: kIsWeb ? Uri.base : null)}';
+          '${unreachableHint(server, page: page)}';
     }
     if (problem == null) return started();
     if (!mounted) return;
@@ -319,6 +436,9 @@ class _ConfirmState extends ConsumerState<_Confirm> {
   bool _applying = false;
   ServerHealth? _health;
 
+  /// Why it could not be saved, which takes a browser that is out of room.
+  String? _problem;
+
   Future<void> _use({bool anyway = false}) async {
     if (!anyway) {
       setState(() {
@@ -333,18 +453,27 @@ class _ConfirmState extends ConsumerState<_Confirm> {
       });
       if (!health.reachable) return;
     }
-    setState(() => _applying = true);
-    final used = await ref.read(pairingProvider).apply(widget.code);
-    if (used) {
-      await widget.onUsed();
-    } else if (mounted) {
-      setState(() => _applying = false);
+    setState(() {
+      _applying = true;
+      _problem = null;
+    });
+    try {
+      if (await ref.read(pairingProvider).apply(widget.code)) {
+        return await widget.onUsed();
+      }
+    } on Object catch (error) {
+      _problem = 'This device could not save the link. $error';
     }
+    if (mounted) setState(() => _applying = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_applying) return const Center(child: CircularProgressIndicator());
+    if (_applying) {
+      return const Center(
+        child: CircularProgressIndicator(semanticsLabel: 'Linking this device'),
+      );
+    }
 
     // Watched so that the answer follows the device, not the moment of asking.
     final linked = ref.watch(syncTokenProvider) != null;
@@ -382,7 +511,13 @@ class _ConfirmState extends ConsumerState<_Confirm> {
       );
     }
 
-    final garments = ref.watch(ownedCountProvider).valueOrNull ?? 0;
+    // Null while it is being counted, or cannot be: then say what would happen
+    // to any there are, and never that there are none.
+    final garments = ref.watch(ownedCountProvider).valueOrNull;
+    final blocked = browserBlocks(
+      widget.code.server,
+      ref.watch(pageAddressProvider),
+    );
     final movesServer =
         !ref.watch(serverMissingProvider) &&
         !sameServer(ref.watch(syncBaseUrlProvider), widget.code.server);
@@ -399,10 +534,16 @@ class _ConfirmState extends ConsumerState<_Confirm> {
         ],
         _Words(
           [
-            if (!linked && garments > 0)
-              'The $garments ${garments == 1 ? 'garment' : 'garments'} here '
-                  'will be sent there and joined with the wardrobe it holds. '
-                  'Joining cannot be undone.'
+            if (!linked && garments != 0)
+              '${switch (garments) {
+                    null => 'Any garments',
+                    1 => 'The 1 garment',
+                    final many => 'The $many garments',
+                  }} here will be sent there and joined with the wardrobe it '
+                  'holds. Neither replaces the other: both devices end up with '
+                  'everything. Something you added separately on each will be '
+                  'there twice, and you can delete one. Joining cannot be '
+                  'undone.'
             else if (!linked)
               'The wardrobe it holds will be copied here, and clothes you add '
                   'here will be sent there.'
@@ -414,57 +555,86 @@ class _ConfirmState extends ConsumerState<_Confirm> {
                   '${ref.watch(backendUrlProvider)}.',
           ].join(' '),
         ),
-        const SizedBox(height: 12),
-        InsetPanel(
-          child: Text(
-            'Anyone who has this code can see and change that wardrobe, and '
-            'everything you add to it. Only go on if you made the code on '
-            'another device of yours.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('The code is from my own device'),
-          value: _mine,
-          onChanged: _busy
-              ? null
-              : (value) => setState(() => _mine = value ?? false),
-        ),
-        const SizedBox(height: 8),
-        if (_health case final health? when !health.reachable) ...[
-          ServerHealthPanel(health: health, server: widget.code.server),
+        if (!linked && garments != 0) ...[
           const SizedBox(height: 12),
-        ],
-        FilledButton(
-          onPressed: _mine && !_busy ? _use : null,
-          child: Text(
-            _busy
-                ? 'Checking the server…'
-                : _health == null
-                ? 'Link this device'
-                : 'Try again',
+          OutlinedButton.icon(
+            onPressed: ref.watch(backupControllerProvider).busy
+                ? null
+                : () => ref.read(backupControllerProvider.notifier).save(),
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Save a backup first'),
           ),
-        ),
-        if (_busy) const _SlowNote(),
-        if (_health != null && !_busy) ...[
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _mine ? () => _use(anyway: true) : null,
-            child: const Text('Link anyway, sync later'),
-          ),
+          const BackupActivityView(),
         ],
-        const SizedBox(height: 8),
-        TextButton(
-          onPressed: _busy ? null : widget.onCancel,
-          child: const Text('Cancel'),
-        ),
+        const SizedBox(height: 12),
+        if (blocked) ...[
+          const _Problem(
+            'This app was opened over https://, and a browser will not let it '
+            'talk to the http:// address in this code. Nothing has been '
+            'changed. $httpsAdvice Change it on the other device, then make a '
+            'new code.',
+          ),
+          FilledButton(
+            onPressed: widget.onCancel,
+            child: const Text('Go back'),
+          ),
+        ] else
+          ..._question(context),
       ],
     );
   }
+
+  /// The warning, the tick and the way on.
+  List<Widget> _question(BuildContext context) => [
+    InsetPanel(
+      child: Text(
+        'Anyone who has this code can see and change that wardrobe, and '
+        'everything you add to it. Only go on if you made the code on '
+        'another device of yours.',
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+      ),
+    ),
+    CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      title: const Text('The code is from my own device'),
+      value: _mine,
+      onChanged: _busy
+          ? null
+          : (value) => setState(() => _mine = value ?? false),
+    ),
+    const SizedBox(height: 8),
+    if (_problem case final problem?) _Problem(problem),
+    if (_health case final health? when !health.reachable) ...[
+      ServerHealthPanel(health: health, server: widget.code.server),
+      const SizedBox(height: 12),
+    ],
+    FilledButton(
+      onPressed: _mine && !_busy ? _use : null,
+      child: Text(
+        _busy
+            ? 'Checking the server…'
+            : _health == null
+            ? 'Link this device'
+            : 'Try again',
+      ),
+    ),
+    if (_busy) const _SlowNote(),
+    if (_health != null && !_busy) ...[
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: _mine ? () => _use(anyway: true) : null,
+        child: const Text('Link anyway, sync later'),
+      ),
+    ],
+    const SizedBox(height: 8),
+    TextButton(
+      onPressed: _busy ? null : widget.onCancel,
+      child: const Text('Cancel'),
+    ),
+  ];
 }
 
 /// For a phone's browser tab: the app on the Home Screen is a different place.
@@ -489,8 +659,9 @@ class _BrowserTabNoteState extends State<_BrowserTabNote> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Do you open Washing Advice from your Home Screen? That app keeps '
-          'its own wardrobe, apart from this browser. Copy the code, open the '
+          'Do you open Washing Advice from your Home Screen? That app can keep '
+          'a wardrobe of its own, apart from this browser, and linking here '
+          'would not link it. Copy the code, open the '
           'app there, and paste it under Settings, Sync, Link a device.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
@@ -544,9 +715,10 @@ class _ShareState extends ConsumerState<_Share> {
               'address both can reach, in Settings under Advanced, and then '
               'come back.'
         : code.server.scheme == 'http' && app.scheme == 'https'
-        ? 'Your server address starts with http://. The web app cannot use '
-              'one of those, so this code is only good for the desktop or '
-              'phone app on your home network.'
+        ? 'Your server address starts with http://. A browser will not let the '
+              'web app use one of those, so this code is only good for the '
+              'desktop or phone app on your home network. For the web app: '
+              '$httpsAdvice'
         : null;
 
     return Column(
@@ -589,6 +761,22 @@ class _ShareState extends ConsumerState<_Share> {
           OutlinedButton(
             onPressed: () => setState(() => _shown = false),
             child: const Text('Hide the code'),
+          ),
+          ExpansionTile(
+            shape: const Border(),
+            collapsedShape: const Border(),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            title: const Text('Type it by hand'),
+            children: [
+              const _Words(
+                'On the other device choose "Type it by hand instead", and '
+                'give it the server address above and this key.',
+              ),
+              const SizedBox(height: 8),
+              InsetPanel(child: SelectableText(code.typedKey)),
+            ],
           ),
         ] else
           FilledButton.icon(

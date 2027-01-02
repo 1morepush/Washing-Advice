@@ -102,6 +102,37 @@ void main() {
     }
   });
 
+  group('typed by hand', () {
+    final server = Uri.parse('https://wash.example.com');
+    String read(String key) =>
+        PairingCode.typed(server: server, key: key).token;
+
+    test('the key comes back, gaps and a capital and all', () {
+      final key = _code().typedKey;
+      expect(key.split(' ').every((part) => part.length == 4), isTrue);
+      expect(read(key), _token);
+      expect(read(key.replaceAll(' ', '')), _token);
+      expect(read(key.toUpperCase()), _token);
+      // One of somebody's own making, where capitals count.
+      final own = 'Ab-9' * 9;
+      expect(read(PairingCode(server: server, token: own).typedKey), own);
+    });
+
+    test('one wrong letter anywhere is refused, and so is a bare token', () {
+      final key = _code().typedKey.replaceAll(' ', '');
+      for (var i = 0; i < key.length; i++) {
+        final wrong = key[i] == 'z' ? 'y' : 'z';
+        expect(
+          () => read(key.replaceRange(i, i + 1, wrong)),
+          _refused('letter wrong'),
+          reason: 'letter $i',
+        );
+        expect(() => read(key.substring(0, i)), _refused());
+      }
+      expect(() => read(_token), _refused());
+    });
+  });
+
   test('a later version says to update, not that it is broken', () {
     final later = _code().encode().replaceFirst('WA1-', 'WA2-');
     expect(() => PairingCode.parse(later), _refused('newer version'));

@@ -60,6 +60,21 @@ final incomingCodeProvider = Provider<IncomingCode>((ref) {
   return incoming;
 });
 
+/// The page this app is running in, and null where it is not a web page.
+/// Overridden in tests.
+final pageAddressProvider = Provider<Uri?>((ref) => kIsWeb ? Uri.base : null);
+
+/// Whether the browser will refuse to let a page at [page] talk to [server],
+/// however well the server is running. This same device is left out: most
+/// browsers allow that one.
+bool browserBlocks(Uri server, Uri? page) =>
+    page?.scheme == 'https' && server.scheme == 'http' && !isLoopback(server);
+
+/// What to do about it, wherever it comes up.
+const httpsAdvice =
+    'The server needs an https:// address. Tailscale Serve gives one to a '
+    'server on your own computer, and a hosted server already has one.';
+
 typedef ServerHealth = ({bool reachable, String status, String? problem});
 
 /// Asks a server whether it is there, without saving it or telling it anything.
@@ -132,6 +147,7 @@ class Pairing {
     if (effect == PairingEffect.refused) return false;
     if (effect == PairingEffect.nothing) return true;
 
+    await _quiet(_ref.read);
     final settings = _ref.read(settingsStoreProvider);
     // The address before the token. The other way round there is a moment when
     // this device holds the new wardrobe's key and the old server's address,
@@ -175,16 +191,31 @@ class Pairing {
 
 final pairingProvider = Provider<Pairing>(Pairing.new);
 
+/// Waits for a sync in progress to finish.
+///
+/// One that finished after the server had been changed would write down how far
+/// it got with the old one, and the new one would never be sent the rest.
+Future<void> _quiet(T Function<T>(ProviderListenable<T>) read) async {
+  while (read(syncControllerProvider) is SyncRunning) {
+    await read(
+      syncControllerProvider.notifier,
+    ).stream.firstWhere((state) => state is! SyncRunning);
+  }
+}
+
 /// Saves the server's address, as the settings screen and the setup page do.
 ///
 /// How far the last sync got is a fact about the server it was with. Kept
 /// across a move, the new one would only ever be sent what changed since.
 Future<void> saveServerAddress(WidgetRef ref, String address) async {
-  final settings = ref.read(settingsStoreProvider);
+  // Taken first: the screen asking may be gone by the time the wait is over.
+  final container = ProviderScope.containerOf(ref.context, listen: false);
+  final settings = container.read(settingsStoreProvider);
+  await _quiet(container.read);
   final before = settings.backendUrl;
   await settings.setBackendUrl(address);
   if (settings.backendUrl != before) await settings.clearCursors();
-  ref.read(backendUrlProvider.notifier).state = settings.backendUrl;
+  container.read(backendUrlProvider.notifier).state = settings.backendUrl;
   // The same address, newly chosen, is still a choice.
-  ref.invalidate(serverConfiguredProvider);
+  container.invalidate(serverConfiguredProvider);
 }

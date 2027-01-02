@@ -74,7 +74,8 @@ void main() {
   /// Every test ends by stopping it, so no timer outlives the test.
   Future<void> stop(WidgetTester tester) async {
     container.read(autoSyncProvider).stop();
-    await tester.pump();
+    // A moment, and not only a frame: Riverpod tidies up on a timer of its own.
+    await tester.pump(const Duration(milliseconds: 1));
   }
 
   testWidgets('a device that is not linked never tries', (tester) async {
@@ -112,8 +113,8 @@ void main() {
   testWidgets('what a sync writes does not start another', (tester) async {
     await start(tester);
     // A garment from the other device, changed there before this one last sent.
-    sync.onRun = () =>
-        wardrobe.save(_tee(id: 'theirs', updatedAt: DateTime.utc(2020)));
+    final before = tester.binding.clock.now().subtract(const Duration(days: 2));
+    sync.onRun = () => wardrobe.save(_tee(id: 'theirs', updatedAt: before));
     await edit(tester, 'mine');
     await tester.pump(AutoSync.settleDelay);
     expect(sync.runs, 2);

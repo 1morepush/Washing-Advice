@@ -16,7 +16,7 @@ import '../../core/theme.dart';
 import '../../widgets/rinse_kit.dart';
 import '../backup/backup_controller.dart';
 import '../backup/backup_section.dart';
-import '../sync/link_screen.dart' show linkRoute;
+import '../sync/link_screen.dart' show linkRoute, phoneBrowserTabProvider;
 import 'server_nudge.dart';
 import 'setup_page.dart';
 
@@ -61,14 +61,31 @@ class WelcomeScreen extends ConsumerWidget {
             child: IconBadge(Icons.local_laundry_service_outlined, size: 96),
           ),
           const SizedBox(height: 20),
-          Text(
-            'Welcome to Washing Advice',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+          Semantics(
+            header: true,
+            child: Text(
+              'Welcome to Washing Advice',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
+          // Somebody whose clothes are all in the app on their Home Screen can
+          // land here from a link, and must not think they have gone.
+          if (ref.watch(phoneBrowserTabProvider)) ...[
+            InsetPanel(
+              child: Text(
+                'Already have this app on your Home Screen? Open it from '
+                'there. It can keep a wardrobe of its own, which this browser '
+                'does not show. If you are new, add this page to your Home '
+                'Screen first and start from that icon.',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
           const _Point(
             icon: Icons.photo_camera_outlined,
             title: 'Photograph your clothes',

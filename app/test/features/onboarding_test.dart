@@ -2,9 +2,10 @@
 /// says instead of a refused connection.
 library;
 
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -37,6 +38,7 @@ void main() {
     WardrobeRepository? wardrobe,
     bool live = true,
     AiGateway? gateway,
+    bool browserTab = false,
   }) async {
     SharedPreferences.setMockInitialValues(stored);
     settings = SettingsStore(await SharedPreferences.getInstance());
@@ -52,6 +54,7 @@ void main() {
         imageStoreProvider.overrideWithValue(MemoryImageStore()),
         nudgesProvider.overrideWithValue(RecordingNudges()),
         backupFilesProvider.overrideWithValue(_NoFile()),
+        phoneBrowserTabProvider.overrideWithValue(browserTab),
         if (gateway != null) aiGatewayProvider.overrideWithValue(gateway),
       ],
     );
@@ -187,6 +190,29 @@ void main() {
     await tap(tester, find.text('Restore a backup'));
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(settings.welcomed, isFalse);
+  });
+
+  testWidgets('a phone browser tab points to the Home Screen app', (
+    tester,
+  ) async {
+    await make();
+    await open(tester);
+    expect(find.textContaining('Home Screen'), findsNothing);
+    await make(browserTab: true);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    expect(find.textContaining('Home Screen'), findsOneWidget);
+  });
+
+  testWidgets('a keyboard is enough to get through it', (tester) async {
+    await make();
+    await open(tester);
+    // Skip is first, then Start fresh.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(ServerSetupScreen), findsOneWidget);
   });
 
   testWidgets('the demo is never welcomed, even by address', (tester) async {
@@ -342,13 +368,20 @@ class _NoFile implements BackupFiles {
       : super.noSuchMethod(invocation);
 }
 
-class _Broken extends InMemoryWardrobeRepository {
+/// A wardrobe that is there and will not open.
+class _Broken implements WardrobeRepository {
   @override
   Future<int> count(WardrobeQuery query) async => throw StateError('no');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Stuck extends InMemoryWardrobeRepository {
+/// One that never answers.
+class _Stuck implements WardrobeRepository {
   @override
-  Future<int> count(WardrobeQuery query) =>
-      Future.delayed(const Duration(hours: 1), () => 0);
+  Future<int> count(WardrobeQuery query) => Completer<int>().future;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

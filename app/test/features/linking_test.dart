@@ -5,6 +5,8 @@
 /// address, and a code from a stranger changes nothing.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,6 +66,7 @@ void main() {
     List<WardrobeItem> wardrobe = const [],
     bool live = true,
     bool browserTab = false,
+    String? page,
     Size size = const Size(400, 1600),
     double text = 1,
   }) async {
@@ -87,6 +90,9 @@ void main() {
         imageStoreProvider.overrideWithValue(MemoryImageStore()),
         nudgesProvider.overrideWithValue(RecordingNudges()),
         phoneBrowserTabProvider.overrideWithValue(browserTab),
+        pageAddressProvider.overrideWithValue(
+          page == null ? null : Uri.parse(page),
+        ),
         syncControllerProvider.overrideWith((ref) => sync = FakeSync(ref)),
         serverCheckProvider.overrideWithValue((server) async {
           checked.add(server);
@@ -138,6 +144,120 @@ void main() {
       expect(checked, isEmpty);
     });
 
+    testWidgets('the key is never told to the browser, or printed', (
+      tester,
+    ) async {
+      final told = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        (call) async {
+          told.add('${call.arguments}');
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.navigation,
+          null,
+        ),
+      );
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => told.add('$message');
+      try {
+        await open(tester, at: '$linkRoute/${_theirs.encode()}');
+        await tap(tester, tick);
+        await tap(tester, linkButton);
+      } finally {
+        debugPrint = print;
+      }
+      expect(settings.syncToken, _theirs.token);
+      expect(told, isNotEmpty);
+      for (final text in told) {
+        expect(text, isNot(contains('WA1-')));
+        expect(text, isNot(contains(_theirs.token)));
+      }
+    });
+
+    testWidgets('typing the address and the key does the same', (tester) async {
+      await open(tester);
+      await tap(tester, find.text('Type it by hand instead'));
+      final server = find.widgetWithText(TextField, 'Server address').first;
+      final key = find.widgetWithText(TextField, 'Key');
+
+      await tester.enterText(server, 'wash.example.com');
+      await tester.enterText(key, _theirs.typedKey.replaceFirst('x', 'y'));
+      await tap(tester, find.text('Use this key'));
+      expect(find.textContaining('letter wrong'), findsOneWidget);
+
+      await tester.enterText(key, _theirs.typedKey);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Link this device?'), findsOneWidget);
+      expect(settings.syncToken, isNull);
+      await tap(tester, tick);
+      await tap(tester, linkButton);
+      expect(settings.syncToken, _theirs.token);
+    });
+
+    testWidgets('Enter sends a code that was typed in', (tester) async {
+      await open(tester);
+      final field = find.widgetWithText(
+        TextField,
+        'Code from the other device',
+      );
+      expect(
+        tester.widget<TextField>(field).keyboardType,
+        isNot(TextInputType.multiline),
+      );
+      await tester.enterText(field, _theirs.encode());
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Link this device?'), findsOneWidget);
+    });
+
+    testWidgets('an empty clipboard is said', (tester) async {
+      clipboard = '';
+      await open(tester);
+      await tap(tester, find.text('Paste the code'));
+      expect(find.textContaining('nothing to paste'), findsOneWidget);
+    });
+
+    testWidgets('an http server is explained on an https page', (tester) async {
+      final home = PairingCode(
+        server: Uri.parse('http://192.168.1.20:8000'),
+        token: _theirs.token,
+      );
+      await open(
+        tester,
+        at: '$linkRoute/${home.encode()}',
+        page: 'https://me.github.io/App/',
+      );
+      expect(find.textContaining('Tailscale Serve'), findsOneWidget);
+      expect(linkButton, findsNothing);
+      await tap(tester, find.text('Go back'));
+      expect(settings.syncToken, isNull);
+
+      // The same code is fine for an app that is not a web page.
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, at: '$linkRoute/${home.encode()}');
+      expect(linkButton, findsOneWidget);
+    });
+
+    testWidgets('moving server waits for the sync in hand', (tester) async {
+      final moved = PairingCode(server: _theirs.server, token: _mine);
+      await open(tester, stored: linked());
+      sync.takes = const Duration(seconds: 20);
+      unawaited(sync.run());
+      final done = container.read(pairingProvider).apply(moved);
+      await tester.pump(const Duration(seconds: 10));
+      expect(settings.backendUrl, linkedTo);
+      await tester.pump(const Duration(seconds: 11));
+      expect(await done, isTrue);
+      expect(settings.backendUrl, '${_theirs.server}');
+      // What the finished run wrote down was about the old server.
+      expect(settings.pushedAt, isNull);
+    });
+
     testWidgets('said yes to, it links and syncs', (tester) async {
       await open(tester, at: '$linkRoute/${_theirs.encode()}');
       await tap(tester, tick);
@@ -171,6 +291,8 @@ void main() {
         wardrobe: [confidentItem(id: 'a', name: 'Tee')],
       );
       expect(find.textContaining('The 1 garment here will be'), findsOneWidget);
+      expect(find.textContaining('Neither replaces the other'), findsOneWidget);
+      expect(find.text('Save a backup first'), findsOneWidget);
       // And that the server it scans with would change as well.
       expect(find.textContaining(linkedTo), findsOneWidget);
     });
@@ -303,6 +425,13 @@ void main() {
       final data = tester.widget<QrView>(find.byType(QrView)).data;
       expect(Uri.parse(data).removeFragment().query, isEmpty);
       expect(PairingCode.parse(data).token, _mine);
+
+      await tap(tester, find.text('Type it by hand'));
+      final key = tester.widget<SelectableText>(find.byType(SelectableText));
+      expect(
+        PairingCode.typed(server: Uri.parse(linkedTo), key: key.data!).token,
+        _mine,
+      );
     });
 
     testWidgets('a localhost address comes with a warning', (tester) async {

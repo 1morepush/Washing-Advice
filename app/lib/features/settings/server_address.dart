@@ -7,7 +7,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -66,9 +65,15 @@ String unreachableHint(Uri server, {Uri? page}) {
     return '"${server.host}" means this device itself. If the server runs on '
         'another computer, use that computer\'s address.';
   }
-  if (page?.scheme == 'https' && server.scheme == 'http') {
+  if (browserBlocks(server, page)) {
     return 'This app was opened over https://, and a browser will not let it '
-        'talk to an http:// address. The server needs an https:// one.';
+        'talk to an http:// address. $httpsAdvice';
+  }
+  if (server.host.toLowerCase().endsWith('.ts.net')) {
+    return 'Check that Tailscale is switched on, both on this device and on '
+        'the computer with the server, and that the server is running.'
+        '${page == null ? '' : ' Its CORS_ALLOWED_ORIGINS setting has to '
+                  'include ${page.origin}.'}';
   }
   return page == null
       ? 'Check the address, and that the server is running.'
@@ -273,7 +278,7 @@ class ServerAddressRow extends ConsumerWidget {
 /// Three outcomes, not two. The server answers `degraded` at 200 when it is
 /// running but its vision provider is misconfigured, which is a different
 /// problem from being unreachable and needs a different fix from the user.
-class ServerHealthPanel extends StatelessWidget {
+class ServerHealthPanel extends ConsumerWidget {
   const ServerHealthPanel({
     required this.health,
     required this.server,
@@ -284,7 +289,7 @@ class ServerHealthPanel extends StatelessWidget {
   final Uri server;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isOk = health.reachable && health.status == 'ok';
 
@@ -332,7 +337,10 @@ class ServerHealthPanel extends StatelessWidget {
                   if (!health.reachable) ...[
                     const SizedBox(height: 4),
                     Text(
-                      unreachableHint(server, page: kIsWeb ? Uri.base : null),
+                      unreachableHint(
+                        server,
+                        page: ref.watch(pageAddressProvider),
+                      ),
                       style: detail,
                     ),
                   ],

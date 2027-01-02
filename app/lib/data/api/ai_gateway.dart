@@ -59,6 +59,7 @@ class AiGateway implements VisionPort {
     required this.baseUrl,
     http.Client? client,
     this.onDevice = const PlatformOnDeviceCutter(),
+    this.serverChosen = true,
   }) : _client = client ?? http.Client();
 
   /// Makes cutouts on the phone where it can, before the server is asked.
@@ -68,6 +69,21 @@ class AiGateway implements VisionPort {
   /// Where the M2 server lives, e.g. `http://localhost:8000`.
   final Uri baseUrl;
   final http.Client _client;
+
+  /// False while [baseUrl] is only the default guess and nobody has said where
+  /// the server is. It changes what a failure to connect says, and nothing else.
+  final bool serverChosen;
+
+  /// No connection was made. When there is no server to connect to, that is the
+  /// news: a refused connection to `localhost` tells somebody holding a phone
+  /// nothing, and sounds like a fault in something they never set up.
+  ScanFailure _unreachable(Object error) => ScanFailure(
+    serverChosen
+        ? 'Could not reach the server. $error'
+        : 'No server is set up yet. Reading photographs and asking for advice '
+              'need one. Add its address in Settings, under Advanced, or link '
+              'this device to one that already has it.',
+  );
 
   /// Diagnostics from the most recent scan.
   ///
@@ -239,7 +255,7 @@ class AiGateway implements VisionPort {
           .send(request)
           .timeout(const Duration(seconds: 90));
     } on Exception catch (error) {
-      throw ScanFailure('Could not reach the server. $error');
+      throw _unreachable(error);
     }
 
     if (streamed.statusCode != 200) {
@@ -620,7 +636,7 @@ class AiGateway implements VisionPort {
           .timeout(const Duration(seconds: 90));
       response = await http.Response.fromStream(streamed);
     } on Exception catch (error) {
-      throw ScanFailure('Could not reach the server. $error');
+      throw _unreachable(error);
     }
 
     return _decodeResult(response);
@@ -670,7 +686,7 @@ class AiGateway implements VisionPort {
           .timeout(const Duration(seconds: 90));
       response = await http.Response.fromStream(streamed);
     } on Exception catch (error) {
-      throw ScanFailure('Could not reach the server. $error');
+      throw _unreachable(error);
     }
 
     return _decodeResult(response);
@@ -703,7 +719,7 @@ class AiGateway implements VisionPort {
           )
           .timeout(const Duration(seconds: 90));
     } on Exception catch (error) {
-      throw ScanFailure('Could not reach the server. $error');
+      throw _unreachable(error);
     }
 
     return _decodeBody(response);

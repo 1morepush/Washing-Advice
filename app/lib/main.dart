@@ -30,7 +30,10 @@ import 'data/notifications/local_nudges.dart';
 import 'data/notifications/nudges.dart';
 import 'features/laundry/evening_nudge.dart';
 import 'features/laundry/wash_timers.dart';
+import 'features/onboarding/first_run.dart';
+import 'features/onboarding/welcome_screen.dart' show welcomeRoute;
 import 'features/sell/listing_controller.dart';
+import 'features/sync/auto_sync.dart';
 import 'widgets/motion.dart';
 import 'widgets/screen_insets_scope.dart';
 import 'widgets/text_size_scope.dart';
@@ -106,6 +109,7 @@ Future<void> main() async {
   final container = ProviderContainer(
     overrides: [
       settingsStoreProvider.overrideWithValue(settings),
+      liveAppProvider.overrideWithValue(true),
       lookProvider.overrideWith((ref) => settings.look),
       // Seeded here rather than read on demand: see `splitDryingProvider`.
       splitDryingProvider.overrideWith((ref) => settings.splitDrying),
@@ -128,14 +132,23 @@ Future<void> main() async {
   // not awaited, since nothing on screen waits for it.
   unawaited(requestPersistentStorage());
 
+  // Once, on a device with nothing on it yet. A link that opened the app at
+  // some other screen still wins: the router prefers the address it was given.
+  final welcome = launchRoute == null && await needsWelcome(container);
+
   runApp(
     UncontrolledProviderScope(
       container: container,
       child: WashingAdviceApp(
-        initialLocation: launchRoute ?? settings.look.opensOn,
+        initialLocation:
+            launchRoute ?? (welcome ? welcomeRoute : settings.look.opensOn),
       ),
     ),
   );
+
+  // Started here and nowhere else, so no other build of the app can sync by
+  // itself. It does nothing until this device is linked.
+  container.read(autoSyncProvider).start();
 }
 
 Future<void> _detachListings(ProviderContainer container) async {

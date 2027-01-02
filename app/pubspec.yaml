@@ -63,6 +63,10 @@ dependencies:
   share_plus: ^13.3.1
   file_selector: ^1.1.0
 
+  # The squares of a QR code, for linking a second device. Pure Dart and it
+  # only does the encoding; drawing them is ours (features/sync/qr_view.dart).
+  qr: ^4.0.1
+
 dev_dependencies:
   # Direct, for the backup tests: they open the archive the app made, and make
   # damaged variants of it, to check what the app says about each.

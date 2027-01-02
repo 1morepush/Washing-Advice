@@ -23,6 +23,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          liveAppProvider.overrideWithValue(true),
           settingsStoreProvider.overrideWithValue(settings),
           syncControllerProvider.overrideWith(_Stuck.new),
         ],

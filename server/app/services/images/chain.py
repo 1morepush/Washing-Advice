@@ -62,7 +62,10 @@ class FallbackRemover:
         if reason in self._reported:
             return
         self._reported.add(reason)
-        logger.warning("learned cutout unavailable, using the classical remover: %s", reason)
+        logger.warning(
+            "learned cutout unavailable, using the classical remover: %s",
+            type(reason).__name__ if isinstance(reason, BaseException) else "unavailable",
+        )
 
 
 def _less_implausible(a: Cutout, b: Cutout) -> Cutout:

@@ -53,11 +53,11 @@ jobs:
     steps:
       # The tool and the pin script come from the branch this was run on:
       # run it on main.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       # Plain Dart is enough: web_site.dart imports only dart: libraries, so
       # there is no Flutter to install and nothing to resolve.
-      - uses: dart-lang/setup-dart@v1
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91
 
       - name: Choose working folders
         run: |
@@ -114,7 +114,7 @@ jobs:
           git commit --quiet -m "Rollback recorded as of ${GITHUB_SHA::7}"
           git push --quiet --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" web-builds
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: ${{ runner.temp }}/site
 

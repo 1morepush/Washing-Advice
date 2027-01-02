@@ -5,12 +5,44 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 # A superseded run on the same branch has nothing useful left to say.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  security:
+    name: dependency audit and secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+        with:
+          enable-cache: true
+          python-version: "3.11"
+
+      - name: Audit Python dependencies
+        working-directory: server
+        run: uv export --frozen --no-dev --format requirements-txt | uv run --with pip-audit pip-audit --requirement -
+
+      - uses: google/osv-scanner-action/osv-scanner-action@456ceb78310755116e0a3738121351006286b797
+        with:
+          scan-args: |-
+            -r
+            .
+
   wardrobe-core:
     name: wardrobe_core (analyze, format, test)
     runs-on: ubuntu-latest
@@ -19,11 +51,11 @@ jobs:
         working-directory: packages/wardrobe_core
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       # The core is pure Dart with no Flutter dependency, so the Dart SDK alone
       # runs the entire suite — no Flutter, no Android SDK, no emulator.
-      - uses: dart-lang/setup-dart@v1
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91
         with:
           sdk: stable
 
@@ -54,13 +86,13 @@ jobs:
         working-directory: app
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       # Flutter, not bare Dart: this package depends on the Flutter SDK. It
       # bundles Dart, so it would also serve the core's job — that job is kept
       # on plain Dart deliberately, as a standing check that the domain has not
       # quietly grown a Flutter dependency.
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           channel: stable
           # Pinned: an unpinned stable moved overnight to a release whose
@@ -101,9 +133,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           channel: stable
           # Pinned: an unpinned stable moved overnight to a release whose
@@ -113,7 +145,7 @@ jobs:
           flutter-version: 3.47.7
           cache: true
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
         with:
           enable-cache: true
           # Matched to the server job for the reason documented there.
@@ -143,9 +175,9 @@ jobs:
         working-directory: server
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
         with:
           enable-cache: true
           # Pinned to the floor in `requires-python`, and matched by

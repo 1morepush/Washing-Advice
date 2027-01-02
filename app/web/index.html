@@ -75,6 +75,14 @@
   <!-- wa-pin-shim:end -->
 
   <meta charset="UTF-8">
+  <!--
+    Flutter's renderer, Drift's worker, and the local ONNX cutout need script,
+    WebAssembly, and blob workers. The API URL is user configurable, so fetch
+    connections must allow either HTTP or HTTPS on arbitrary hosts. Keep all
+    executable content on this origin and deny plugins/embedding.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-K/NCdPfOZz9UyMAp7qutNT7U77Fk/+r4iPdTOVNn7U0=' 'sha256-hmpx/87Q6WeayhG2yeWFjDEWeYbdQ5CNJgyIBdUOd34=' 'sha256-65zHa2rKzWxnPn48OAxwpjStq5N8B5qmu76AAAxSo5c=' https://www.gstatic.com blob:; worker-src 'self' blob:; connect-src 'self' http: https: ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; manifest-src 'self';">
+  <meta name="referrer" content="no-referrer">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="An AI wardrobe and laundry assistant: photograph your clothes, scan their care labels, and get told exactly which loads to run.">
 

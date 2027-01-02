@@ -201,9 +201,9 @@ class Settings(BaseSettings):
     rate_limit_trust_forwarded_for: bool = Field(
         default=True,
         description=(
-            "Identify clients by the first X-Forwarded-For address. Right behind "
-            "Render's proxy; wrong when the server faces the internet directly, "
-            "where the header is whatever the client writes."
+            "Identify clients by Cloudflare's CF-Connecting-IP header. Right "
+            "behind Render's edge; disable it when running without that trusted "
+            "proxy. X-Forwarded-For is not used because caller values can persist."
         ),
     )
 

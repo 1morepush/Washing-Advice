@@ -189,7 +189,8 @@ class PriceSearcher:
             # or down. That is the lookup failing, not the request being wrong:
             # the searches are spent, and the answer is that there are no
             # prices this time. Not kept, so asking again tries again.
-            logger.warning("price reader failed: %s", error)
+            # Provider messages may contain remote response text or credentials.
+            logger.warning("price reader failed: %s", type(error).__name__)
             return self._unanswered(
                 request, PriceSearchStatus.UNAVAILABLE, stages=[*stages, self._reader.name]
             )

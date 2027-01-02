@@ -199,14 +199,13 @@ def _normalise(text: str) -> str | None:
 def client_key(request: Request, *, trust_forwarded_for: bool) -> str:
     """Who this request is from.
 
-    Trust assumption, stated plainly: `X-Forwarded-For` is an ordinary header
-    that a client can write. It is only meaningful when a proxy we control sets
-    it. On Render the proxy does, so the first address is the caller's. Run
-    this server directly on the internet and anyone can claim any address by
-    sending the header, so set `RATE_LIMIT_TRUST_FORWARDED_FOR=false` there.
+    On Render, Cloudflare supplies `CF-Connecting-IP` as a single visitor
+    address. Do not use the first `X-Forwarded-For` entry: that header can
+    preserve a caller-supplied value before the edge appends its own address.
+    When proxy trust is disabled, use the socket peer.
     """
     if trust_forwarded_for:
-        forwarded = parse_forwarded_for(request.headers.get("x-forwarded-for"))
+        forwarded = _normalise(request.headers.get("cf-connecting-ip", ""))
         if forwarded:
             return forwarded
     peer = request.client.host if request.client else None

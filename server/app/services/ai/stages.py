@@ -77,7 +77,9 @@ class ProviderStage:
             # uniform "could not be identified" either way, but an operator
             # reading Render's logs needs to tell "bad photo" apart from
             # "bad API key" or "quota exceeded".
-            logger.warning("stage %s declined: %s", self.name, error)
+            # Provider messages may quote remote response text or addresses.
+            # The type is enough to identify the class of failure in logs.
+            logger.warning("stage %s declined: %s", self.name, type(error).__name__)
             return StageOutcome.declined(self.name, str(error))
 
     async def _garment(self, request: ScanRequest) -> StageOutcome:

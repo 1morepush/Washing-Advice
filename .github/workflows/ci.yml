@@ -149,6 +149,53 @@ jobs:
         # it needs Python and uv, which this job deliberately does not install.
         run: flutter test --reporter=expanded --exclude-tags e2e
 
+  demo-isolation:
+    # The public demo and the owner's real app share one origin, so one careless
+    # line could let a visitor's page -- or the owner's own -- open the real
+    # wardrobe. Builds both, puts them side by side as Pages does, and checks in
+    # a real browser that using the demo leaves everything stored untouched.
+    name: demo isolation (both web builds, in a browser)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          # The same pin as the app job, for the reason given there.
+          flutter-version: 3.47.7
+          cache: true
+
+      # As the deploy does, so that what is tested is what is published: the
+      # cutout model is one of the things the page's policy has to let run.
+      - name: Prepare on-device cutouts
+        run: tool/prepare_web_cutout.sh
+
+      - name: Build the real app and the demo
+        run: |
+          flutter build web --release --no-web-resources-cdn --base-href /Washing-Advice/
+          flutter build web -t lib/main_demo.dart --release --no-web-resources-cdn \
+            --base-href /Washing-Advice/demo/ --output=build/demo
+
+      # The driver only: the runner already has Chrome.
+      - name: Install Playwright
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.66.1
+
+      - name: Test
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          node tool/demo_isolation_browser_test.mjs
+          node tool/web_site_browser_test.mjs
+          node tool/csp_browser_test.mjs
+
   sync-e2e:
     # The cross-language contract, exercised rather than assumed. Both halves
     # of sync pass their own unit tests while the wire between them is broken —
@@ -266,9 +313,9 @@ jobs:
       SYNC_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           enable-cache: true
           # Matched to the server job for the reason documented there.
@@ -279,3 +326,28 @@ jobs:
 
       - name: Test
         run: uv run pytest -q tests/test_sync_store.py
+
+  server-docker:
+    name: server docker (build, /v1/health)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build server image
+        run: docker build -f server/Dockerfile -t washing-advice-server:ci server
+
+      - name: Start container and check /v1/health
+        run: |
+          docker run -d --name wa-server-ci -p 127.0.0.1:8000:8000 washing-advice-server:ci
+          trap 'docker logs wa-server-ci || true; docker rm -f wa-server-ci || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/v1/health | tee /tmp/health.json | grep -q '"status"'; then
+              echo "Health check passed:"
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Container failed /v1/health check within 30s"
+          exit 1

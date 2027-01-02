@@ -6,8 +6,8 @@
 // reading real domain objects.
 //
 //   flutter build web -t lib/main_demo.dart --no-web-resources-cdn \
-//     --output=build/demo
-//   npx http-server build/demo -p 8910 --silent &
+//     --dart-define=DEMO_BANNER=false --output=build/shots
+//   npx http-server build/shots -p 8910 --silent &
 //   node tool/screenshots.mjs
 //
 // `ONLY=light`, `dark` or `more` takes one part of the set. The three do not
@@ -27,7 +27,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const BASE = process.env.DEMO_URL ?? 'http://127.0.0.1:8910';
-const OUT = 'docs/screenshots';
+const OUT = process.env.OUT ?? 'docs/screenshots';
 
 // A phone-shaped viewport. The app is built for a phone, and shooting it at
 // desktop width would show a layout no user will ever see.
@@ -149,11 +149,10 @@ for (const theme of ['light', 'dark'].filter(wants)) {
   const { context, page } = await openApp(theme);
 
   await expectBar(page);
-  // The reminder to back up and, behind it, the offer to redo old cutouts, put
-  // off the way anyone would, so the picture is of the wardrobe and not mostly
-  // of a notice.
-  await tapText(page, 'Later');
-  await tapText(page, 'No thanks');
+  // The demo puts off the reminder to back up by itself. Behind it comes the
+  // offer to redo old cutouts, put off here the way anyone would, so the picture
+  // is of the wardrobe and not mostly of a notice.
+  if ((await page.getByText('No thanks').count()) > 0) await tapText(page, 'No thanks');
   await shot(page, `wardrobe-${theme}`);
 
   // The list view, reached through the toggle. Both are worth showing: the

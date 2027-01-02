@@ -458,11 +458,10 @@ class TestAMaskThatFallsBackToTheBox:
             "data:image/png;base64,%%%%",
             base64.b64encode(b"this is text, not a picture").decode(),
             base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\x00" * 20).decode(),  # a header and no image
-            "A" * 7_000_000,  # larger than any mask is allowed to be
+            # Larger than any mask is allowed to be. Named, because pytest puts the
+            # id in an environment variable and Windows refuses one this long.
+            pytest.param("A" * 7_000_000, id="too-large"),
         ],
-        # pytest puts the id in an environment variable, and Windows refuses one
-        # seven million characters long.
-        ids=lambda mask: repr(mask[:24]),
     )
     def test_an_undecodable_mask(self, mask: str) -> None:
         self.assert_box_crop(cut_garment(scene(), BOX, mask))

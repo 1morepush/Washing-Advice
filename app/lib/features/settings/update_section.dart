@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_updater.dart';
+import '../../core/demo_mode.dart';
 import '../../core/providers.dart';
 import 'setting_info.dart';
 
@@ -54,6 +55,7 @@ class _UpdateSectionState extends ConsumerState<UpdateSection> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final inDemo = ref.watch(isDemoModeProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,28 +73,37 @@ class _UpdateSectionState extends ConsumerState<UpdateSection> {
                     'the browser cached and reloads.',
         ),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: windows
-                  ? _openWindowsDownloads
-                  : _updating
-                  ? null
-                  : _check,
-              icon: Icon(windows ? Icons.download_outlined : Icons.refresh),
-              label: Text(
-                windows ? 'Open the download page' : 'Check for updates',
-              ),
+        if (inDemo)
+          Text(
+            'Disabled in the demo so it never clears caches or service '
+            'workers belonging to the real app on this site.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(width: 12),
-            if (_updating)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else
+          Row(
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: windows
+                    ? _openWindowsDownloads
+                    : _updating
+                    ? null
+                    : _check,
+                icon: Icon(windows ? Icons.download_outlined : Icons.refresh),
+                label: Text(
+                  windows ? 'Open the download page' : 'Check for updates',
+                ),
               ),
-          ],
-        ),
+              const SizedBox(width: 12),
+              if (_updating)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
       ],
     );
   }

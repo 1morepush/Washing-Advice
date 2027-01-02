@@ -1,0 +1,46 @@
+# Self-host the Washing Advice perception & sync backend with persistent sync storage.
+#
+#   docker compose up --build
+#
+# Runs with the deterministic fake provider by default (no API keys required).
+# To enable Gemini scanning or Tavily live prices, copy server/.env.example to
+# server/.env and fill in the keys you want.
+#
+# Needs Docker Compose 2.24 or newer, for the optional env_file below.
+
+services:
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      # This computer only. The server has no accounts and would otherwise
+      # answer anyone on the network; a tunnel such as Tailscale Serve reaches
+      # it here all the same. BIND_ADDRESS=0.0.0.0 opens it to the network.
+      - "${BIND_ADDRESS:-127.0.0.1}:8000:8000"
+    env_file:
+      - path: ./server/.env
+        required: false
+    environment:
+      # These two win over server/.env, because they have to match the port
+      # and the volume here. Everything else, SYNC_ENABLED included, is set there.
+      PORT: "8000"
+      SYNC_DB_PATH: /data/sync.db
+    volumes:
+      - sync_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  sync_data:

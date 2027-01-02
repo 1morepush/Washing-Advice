@@ -1,0 +1,4 @@
+# Shell scripts and the container build run on Linux even when they were checked
+# out on Windows, where git would otherwise give them line endings sh rejects.
+*.sh text eol=lf
+Dockerfile text eol=lf

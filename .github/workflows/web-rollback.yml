@@ -92,6 +92,7 @@ jobs:
             --store "$STORE" \
             --out "$SITE" \
             --base "/${GITHUB_REPOSITORY#*/}/" \
+            --site-origin "https://${GITHUB_REPOSITORY_OWNER}.github.io" \
             ${VERSION:+--version "$VERSION"} > "$RUNNER_TEMP/summary.md" 2> "$RUNNER_TEMP/error.txt"
           status=$?
           set -e

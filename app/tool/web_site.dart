@@ -38,6 +38,11 @@ const shimEnd = '<!-- wa-pin-shim:end -->';
 /// What Flutter's template puts last in `<body>`: the line that starts the app.
 const _bootstrapTag = '<script src="flutter_bootstrap.js" async></script>';
 
+/// The app's rule for what its page may run (see `web/index.html`).
+final _policyTag = RegExp(
+  r'<meta http-equiv="Content-Security-Policy"[^>]*>',
+);
+
 /// Thrown for anything the person running this needs to be told in words.
 class SiteError implements Exception {
   SiteError(this.message);
@@ -372,7 +377,11 @@ void _prepareEarlier(Directory dir, String base, String version, String bar) {
   }
   File('${dir.path}/app.html').writeAsStringSync(html);
   index.writeAsStringSync(
-    html.replaceFirst(
+    // The bar runs a script of its own, which the app's policy would refuse:
+    // that lists the app's scripts by hash. This page shows nothing but the bar
+    // and the frame, and app.html in the frame keeps the policy it was built
+    // with.
+    html.replaceFirst(_policyTag, '').replaceFirst(
       _bootstrapTag,
       bar
           .replaceAll('{{version}}', version)

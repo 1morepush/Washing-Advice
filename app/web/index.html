@@ -76,12 +76,29 @@
 
   <meta charset="UTF-8">
   <!--
-    Flutter's renderer, Drift's worker, and the local ONNX cutout need script,
-    WebAssembly, and blob workers. The API URL is user configurable, so fetch
-    connections must allow either HTTP or HTTPS on arbitrary hosts. Keep all
-    executable content on this origin and deny plugins/embedding.
+    What this page may run and talk to.
+
+    Everything that runs is a file from this site. The two inline scripts
+    further down are let in by the hash of their text, so changing either one
+    means changing its hash here; test/web_shell_test.dart says what it should
+    be. The pin script above is not listed because a policy given in a tag only
+    governs what comes after the tag.
+
+    * 'wasm-unsafe-eval' is WebAssembly and not eval(): CanvasKit, SQLite and
+      the cutout model are all compiled from .wasm files.
+    * gstatic is where `flutter run` gets CanvasKit. The published build
+      carries its own copy and never asks.
+    * connect-src is any http(s) address because the server is whatever address
+      somebody types into Settings. So this policy does not stop a page that
+      has been taken over from sending data out; it is there to stop it being
+      taken over. blob: is a chosen photo or backup, which the browser hands
+      over as a blob address to be fetched.
+    * Styles have to be allowed inline: Flutter's engine writes them.
+
+    Framing cannot be refused from a tag, and the page for an earlier version
+    frames this one on purpose (tool/web_site.dart).
   -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-K/NCdPfOZz9UyMAp7qutNT7U77Fk/+r4iPdTOVNn7U0=' 'sha256-hmpx/87Q6WeayhG2yeWFjDEWeYbdQ5CNJgyIBdUOd34=' 'sha256-65zHa2rKzWxnPn48OAxwpjStq5N8B5qmu76AAAxSo5c=' https://www.gstatic.com blob:; worker-src 'self' blob:; connect-src 'self' http: https: ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; manifest-src 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-hmpx/87Q6WeayhG2yeWFjDEWeYbdQ5CNJgyIBdUOd34=' 'sha256-65zHa2rKzWxnPn48OAxwpjStq5N8B5qmu76AAAxSo5c=' https://www.gstatic.com/flutter-canvaskit/; worker-src 'self'; connect-src 'self' http: https: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:">
   <meta name="referrer" content="no-referrer">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="An AI wardrobe and laundry assistant: photograph your clothes, scan their care labels, and get told exactly which loads to run.">

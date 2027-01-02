@@ -1,18 +1,24 @@
+# Once a month and grouped: one person reads these.
 version: 2
 updates:
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /server
     schedule:
-      interval: weekly
-  - package-ecosystem: pub
-    directory: /app
-    schedule:
-      interval: weekly
-  - package-ecosystem: pub
-    directory: /packages/wardrobe_core
-    schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+
+  # Workflows name actions by commit, so that a moved tag cannot change what
+  # runs. This is what keeps those commits from going stale.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # No entry for Dart: its lockfiles are not committed, so there is nothing here
+  # to raise, and drift and sqlite3 have to move together with the pinned
+  # Flutter version. CI checks what a build resolves to instead.

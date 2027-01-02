@@ -34,6 +34,8 @@ class SettingsStore {
   static const _syncTokenKey = 'syncToken';
   static const _syncCursorKey = 'syncCursorRemote';
   static const _syncLocalCursorKey = 'syncCursorLocal';
+  static const _photoIndexKey = 'syncPhotoIndex';
+  static const _syncServerKey = 'syncServer';
   static const _nudgeMinutesKey = 'eveningNudgeMinutes';
   static const _appearanceKey = 'appearance';
   static const _lookKey = 'look';
@@ -518,6 +520,20 @@ class SettingsStore {
       return null;
     }
   }
+
+  /// What sync knows about each photograph, as `PhotoIndex` writes it.
+  ///
+  /// Bookkeeping about one account on one device, like the cursors, and so left
+  /// out of backups for the same reason.
+  String? get photoIndex => _prefs.getString(_photoIndexKey);
+
+  Future<void> setPhotoIndex(String? value) => _write(_photoIndexKey, value);
+
+  /// The server the cursors and the photo index are about, or null when no
+  /// sync has run since this was first kept.
+  String? get syncServer => _prefs.getString(_syncServerKey);
+
+  Future<void> setSyncServer(String? value) => _write(_syncServerKey, value);
 
   Future<void> _writeProfile(String key, Map<String, Object?>? json) {
     return _write(key, json == null ? null : jsonEncode(json));

@@ -14,6 +14,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:wardrobe_core/wardrobe_core.dart';
@@ -25,7 +26,12 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 /// out to the screen. Without that the flag below would be set carefully here
 /// and thrown away one layer up.
 class SyncFailure implements Exception, RetryableFailure {
-  const SyncFailure(this.message, {this.isRetryable = true});
+  const SyncFailure(
+    this.message, {
+    this.isRetryable = true,
+    this.statusCode,
+    this.retryAfter,
+  });
 
   final String message;
 
@@ -35,6 +41,12 @@ class SyncFailure implements Exception, RetryableFailure {
   /// someone to try again when their credential is wrong wastes their evening.
   @override
   final bool isRetryable;
+
+  /// The HTTP status behind this, or null when there was no answer at all.
+  final int? statusCode;
+
+  /// How long the server asked to be left alone, when it said.
+  final Duration? retryAfter;
 
   @override
   String toString() => message;
@@ -70,7 +82,53 @@ bool tokenMayTravelTo(Uri server) {
       (a == 169 && b == 254); // link-local
 }
 
-class HttpSyncRemote implements SyncRemote {
+/// A picture the server holds, as it lists it.
+class RemotePhoto {
+  const RemotePhoto({required this.name, required this.sha256});
+
+  final String name;
+
+  /// The digest of its bytes, in lower-case hex.
+  final String sha256;
+}
+
+/// What the server holds, and the most it will take.
+class RemotePhotos {
+  const RemotePhotos(this.photos, {this.maxBytes});
+
+  final List<RemotePhoto> photos;
+  final int? maxBytes;
+}
+
+/// The other end of a sync, for pictures.
+///
+/// Apart from [SyncRemote], which is the core's and is about records: a server
+/// can offer one and not the other, and older ones do.
+abstract interface class PhotoRemote {
+  /// Everything held for this account, or null from a server too old to hold
+  /// photographs.
+  Future<RemotePhotos?> listPhotos();
+
+  /// Sends a picture, whose digest is [sha256].
+  ///
+  /// [replacing] is the digest of the one it takes the place of, or null when
+  /// there should not be one. If that is no longer so, the server refuses with
+  /// a 412 rather than let this overwrite something it never saw.
+  Future<void> putPhoto(
+    String name,
+    Uint8List bytes, {
+    required String sha256,
+    String? replacing,
+  });
+
+  /// The bytes, or null when there is no such picture any more.
+  Future<Uint8List?> getPhoto(String name);
+
+  /// Forgets a picture, provided it is still the one with digest [sha256].
+  Future<void> deletePhoto(String name, {required String sha256});
+}
+
+class HttpSyncRemote implements SyncRemote, PhotoRemote {
   HttpSyncRemote({
     required this.baseUrl,
     required this.token,
@@ -163,6 +221,91 @@ class HttpSyncRemote implements SyncRemote {
     return DateTime.parse(accepted).toUtc();
   }
 
+  Uri _photo(String name) => _endpoint.resolve('sync/images/$name');
+
+  Map<String, String> get _authorization => {'Authorization': 'Bearer $token'};
+
+  @override
+  Future<RemotePhotos?> listPhotos() async {
+    final http.Response response;
+    try {
+      response = await _send(
+        () => _client.get(
+          _endpoint.resolve('sync/images'),
+          headers: _authorization,
+        ),
+      );
+    } on SyncFailure catch (failure) {
+      // Only asked after records have gone through, so this is not a server
+      // without sync: it is one from before photographs could be.
+      if (failure.statusCode == 404 || failure.statusCode == 405) return null;
+      rethrow;
+    }
+
+    final body = _decode(response);
+    try {
+      return RemotePhotos([
+        for (final raw in body['images']! as List<Object?>)
+          RemotePhoto(
+            name: (raw! as Map<String, Object?>)['name']! as String,
+            sha256: (raw as Map<String, Object?>)['sha256']! as String,
+          ),
+      ], maxBytes: body['maxImageBytes'] as int?);
+    } on TypeError {
+      throw const SyncFailure(
+        'The server sent something this app could not read.',
+        isRetryable: false,
+      );
+    }
+  }
+
+  @override
+  Future<void> putPhoto(
+    String name,
+    Uint8List bytes, {
+    required String sha256,
+    String? replacing,
+  }) => _send(
+    () => _client.put(
+      _photo(name),
+      headers: {
+        ..._authorization,
+        'Content-Type': 'application/octet-stream',
+        'X-Content-SHA256': sha256,
+        if (replacing == null)
+          'If-None-Match': '*'
+        else
+          'If-Match': '"$replacing"',
+      },
+      body: bytes,
+    ),
+  );
+
+  @override
+  Future<Uint8List?> getPhoto(String name) async {
+    try {
+      final response = await _send(
+        () => _client.get(_photo(name), headers: _authorization),
+      );
+      return response.bodyBytes;
+    } on SyncFailure catch (failure) {
+      if (failure.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> deletePhoto(String name, {required String sha256}) => _send(
+    () => _client.delete(
+      _photo(name),
+      headers: {..._authorization, 'If-Match': '"$sha256"'},
+    ),
+  );
+
+  /// Removes everything this account has on the server, and retires its token.
+  Future<void> deleteEverything() =>
+      _send(() => _client.delete(_endpoint, headers: _authorization));
+
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     final http.Response response;
     try {
@@ -173,37 +316,51 @@ class HttpSyncRemote implements SyncRemote {
       throw SyncFailure('Could not reach the server: $error');
     }
 
-    return switch (response.statusCode) {
-      >= 200 && < 300 => response,
-      401 => const SyncFailure(
-        'The sync token was rejected. Check it in Settings.',
-        isRetryable: false,
-      ).throwIt(),
-      404 => const SyncFailure(
-        'This server does not offer sync.',
-        isRetryable: false,
-      ).throwIt(),
+    final code = response.statusCode;
+    if (code >= 200 && code < 300) return response;
+
+    final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+    final wait = seconds == null ? null : Duration(seconds: seconds);
+
+    final (message, isRetryable) = switch (code) {
+      401 => ('The sync token was rejected. Check it in Settings.', false),
+      404 => ('This server does not offer sync.', false),
+      410 => (
+        'This synced wardrobe was deleted from the server. What is on this '
+            'device is untouched. To sync again, generate a new token.',
+        false,
+      ),
       // The engine already sends changes in pieces well under the server's
       // default ceiling, so this means the server has been configured to
       // take fewer than a piece holds. Retrying sends the same piece and
       // gets the same answer; the fix is on the server.
-      413 => const SyncFailure(
+      413 => (
         'The server is set to accept fewer changes at once than this app '
-        'sends. Raise its sync limit.',
-        isRetryable: false,
-      ).throwIt(),
+            'sends. Raise its sync limit.',
+        false,
+      ),
+      // The limit by the minute and the one by the day are the same status,
+      // and only one of them is over before anybody has noticed.
+      429 when wait != null && wait.inMinutes >= 5 => (
+        'This is as much as the server allows for now. It takes more in '
+            'about ${_roughly(wait)}.',
+        true,
+      ),
+      429 => ('The server asked for a pause before syncing more.', true),
+      507 => ('The server has no room left for this wardrobe.', false),
       // 5xx is the server's problem and is worth retrying; anything else in
       // the 4xx range is this client sending something wrong, and retrying an
       // identical bad request forever is how a battery gets flattened. The
       // body is not included: it may quote back what was sent.
-      final code when code >= 500 => SyncFailure(
-        'The server had a problem (HTTP $code).',
-      ).throwIt(),
-      final code => SyncFailure(
-        'The server refused the request (HTTP $code).',
-        isRetryable: false,
-      ).throwIt(),
+      >= 500 => ('The server had a problem (HTTP $code).', true),
+      _ => ('The server refused the request (HTTP $code).', false),
     };
+    throw SyncFailure(
+      message,
+      isRetryable: isRetryable,
+      statusCode: code,
+      retryAfter: wait,
+    );
   }
 
   Map<String, Object?> _decode(http.Response response) {
@@ -220,7 +377,11 @@ class HttpSyncRemote implements SyncRemote {
   void close() => _client.close();
 }
 
-extension on SyncFailure {
-  /// Lets a `switch` expression arm throw while still being an expression.
-  Never throwIt() => throw this;
+String _roughly(Duration wait) {
+  final hours = (wait.inMinutes / 60).round();
+  return switch (hours) {
+    0 => '${wait.inMinutes} minutes',
+    1 => 'an hour',
+    _ => '$hours hours',
+  };
 }

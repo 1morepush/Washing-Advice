@@ -245,6 +245,31 @@ def cutout_limiter_from_settings() -> RequestLimiter:
     )
 
 
+def sync_limiter_from_settings() -> RequestLimiter:
+    """The sync endpoints' own limiter.
+
+    Its own because a first sync sends a whole wardrobe of photographs, one
+    request each, and none of them touches an AI allowance.
+    """
+    settings = get_settings()
+    return RequestLimiter(
+        per_minute=settings.sync_rate_limit_per_minute,
+        per_day=settings.sync_rate_limit_per_day,
+        global_per_day=0,
+        max_clients=settings.rate_limit_max_clients,
+    )
+
+
+def enforce_sync_limit(request: Request, *, account: str | None = None) -> None:
+    """By address, or by wardrobe when `account` is given.
+
+    The address is counted before the token is looked at, so guessing tokens is
+    limited too; the wardrobe afterwards, so that one token used from many
+    addresses still has one allowance.
+    """
+    _enforce(request, "sync_limiter", key=None if account is None else f"account:{account}")
+
+
 async def enforce_request_limit(request: Request) -> None:
     """Dependency for a whole router, so no endpoint body knows about it.
 
@@ -261,11 +286,12 @@ async def enforce_cutout_limit(request: Request) -> None:
     _enforce(request, "cutout_limiter")
 
 
-def _enforce(request: Request, attribute: str) -> None:
+def _enforce(request: Request, attribute: str, *, key: str | None = None) -> None:
     limiter: RequestLimiter | None = getattr(request.app.state, attribute, None)
     if limiter is None:
         return
-    key = client_key(request, trust_forwarded_for=get_settings().rate_limit_trust_forwarded_for)
+    if key is None:
+        key = client_key(request, trust_forwarded_for=get_settings().rate_limit_trust_forwarded_for)
     verdict = limiter.check(key)
     if verdict.allowed:
         return

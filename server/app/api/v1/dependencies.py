@@ -51,7 +51,13 @@ from app.services.stains.gemini_adviser import GeminiStainAdviser
 from app.services.style.base import Stylist
 from app.services.style.fake import FakeStylist
 from app.services.style.gemini_stylist import GeminiStylist
-from app.services.sync.store import InMemorySyncStore, SqliteSyncStore, SyncStore
+from app.services.sync.postgres import PostgresSyncStore
+from app.services.sync.store import (
+    InMemorySyncStore,
+    SqliteSyncStore,
+    StorageLimits,
+    SyncStore,
+)
 from app.services.worn.base import WornScanner
 from app.services.worn.fake import FakeWornScanner
 from app.services.worn.gemini_scanner import GeminiWornScanner
@@ -80,9 +86,16 @@ def get_sync_store() -> SyncStore:
     exactly like a server that silently drops data.
     """
     settings = get_settings()
+    limits = StorageLimits(
+        account_bytes=settings.sync_max_account_bytes,
+        total_bytes=settings.sync_max_total_bytes,
+        account_images=settings.sync_max_account_images,
+    )
+    if settings.sync_database_url:
+        return PostgresSyncStore(settings.sync_database_url, limits)
     if settings.sync_db_path == ":memory:":
-        return InMemorySyncStore()
-    return SqliteSyncStore(settings.sync_db_path)
+        return InMemorySyncStore(limits)
+    return SqliteSyncStore(settings.sync_db_path, limits)
 
 
 @lru_cache

@@ -89,6 +89,15 @@ def _no_search_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_hosted_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps a real sync database out of every test, for the same reasons.
+
+    The store's own suite asks for one by a different name.
+    """
+    monkeypatch.setenv("SYNC_DATABASE_URL", "")
+
+
+@pytest.fixture(autouse=True)
 def _no_request_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Turns the request limiter off, so no test trips it by accident.
 
@@ -97,6 +106,8 @@ def _no_request_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "0")
     monkeypatch.setenv("RATE_LIMIT_PER_DAY", "0")
     monkeypatch.setenv("RATE_LIMIT_GLOBAL_PER_DAY", "0")
+    monkeypatch.setenv("SYNC_RATE_LIMIT_PER_MINUTE", "0")
+    monkeypatch.setenv("SYNC_RATE_LIMIT_PER_DAY", "0")
 
 
 @pytest.fixture

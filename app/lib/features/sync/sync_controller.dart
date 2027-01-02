@@ -14,6 +14,8 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../core/settings.dart';
 import '../../data/api/http_sync_remote.dart';
+import '../../widgets/stored_image.dart';
+import 'photo_transfer.dart';
 
 /// Where a sync has got to.
 sealed class SyncState {
@@ -32,13 +34,20 @@ final class SyncIdle extends SyncState {
 }
 
 final class SyncRunning extends SyncState {
-  const SyncRunning();
+  const SyncRunning({this.photos});
+
+  /// How far the photographs have got, once the records are through.
+  final PhotoProgress? photos;
 }
 
 final class SyncDone extends SyncState {
-  const SyncDone(this.report);
+  const SyncDone(this.report, {this.photos = const PhotoReport()});
 
+  /// What happened to the records, which all went through.
   final SyncReport report;
+
+  /// What happened to the photographs, some of which may not have.
+  final PhotoReport photos;
 }
 
 final class SyncFailed extends SyncState {
@@ -65,6 +74,22 @@ class SettingsSyncCursor implements SyncCursor {
       _settings.setCursors(at: at, localAt: localAt);
 }
 
+/// A cursor that stops moving once the account it belongs to is changed.
+///
+/// A token can be replaced while a sync is out. What that sync then recorded
+/// would be about the old account, and the new one would be asked only for what
+/// changed after it.
+class _CursorWhile extends SettingsSyncCursor {
+  const _CursorWhile(super.settings, this._isCurrent);
+
+  final bool Function() _isCurrent;
+
+  @override
+  Future<void> record(DateTime at, {DateTime? localAt}) async {
+    if (_isCurrent()) await super.record(at, localAt: localAt);
+  }
+}
+
 class SyncController extends StateNotifier<SyncState> {
   SyncController(this._ref) : super(const SyncOff()) {
     final settings = _ref.read(settingsStoreProvider);
@@ -74,6 +99,9 @@ class SyncController extends StateNotifier<SyncState> {
   }
 
   final Ref _ref;
+
+  /// Counts changes of token, so that a run can tell it has been overtaken.
+  int _account = 0;
 
   /// Runs one sync, if it is configured.
   ///
@@ -107,23 +135,40 @@ class SyncController extends StateNotifier<SyncState> {
 
     state = const SyncRunning();
 
+    final account = _account;
+    bool isCurrent() => mounted && account == _account;
+    void show(SyncState next) {
+      if (isCurrent()) state = next;
+    }
+
+    final settings = _ref.read(settingsStoreProvider);
+    final repository = _ref.read(wardrobeRepositoryProvider);
     final remote = HttpSyncRemote(baseUrl: baseUrl, token: token);
 
     try {
+      await _startAfreshOn('$baseUrl', settings);
+
       final report = await SyncEngine(
-        items: _ref.read(wardrobeRepositoryProvider),
+        items: repository,
         events: _ref.read(eventLogProvider),
-        remote: remote,
-        cursor: SettingsSyncCursor(_ref.read(settingsStoreProvider)),
+        remote: PhotoNamingRemote(
+          remote,
+          items: repository,
+          images: () => _ref.read(imageStoreProvider),
+        ),
+        cursor: _CursorWhile(settings, isCurrent),
       ).sync();
+      if (!mounted) return false;
 
       if (!report.succeeded) {
         // Taken from the report rather than assumed: a server that does not
         // offer sync at all, or a rejected token, must not be handed a "Try
         // again" that will fail identically every time.
-        state = SyncFailed(
-          report.failure ?? 'Sync did not complete.',
-          isRetryable: report.isRetryable,
+        show(
+          SyncFailed(
+            report.failure ?? 'Sync did not complete.',
+            isRetryable: report.isRetryable,
+          ),
         );
         return false;
       }
@@ -131,7 +176,6 @@ class SyncController extends StateNotifier<SyncState> {
       // A garment deleted on another device has just become a tombstone
       // here. Queries hide it, but a saved outfit still names it — the same
       // cleanup deleting locally does, applied to the deletions that arrived.
-      final repository = _ref.read(wardrobeRepositoryProvider);
       for (final id in report.merged.keys) {
         final item = await repository.byId(id);
         if (item?.lifecycle == LifecycleState.removed) {
@@ -151,10 +195,26 @@ class SyncController extends StateNotifier<SyncState> {
         ..invalidate(wearsProvider)
         ..invalidate(savedOutfitsProvider);
 
-      state = SyncDone(report);
+      if (!isCurrent()) return false;
+
+      // Only now, with the garments on screen: photographs take as long as
+      // they take, and nothing above waits for them.
+      final photos = await _photos(remote, repository, settings, isCurrent);
+      if (!isCurrent()) return false;
+
+      if (photos.wasCutOff) {
+        // A failure although the garments are through, because it is one that
+        // is worth another go and this is the state that says so.
+        show(
+          SyncFailed(photos.problem!, isRetryable: photos.stopped!.isRetryable),
+        );
+        return false;
+      }
+
+      show(SyncDone(report, photos: photos));
       return true;
     } on SyncFailure catch (failure) {
-      state = SyncFailed(failure.message, isRetryable: failure.isRetryable);
+      show(SyncFailed(failure.message, isRetryable: failure.isRetryable));
       return false;
     } on Exception catch (error) {
       // Not only the transport can fail. A sync reads and rewrites local
@@ -167,10 +227,66 @@ class SyncController extends StateNotifier<SyncState> {
       // Not marked retryable. That wording promises the app will try again
       // by itself, and for a failure nothing here recognises that is a
       // guess; the button comes back either way.
-      state = SyncFailed('Sync could not finish. $error', isRetryable: false);
+      show(SyncFailed('Sync could not finish. $error', isRetryable: false));
       return false;
     } finally {
       remote.close();
+    }
+  }
+
+  /// Forgets where the last sync got to when it was with another server.
+  ///
+  /// Somebody who moves from a hosted server to one at home, or back, keeps the
+  /// token. With the old cursors the new server would be sent only what changed
+  /// since, and hold a wardrobe with most of it missing.
+  Future<void> _startAfreshOn(String server, SettingsStore settings) async {
+    final before = settings.syncServer;
+    if (before == server) return;
+    // Unknown is an app that synced before this was kept. Its server has
+    // almost certainly not changed in the same moment.
+    if (before != null) {
+      await settings.clearCursors();
+      await settings.setPhotoIndex(null);
+    }
+    await settings.setSyncServer(server);
+  }
+
+  Future<PhotoReport> _photos(
+    PhotoRemote remote,
+    WardrobeRepository repository,
+    SettingsStore settings,
+    bool Function() isCurrent,
+  ) async {
+    final arrived = <String>[];
+    try {
+      return await PhotoTransfer(
+        items: repository,
+        images: _ref.read(imageStoreProvider),
+        remote: remote,
+        readIndex: () => settings.photoIndex,
+        writeIndex: settings.setPhotoIndex,
+        // A listing made by an early version points at the garment's own file.
+        alsoUsed: () async => {
+          for (final listing
+              in await _ref.read(listingRepositoryProvider).all())
+            for (final photo in listing.photos) photo.uri,
+        },
+        onProgress: (progress) {
+          if (isCurrent()) state = SyncRunning(photos: progress);
+        },
+        onArrived: arrived.add,
+        isCancelled: () => !isCurrent(),
+      ).run();
+    } finally {
+      // Whatever was drawn without its picture, or with an older cutout under
+      // the same name, is drawn again.
+      if (arrived.isNotEmpty && mounted) {
+        for (final uri in arrived) {
+          _ref.invalidate(imageBytesProvider(uri));
+        }
+        forgetDecodedImages();
+        _ref.read(arrivedImagesProvider.notifier).state++;
+      }
     }
   }
 
@@ -182,8 +298,11 @@ class SyncController extends StateNotifier<SyncState> {
   /// server that has nothing.
   Future<void> setToken(String? token) async {
     final settings = _ref.read(settingsStoreProvider);
+    // First, so that a sync already out stops recording where it got to.
+    _account++;
     await settings.setSyncToken(token);
     await settings.clearCursors();
+    await settings.setPhotoIndex(null);
     _ref.read(syncTokenProvider.notifier).state = settings.syncToken;
 
     state = settings.syncToken == null ? const SyncOff() : const SyncIdle();

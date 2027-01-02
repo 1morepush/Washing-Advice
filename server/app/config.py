@@ -111,6 +111,63 @@ class Settings(BaseSettings):
         description="Where synced records are kept. ':memory:' for a disposable server.",
     )
 
+    sync_database_url: str | None = Field(
+        default=None,
+        # A credential, so out of `repr()` for the reason given on the search key.
+        repr=False,
+        description=(
+            "A Postgres connection string. Set, synced wardrobes are kept there "
+            "instead of in `sync_db_path`. Never logged."
+        ),
+    )
+
+    sync_require_database: bool = Field(
+        default=False,
+        description=(
+            "Offer sync only when `sync_database_url` is set. For a host that "
+            "loses its disk when it sleeps: a device that has pushed sends only "
+            "what changes afterwards, so a server that forgets is silent loss."
+        ),
+    )
+
+    sync_max_image_bytes: int = Field(
+        default=8 * 1024 * 1024,
+        ge=1,
+        description="The largest single photograph or cutout sync will keep.",
+    )
+    sync_max_account_bytes: int = Field(
+        default=400 * 1024 * 1024,
+        ge=0,
+        description="Records and photographs one wardrobe may keep, together. 0 = no limit.",
+    )
+    sync_max_total_bytes: int = Field(
+        default=800 * 1024 * 1024,
+        ge=0,
+        description=(
+            "The same across every wardrobe. Anyone can make up a token, so this "
+            "is what protects the database. The default fits inside the 1 GB of a "
+            "free Neon project. 0 = no limit."
+        ),
+    )
+    sync_max_account_images: int = Field(
+        default=5_000,
+        ge=0,
+        description="Photographs and cutouts one wardrobe may keep. 0 = no limit.",
+    )
+    sync_rate_limit_per_minute: int = Field(
+        default=240,
+        ge=0,
+        description=(
+            "Sync requests per minute from one address, and separately for one "
+            "wardrobe. Each photograph is a request. 0 = no limit."
+        ),
+    )
+    sync_rate_limit_per_day: int = Field(
+        default=5_000,
+        ge=0,
+        description="The same per rolling day. 0 = no limit.",
+    )
+
     max_sync_records_per_request: int = Field(
         default=2_000,
         description=(
@@ -158,7 +215,7 @@ class Settings(BaseSettings):
         description="How many answered searches are kept; the least recently used go first.",
     )
 
-    @field_validator("tavily_api_key", mode="before")
+    @field_validator("tavily_api_key", "sync_database_url", mode="before")
     @classmethod
     def _trim_search_key(cls, value: object) -> object:
         """Trims the key, and reads a blank one as no key.
@@ -269,6 +326,17 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
 
     @property
+    def sync_storage(self) -> Literal["off", "postgres", "sqlite", "memory"]:
+        """Where synced wardrobes go, or "off" when sync is not offered."""
+        if not self.sync_enabled:
+            return "off"
+        if self.sync_database_url:
+            return "postgres"
+        if self.sync_require_database:
+            return "off"
+        return "memory" if self.sync_db_path == ":memory:" else "sqlite"
+
+    @property
     def gemini_configured(self) -> bool:
         return bool(self.gemini_api_key)
 
@@ -288,6 +356,7 @@ class Settings(BaseSettings):
             "gemini_configured": self.gemini_configured,
             "gemini_model": self.gemini_model if self.gemini_configured else None,
             "tavily_configured": self.tavily_configured,
+            "sync_storage": self.sync_storage,
             "knowledge_cache_enabled": self.knowledge_cache_enabled,
             "sufficient_confidence": self.sufficient_confidence,
         }

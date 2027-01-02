@@ -20,8 +20,9 @@ import 'image_store.dart';
 /// The scheme this store issues and answers to.
 const String memoryImageScheme = 'wa-memory';
 
-class MemoryImageStore implements ImageStore {
+class MemoryImageStore implements ImageStore, NamedImageStore {
   final Map<String, Uint8List> _bytes = {};
+  final Map<String, int> _saves = {};
 
   /// How many images are held, for tests that assert nothing leaked.
   int get length => _bytes.length;
@@ -31,7 +32,17 @@ class MemoryImageStore implements ImageStore {
     // Keyed by name so a regenerated cutout replaces its predecessor rather
     // than accumulating, matching the other two stores.
     _bytes[name] = bytes;
-    return '$memoryImageScheme:$name';
+    _saves[name] = (_saves[name] ?? 0) + 1;
+    return uriFor(name);
+  }
+
+  @override
+  String uriFor(String name) => '$memoryImageScheme:$name';
+
+  @override
+  Future<String?> stampOf(String uri) async {
+    final name = _nameFrom(uri);
+    return _bytes.containsKey(name) ? '${_saves[name]}' : null;
   }
 
   @override

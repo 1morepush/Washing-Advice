@@ -63,6 +63,23 @@ class ImageDatabase extends _$ImageDatabase {
     return row?.bytes;
   }
 
+  /// When [name] was saved and how large it is, without reading it. Null when
+  /// there is no such image.
+  ///
+  /// The size as well as the time, because the time is kept to the second and
+  /// a cutout can be made twice in one.
+  Future<String?> stamp(String name) async {
+    final size = FunctionCallExpression<int>('LENGTH', [storedImages.bytes]);
+    final row =
+        await (selectOnly(storedImages)
+              ..addColumns([storedImages.savedAt, size])
+              ..where(storedImages.name.equals(name)))
+            .getSingleOrNull();
+    if (row == null) return null;
+    final savedAt = row.read(storedImages.savedAt)!;
+    return '${savedAt.microsecondsSinceEpoch}:${row.read(size)}';
+  }
+
   Future<void> remove(String name) =>
       (delete(storedImages)..where((t) => t.name.equals(name))).go();
 

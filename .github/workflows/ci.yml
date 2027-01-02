@@ -236,3 +236,46 @@ jobs:
 
       - name: Test
         run: uv run pytest -q
+
+  sync-postgres:
+    # The store a hosted deployment keeps wardrobes in, against the real thing.
+    # The server job skips these tests, having no database, so this is the one
+    # place they are run: what they check is locking, dropped connections and
+    # SQL, and none of that can be faked usefully.
+    name: sync store on Postgres
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # A throwaway database on the runner's own network.
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      SYNC_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          # Matched to the server job for the reason documented there.
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --group dev --frozen
+
+      - name: Test
+        run: uv run pytest -q tests/test_sync_store.py

@@ -61,6 +61,13 @@ final imageBytesProvider = FutureProvider.autoDispose
       return ref.watch(imageStoreProvider).read(uri);
     });
 
+/// Goes up when photographs have arrived from another device.
+///
+/// A file that was missing when its picture was first drawn is not looked for
+/// again on its own. [StoredImage] starts over when this changes, which costs
+/// nothing for the ones already decoded.
+final arrivedImagesProvider = StateProvider<int>((ref) => 0);
+
 /// Forgets decoded pixels for images that were rewritten under the same URI.
 ///
 /// A re-cut cutout is written to the name it had before, on purpose, so the
@@ -145,6 +152,7 @@ class StoredImage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ImageProvider source;
+    final arrived = ref.watch(arrivedImagesProvider);
     final store = ref.watch(imageStoreProvider);
     final path = switch (store) {
       final FileBackedImageStore files => files.pathFor(uri),
@@ -167,6 +175,7 @@ class StoredImage extends ConsumerWidget {
       builder: (context, constraints) {
         final extent = _decodeExtent(context, constraints);
         return Image(
+          key: ValueKey(arrived),
           // `fit`, not the default `exact`: giving both dimensions to `exact`
           // decodes to precisely extent x extent whatever the picture's shape,
           // so a portrait photograph came out squashed into a square before

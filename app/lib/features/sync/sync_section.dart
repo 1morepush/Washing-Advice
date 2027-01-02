@@ -16,6 +16,7 @@ import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../data/api/ai_gateway.dart' show wakingAfter;
 import '../../widgets/rinse_kit.dart' show InsetPanel;
+import 'photo_transfer.dart';
 import 'sync_controller.dart';
 
 class SyncSection extends ConsumerStatefulWidget {
@@ -150,6 +151,11 @@ class _Status extends StatelessWidget {
             : 'Last synced ${_ago(lastSyncedAt)}.',
         theme.colorScheme.onSurfaceVariant,
       ),
+      SyncRunning(:final photos?) => (
+        Icons.sync,
+        photos.label,
+        theme.colorScheme.onSurfaceVariant,
+      ),
       SyncRunning() => (
         Icons.sync,
         waking
@@ -158,10 +164,12 @@ class _Status extends StatelessWidget {
             : 'Syncing…',
         theme.colorScheme.onSurfaceVariant,
       ),
-      SyncDone(:final report) => (
-        Icons.cloud_done_outlined,
-        _summarise(report),
-        context.rinse.textAccent,
+      SyncDone(:final report, :final photos) => (
+        photos.problem == null ? Icons.cloud_done_outlined : Icons.info_outline,
+        _summarise(report, photos),
+        photos.problem == null
+            ? context.rinse.textAccent
+            : theme.colorScheme.onSurfaceVariant,
       ),
       SyncFailed(:final message, :final isRetryable) => (
         Icons.cloud_off_outlined,
@@ -191,7 +199,7 @@ class _Status extends StatelessWidget {
 /// Conflicts are named because they are the interesting case: two devices
 /// disagreed and the app chose, and someone who has just watched a field
 /// change deserves to know why rather than suspecting a bug.
-String _summarise(SyncReport report) {
+String _summarise(SyncReport report, PhotoReport photos) {
   final parts = <String>[];
   if (report.pulled > 0) parts.add('${report.pulled} received');
   if (report.pushed > 0) parts.add('${report.pushed} sent');
@@ -199,7 +207,17 @@ String _summarise(SyncReport report) {
     final count = report.merged.length;
     parts.add('$count reconciled by which source was more reliable');
   }
-  return parts.isEmpty ? 'Already up to date.' : 'Synced: ${parts.join(', ')}.';
+  final quiet = photos.summary == null && photos.problem == null;
+  return [
+    if (parts.isNotEmpty)
+      'Synced: ${parts.join(', ')}.'
+    else if (quiet)
+      'Already up to date.'
+    else
+      'Garments up to date.',
+    ?photos.summary,
+    ?photos.problem,
+  ].join(' ');
 }
 
 String _ago(DateTime at) {

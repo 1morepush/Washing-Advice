@@ -35,25 +35,52 @@ services:
       # eBay and Google Shopping, and to prices typed in by hand.
       - key: TAVILY_API_KEY
         sync: false
-      # Sync is off on this deployment, and that is deliberate.
+      # Sync between your own devices. Off until SYNC_DATABASE_URL is set, and
+      # setting it is the only step.
       #
-      # The free plan has no persistent disk, so the only store available is an
-      # in-memory one — and the instance is spun down after about 15 minutes of
-      # inactivity, taking it with it. A device that pushes successfully
-      # advances its cursor and thereafter only sends what changed *since*, so
-      # once the server forgets, that wardrobe is never re-sent: silent,
-      # permanent loss of the copy the user was told was safe.
+      # The free plan has no persistent disk, and the instance is spun down
+      # after about 15 minutes of inactivity, taking everything it held with it.
+      # A device that pushes successfully advances its cursor and thereafter
+      # only sends what changed *since*, so a server that forgets is silent,
+      # permanent loss of the copy the user was told was safe. The records and
+      # photographs therefore have to live somewhere else: a free hosted
+      # Postgres. To turn it on:
       #
+      #   1. Make a free project at https://neon.com. It keeps 1 GB,
+      #      and stops when idle, which the server expects.
+      #   2. Copy its connection string (postgresql://...). Either the pooled or
+      #      the direct one works.
+      #   3. In the Render dashboard, this service -> Environment, set
+      #      SYNC_DATABASE_URL to it. Render asks for it when the Blueprint is
+      #      first applied, but not for a service that already exists: add it
+      #      there by hand.
+      #
+      # It is a password. Keep it in the dashboard and nowhere else.
+      - key: SYNC_DATABASE_URL
+        sync: false
       # Off, the endpoints 404 and the app says the server does not offer sync,
-      # which is true and costs nothing. Turning it on needs a paid plan with a
-      # disk and SYNC_DB_PATH pointing into it.
+      # which is true and costs nothing. This is what keeps it that way while
+      # the line above is unset, whatever SYNC_ENABLED says. Do not turn it off
+      # on a plan without a disk.
+      - key: SYNC_REQUIRE_DATABASE
+        value: true
       - key: SYNC_ENABLED
-        value: false
+        value: true
+      # Limits on sync. Optional; the defaults apply when unset, and 0 turns one
+      # off (except the first). A wardrobe's allowance covers records and
+      # photographs; the total is across everybody, because anyone who finds the
+      # address can make up a token, and it fits inside Neon's free 1 GB.
+      #   SYNC_MAX_IMAGE_BYTES=8388608          one photograph
+      #   SYNC_MAX_ACCOUNT_BYTES=419430400      one wardrobe
+      #   SYNC_MAX_TOTAL_BYTES=838860800        every wardrobe together
+      #   SYNC_MAX_ACCOUNT_IMAGES=5000          one wardrobe
+      #   SYNC_RATE_LIMIT_PER_MINUTE=240        per address and per wardrobe
+      #   SYNC_RATE_LIMIT_PER_DAY=5000          per address and per wardrobe
       # Request limits on the AI endpoints (scans, describe, prices, stains,
       # condition, style, chat, machines), which spend the free Gemini and
       # Tavily allowances. Optional; the defaults below apply when unset, and 0
       # turns a limit off. Held in memory, so per instance and forgotten on
-      # restart. Health and sync are not limited.
+      # restart. Health is not limited, and sync has limits of its own above.
       #   RATE_LIMIT_PER_MINUTE=20        per client address
       #   RATE_LIMIT_PER_DAY=200          per client address, rolling 24 hours
       #   RATE_LIMIT_GLOBAL_PER_DAY=1000  everyone together, rolling 24 hours

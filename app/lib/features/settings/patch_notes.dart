@@ -102,6 +102,33 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.50.0',
+    name: 'A Matching Pair',
+    date: DateTime.utc(2027, 1, 1),
+    headline: 'Two devices, one wardrobe, photos included',
+    changes: [
+      'Sync now carries your photos and cutouts, not only the garments. You '
+          'still need a server of your own, and it is still off until you turn '
+          'it on.',
+      'New: Link a device, in Settings under Sync. Scan a square, paste a code '
+          'or type it. If both devices hold clothes, both end up with all of '
+          'them.',
+      'Linked devices sync by themselves when you open the app and after you '
+          'change something. Sync by itself turns that off.',
+      'You can delete the copy on the server from Settings. Your devices keep '
+          'everything.',
+      'New: a Windows app, with the places down the side and keyboard '
+          'shortcuts. It starts empty; link it or restore a backup to fill it.',
+      'A new device starts with a short welcome. If you already have a '
+          'wardrobe, you will not see it.',
+      'On a wide screen, pages keep to a width that is easy to read. Empty '
+          'pages and errors say what to do next, and several buttons are '
+          'bigger or easier to see.',
+      'Fixed: the stain page\u2019s last button ran off the side of a phone, and '
+          'two wear reports made at once could be kept in the wrong order.',
+    ],
+  ),
+  Release(
     version: '0.49.0',
     name: 'Worn In',
     date: DateTime.utc(2026, 12, 27),

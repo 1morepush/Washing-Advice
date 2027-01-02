@@ -8,11 +8,14 @@ On your phone, and nowhere else unless you send it somewhere.
 
 - **The wardrobe** is a SQLite database in the app's own documents directory —
   IndexedDB or OPFS on the web. Photographs and cutouts sit beside it in the
-  same private storage. Nothing is uploaded in the background and there is no
-  account to sign into.
-- **Sync is off** until you turn it on, and it points at a server you run. See
-  [Turning on sync](SELF_HOSTING.md#turning-on-sync), including what the credential is and is
-  not.
+  same private storage. There is no account to sign into, and nothing is
+  uploaded in the background unless you turn on sync. The Windows app keeps
+  both under `%APPDATA%\1morepush\Washing Advice`.
+- **Sync is off** until you turn it on. Then the server you chose keeps a copy of
+  your garments, their history and their photos, which whoever runs that server
+  can read. It runs by itself while the app is open, unless you turn that off.
+  **Settings → Sync → Sync token → Delete the copy on the server** removes it.
+  See [Syncing your devices](SYNC.md).
 - **Weather** is off until you pick a city. Then the city search text and the
   chosen coordinates go to Open-Meteo, and nothing about the wardrobe does. See
   [Dress for the weather](FEATURES.md#dress-for-the-weather).
@@ -49,7 +52,8 @@ They all go to the same backend as everything else, and the Stylist and Ask are
 capped so a large wardrobe does not put its whole contents into every request.
 [Selling](FEATURES.md#sell-what-you-no-longer-wear) has the rest.
 
-The server keeps no wardrobe and no conversations. It holds a cache keyed by the
+Unless you turn on sync, the server keeps no wardrobe. It never keeps
+conversations. It holds a cache keyed by the
 SHA-256 of an image so an identical re-scan is not paid for twice, and that cache
 stores the *reading* rather than the picture, in memory, bounded, and gone when
 the process restarts. It remembers the answer to a price search the same way,
@@ -226,16 +230,22 @@ Stated plainly, because the code says so too.
   evening reminder's Android manifest, Gradle desugaring, status-bar icon and
   iOS delegate follow the plugin's own example, but CI builds neither platform,
   so the first local `flutter build apk` or iOS build is what proves them.
-- **Sync only runs when you tap "Sync now".** Nothing syncs on launch or in the
-  background yet, so two devices drift until one of them is told to catch up.
+- **Sync runs only while the app is open.** When it opens, when you come back to
+  it, and shortly after a change. Nothing runs in the background, so a device that
+  has not been opened is behind until it is.
+- **Saved outfits and Sell listings do not sync.** They stay on the device they
+  were made on. A backup carries both.
+- **Sync has not been tried on a real iPhone**, nor with Neon or Tailscale. It is
+  tested with two devices against the real server, in Chromium, and on SQLite and
+  Postgres 16.
 - **Backups are manual.** Nothing saves one for you, and the app only nudges on
   the Settings screen. A backup includes the Sell tab's listings, which sync does
   not carry. Sync is still the only way to keep two devices level.
-- **Sync has no hosted deployment.** The endpoints, the client and the
-  reconciliation all exist and are exercised end to end against a real server in
-  CI, but nobody is running that server anywhere. You point the app at your own.
-- **The sync credential is a capability token, not an account.** No password, no
-  recovery, no revocation, and whoever holds it can read that wardrobe. This is
+- **The project offers no sync server.** You run one, on a free host or your own
+  PC. [Syncing your devices](SYNC.md) has both.
+- **The sync credential is a capability token, not an account.** No password and
+  no recovery, and whoever holds it can read and change that wardrobe. The only
+  way to revoke it is to delete the copy on the server and link again. This is
   written on the settings screen rather than buried here, because assuming an
   account is the natural mistake and the cost of it is someone's data.
 - **The server cannot reject nonsense.** It stores opaque JSON keyed by id and

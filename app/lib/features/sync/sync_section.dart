@@ -393,7 +393,7 @@ class _AdvancedState extends ConsumerState<_Advanced> {
       _say(
         problem == null
             ? 'Deleted from the server. This device is no longer linked.'
-            : 'Nothing was deleted. $problem',
+            : 'The server did not confirm it. $problem',
       );
     }
   }

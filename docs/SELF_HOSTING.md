@@ -296,21 +296,21 @@ hundred garments is tens of megabytes.
 
 ### Turning on sync
 
-Sync is off until you configure it, and the app is fully usable without it.
+Sync is off until you turn it on, and the app is fully usable without it.
+[Syncing your devices](SYNC.md) has the steps, for a free host and for your own PC
+through Tailscale, and how to link the second device.
 
-1. Run the server somewhere both devices can reach. It stores synced records in
-   `data/sync.db` by default; set `SYNC_DB_PATH` to move it, or `SYNC_ENABLED=false`
-   to serve no sync endpoints at all.
-2. In the app: **Settings → Sync → Generate**, then **Save**.
-3. Copy that same token into the other device and save it there too. The token
-   *is* the account — there is no signup.
+What the server needs: it stores synced records and photos in `data/sync.db` by
+default. Set `SYNC_DB_PATH` to move that, `SYNC_DATABASE_URL` to use Postgres
+instead, or `SYNC_ENABLED=false` to serve no sync endpoints at all.
 
 **Put it behind TLS if it leaves your own network.** The token is a bearer
 credential, so anything that can read the traffic can read the wardrobe. The
 app enforces this: it syncs to an `https://` address, or over plain `http://`
 only to this device or a private network (`localhost`, `10.x`, `192.168.x`,
 `172.16–31.x`, `*.local`), and refuses anything else before the token leaves
-the phone.
+the device. A browser is stricter: the published web app is an `https://` page, so
+it can only use an `https://` server, or one on the same computer.
 
 To check the whole thing works, the end-to-end suite starts the real server and
 drives two devices against it:

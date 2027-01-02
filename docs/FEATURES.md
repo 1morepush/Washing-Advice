@@ -856,8 +856,14 @@ this app. Either way, the result runs through the identical matcher that turns
 ### Sync between your own devices
 
 Optional, and off until you turn it on — the app is offline-first and stays
-fully usable without it. What it carries is the wardrobe and its history; the
-listings on the Sell tab stay on the phone they were made on.
+fully usable without it. What it carries is the wardrobe, its history and its
+photos; saved outfits and the listings on the Sell tab stay on the device they
+were made on.
+
+A second device joins by scanning a square, pasting a code or typing a key, and is
+told which server it is about to join first. After that the devices sync when the
+app opens, when you come back to it and shortly after a change. [Syncing your
+devices](SYNC.md) has the steps.
 
 Reconciliation happens **on the device**, not on the server. Items merge by
 provenance, so a scanned care label beats a photo guess whichever arrived

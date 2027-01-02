@@ -6,7 +6,7 @@ Photograph your clothes and their care labels, and the app tells you which loads
 
 **[Open the demo](https://1morepush.github.io/Washing-Advice/demo/)**. It runs in your browser with a sample wardrobe. There is nothing to install or sign up for, nothing you do in it is sent anywhere, and reloading the page starts it over. Scans and AI answers in the demo are prepared; the sorting, care rules and stain checks are the real code.
 
-It also keeps track of what is in the wash, suggests outfits for the weather, plans the week, and prices clothes you want to sell. [docs/FEATURES.md](docs/FEATURES.md) covers all of it.
+It also keeps track of what is in the wash, suggests outfits for the weather, plans the week, and prices clothes you want to sell. It runs as a web page and as a Windows app, and can keep the two level through a server of your own. [docs/FEATURES.md](docs/FEATURES.md) covers all of it.
 
 | Wardrobe | Loads to run | Treat a stain | What a label changed |
 |---|---|---|---|
@@ -107,17 +107,21 @@ uv run mypy app
 uv run pytest
 ```
 
-[CI](.github/workflows/ci.yml) runs all of this on every pull request, along with the formatters, a Docker build and the demo isolation test.
+[CI](.github/workflows/ci.yml) runs all of this on every pull request, along with the formatters, a Docker build, sync on Postgres, and browser tests of the demo's isolation, the rollback page and the security policy.
 
 ## Limits
 
 - It has never been run on a physical phone as an installed app. On a phone it is used as a web page saved to the home screen.
 - Machine programs come from typical models of each brand, or from a model's knowledge of yours. Check them against the dial.
 - On Gemini's free tier, Google may use the photos you send to improve its products. Without a key, nothing is sent.
-- Sync has no accounts. Whoever holds the sync token can read that wardrobe.
+- Sync has no accounts. Whoever holds the sync token can read and change that wardrobe. Saved outfits and Sell listings do not sync.
+- Sync and the web app's security policy have not been tried in Safari on a real iPhone.
+- The Windows app is unsigned, and there is no download until a version is tagged.
 - The background remover is small, and struggles with thin straps, lace and white on white. Cutouts can be fixed by hand.
 
-[The full list](docs/DATA_AND_PRIVACY.md#what-it-does-not-do-yet) is longer. The [security review](docs/SECURITY_REVIEW.md) covers what was checked and what was found.
+[The full list](docs/DATA_AND_PRIVACY.md#what-it-does-not-do-yet) is longer.
+
+Security: [SECURITY.md](SECURITY.md) says how to report a problem and run your own server safely, and the [security review](docs/SECURITY_REVIEW.md) what was checked and what remains.
 
 ## Documentation
 

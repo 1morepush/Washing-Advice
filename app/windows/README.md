@@ -20,5 +20,6 @@ the latest build. Evening reminders are not available on Windows. Photo capture
 uses the file picker, and sharing listing photos saves them through the file
 picker.
 
-The Windows database and photo files live in the app support directory under
-the user's local app data. Mobile storage locations are unchanged.
+The Windows database and photo files live in
+`%APPDATA%\1morepush\Washing Advice`. What to install, and how the app differs
+from the web one, is in [docs/DESKTOP.md](../../docs/DESKTOP.md). Mobile storage locations are unchanged.

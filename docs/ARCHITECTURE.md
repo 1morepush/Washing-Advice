@@ -298,3 +298,4 @@ release, from `app/lib/features/settings/patch_notes.dart`.
 | 41 | The app made your own: accent colour, corners, text size, picture size, opening place and what is on the bottom bar | **Done** |
 | 42 | Should I buy this, a wash timer, the week planned against the forecast, repairs, a year in review, and an app icon | **Done** |
 | 43 | Today, clothes worn more than once before a wash, missed days, several garments edited at once, saved filters, and a word before the clean clothes run out | **Done** |
+| 44 | Photos that sync, devices linked by a code, sync that runs by itself, a Windows app, a first screen for new devices, and a public demo | **Done** |

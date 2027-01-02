@@ -1,6 +1,6 @@
 # Security review
 
-January 2027, at version 0.49.0. A read through the code with fixes as it went,
+January 2027, for version 0.50.0. A read through the code with fixes as it went,
 plus the tests and scans named below. It was not a penetration test, and nobody
 outside the project has reviewed it. Nothing was tried against the hosted server.
 
@@ -80,7 +80,7 @@ writes and reopens a wardrobe of 3,000 garments and 12,000 pictures, over
 
 ## First sync, with two devices
 
-Tried against the sync branch with its default limits:
+Tried against the server with its default limits:
 
 * A picture just under 8 MB is accepted, and one just over is refused.
 * A push of 2,000 records at 6 KB each is accepted, at 11.6 MB. A garment with no
@@ -94,7 +94,9 @@ Tried against the sync branch with its default limits:
 
 ## What remains
 
-* **A sync token cannot be revoked.** If it leaks, start a new one.
+* **A sync token can be revoked only by deleting what it opens.** Settings → Sync
+  → Sync token → Delete the copy on the server does that, and the token is refused
+  from then on. The devices keep their wardrobes and link again with a new one.
 * **Synced data is readable by whoever runs the server.**
 * **The AI endpoints are open.** Somebody with many addresses can use up the
   day's allowance for everyone. Nothing leaks, but scanning stops until the next

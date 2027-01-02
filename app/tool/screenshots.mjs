@@ -32,8 +32,7 @@ const OUT = process.env.OUT ?? 'docs/screenshots';
 // counts back from today, so in the first days of a month the calendar is empty.
 const SHOT_DATE = process.env.SHOT_DATE;
 
-// A phone-shaped viewport. The app is built for a phone, and shooting it at
-// desktop width would show a layout no user will ever see.
+// A phone-shaped viewport: these are the pictures of the phone app.
 const VIEWPORT = { width: 420, height: 900 };
 
 await mkdir(OUT, { recursive: true });
@@ -117,6 +116,11 @@ async function toggleView(page, { from, to }) {
 /** A fresh phone on the wardrobe, with its text made clickable. */
 async function openApp(theme) {
   const context = await browser.newContext({
+    // The pictures are of a phone, so say so: on a desktop browser the app
+    // says "computer" where these should say "phone".
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
     viewport: VIEWPORT,
     deviceScaleFactor: 2,
     colorScheme: theme,
@@ -142,7 +146,17 @@ async function openApp(theme) {
 async function makeClickable(page) {
   await page.evaluate(() => {
     const button = document.querySelector('flt-semantics-placeholder');
-    if (button) button.click();
+    if (!button) return;
+    // On a phone Flutter only takes a tap on the exact middle, which is where
+    // a screen reader puts one.
+    const box = button.getBoundingClientRect();
+    button.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      }),
+    );
   });
   await page.waitForTimeout(800);
 }
@@ -306,7 +320,7 @@ for (const theme of ['light', 'dark'].filter(wants)) {
     await ready(page);
     await shot(page, 'calendar');
 
-    const yesterday = new Date();
+    const yesterday = SHOT_DATE ? new Date(SHOT_DATE) : new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const pad = (n) => String(n).padStart(2, '0');
     const day = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;

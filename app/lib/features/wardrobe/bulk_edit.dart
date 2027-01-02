@@ -13,14 +13,15 @@ import '../../core/providers.dart';
 import '../history/undo.dart';
 import '../laundry/laundry_controller.dart';
 import 'delete_garments.dart';
+import '../../widgets/wide_layout.dart';
 
 enum _Edit { season, brand, favorite, unfavorite, wash, pack, unpack, delete }
 
 /// Asks what to change about [items] and changes it. True once something was
 /// done, which is when the selection has served its purpose.
 Future<bool> editSeveral(BuildContext context, List<WardrobeItem> items) async {
-  final edit = await showModalBottomSheet<_Edit>(
-    context: context,
+  final edit = await showSheet<_Edit>(
+    context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => _Menu(items: items),

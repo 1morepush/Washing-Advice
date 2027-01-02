@@ -13,14 +13,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 /// Opens [text] in a sheet titled [title].
 Future<void> showSettingInfo(
   BuildContext context, {
   required String title,
   required String text,
-}) => showModalBottomSheet<void>(
-  context: context,
+}) => showSheet<void>(
+  context,
   showDragHandle: true,
   isScrollControlled: true,
   builder: (context) => SafeArea(
@@ -149,6 +150,7 @@ class SettingsGroup extends StatelessWidget {
                   const SizedBox(width: 12),
                   Flexible(
                     flex: 2,
+                    fit: isWide(context) ? FlexFit.tight : FlexFit.loose,
                     child: Text(
                       value,
                       textAlign: TextAlign.end,

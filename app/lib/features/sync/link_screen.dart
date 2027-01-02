@@ -9,10 +9,12 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:wardrobe_core/wardrobe_core.dart' show WardrobeQuery;
 
 import '../../core/providers.dart';
 import '../../core/settings.dart';
@@ -35,9 +37,21 @@ import 'sync_section.dart' show SyncStatus;
 
 const linkRoute = '/link';
 
+/// Wide enough for the code and the instructions side by side.
+const _wideShare = 880.0;
+
 /// Whether this is a phone's browser tab beside a possible installed app.
 /// Overridden in tests.
 final phoneBrowserTabProvider = Provider<bool>((ref) => isPhoneBrowserTab);
+
+/// Whether this is a computer, in an app or a browser. A computer is the one
+/// that shows the code: the phone is the one with the camera and the clothes.
+bool get isComputer => switch (defaultTargetPlatform) {
+  TargetPlatform.windows ||
+  TargetPlatform.macOS ||
+  TargetPlatform.linux => true,
+  _ => false,
+};
 
 class LinkScreen extends ConsumerStatefulWidget {
   const LinkScreen({super.key});
@@ -57,6 +71,9 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
 
   /// Set once a code from this screen has been used.
   bool _done = false;
+
+  /// Set when sync was turned on from here, which was done to get the code.
+  bool _started = false;
 
   @override
   void initState() {
@@ -97,6 +114,11 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
     }
   }
 
+  Future<void> _startedHere() async {
+    if (mounted) setState(() => _started = true);
+    await _linked();
+  }
+
   Future<void> _used() async {
     await _linked();
     if (!mounted) return;
@@ -109,14 +131,20 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
   @override
   Widget build(BuildContext context) {
     final linked = ref.watch(syncTokenProvider) != null;
+    // The code beside what to do with it, where there is room for both.
+    final sharing = linked && _code == null && !_done;
+    final width = sharing && MediaQuery.sizeOf(context).width >= _wideShare
+        ? _wideShare
+        : setupPageWidth;
 
     return Scaffold(
       appBar: ReadableAppBar(
-        width: setupPageWidth,
+        width: width,
         leading: backLeading(context, '/settings'),
         title: const Text('Link a device'),
       ),
       body: SetupPage(
+        width: width,
         children: [
           if (_code case final code?)
             _Confirm(
@@ -129,8 +157,15 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
             const _Linked()
           else if (linked) ...[
             if (_problem case final problem?) _Problem(problem),
-            _Share(onProblem: (text) => setState(() => _problem = text)),
+            _Share(
+              shown: _started,
+              onProblem: (text) => setState(() => _problem = text),
+            ),
           ] else ...[
+            if (isComputer) ...[
+              _BeFirst(onStarted: _startedHere),
+              const SizedBox(height: 28),
+            ],
             _Enter(
               problem: _problem,
               onEntered: (text) => setState(() => _read(text)),
@@ -139,8 +174,10 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
                 _problem = null;
               }),
             ),
-            const SizedBox(height: 28),
-            _BeFirst(onStarted: _linked),
+            if (!isComputer) ...[
+              const SizedBox(height: 28),
+              _BeFirst(onStarted: _startedHere),
+            ],
           ],
         ],
       ),
@@ -473,10 +510,18 @@ class _BeFirstState extends ConsumerState<_BeFirst> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _Heading('Or start from this device'),
-      const _Words(
-        'Keeps a copy of this wardrobe on your server, and gives you a code '
-        'for your other devices.',
+      _Heading(
+        isComputer
+            ? 'Bring your clothes from your phone'
+            : 'Or start from this device',
+      ),
+      _Words(
+        isComputer
+            ? 'Shows a code here for your phone to scan. Your phone then sends '
+                  'its clothes and photos to your server, and they appear on '
+                  'this computer. Your phone keeps everything.'
+            : 'Keeps a copy of this wardrobe on your server, and gives you a '
+                  'code for your other devices.',
       ),
       const SizedBox(height: 16),
       if (ref.watch(serverMissingProvider)) ...[
@@ -486,10 +531,19 @@ class _BeFirstState extends ConsumerState<_BeFirst> {
       ] else ...[
         _Server(ref.watch(syncBaseUrlProvider)),
         const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: _busy ? null : _start,
-          child: Text(_busy ? 'Checking the server…' : 'Turn on sync'),
-        ),
+        if (isComputer)
+          FilledButton.icon(
+            onPressed: _busy ? null : _start,
+            icon: const Icon(Icons.qr_code_2),
+            label: Text(
+              _busy ? 'Checking the server…' : 'Show a code for my phone',
+            ),
+          )
+        else
+          OutlinedButton(
+            onPressed: _busy ? null : _start,
+            child: Text(_busy ? 'Checking the server…' : 'Turn on sync'),
+          ),
         if (_busy) const _SlowNote(),
       ],
       if (_problem case final problem?) ...[
@@ -772,8 +826,10 @@ class _BrowserTabNoteState extends State<_BrowserTabNote> {
 
 /// This device's code, for the next one.
 class _Share extends ConsumerStatefulWidget {
-  const _Share({required this.onProblem});
+  const _Share({required this.shown, required this.onProblem});
 
+  /// Whether to open with the code already on screen.
+  final bool shown;
   final ValueChanged<String?> onProblem;
 
   @override
@@ -781,7 +837,13 @@ class _Share extends ConsumerStatefulWidget {
 }
 
 class _ShareState extends ConsumerState<_Share> {
-  bool _shown = false;
+  late bool _shown = widget.shown;
+
+  /// The other device has used the code, and its clothes are here.
+  bool _came = false;
+
+  /// Kept as it is when the code beside it goes.
+  final _arrivals = GlobalKey();
   bool _copied = false;
 
   @override
@@ -812,83 +874,118 @@ class _ShareState extends ConsumerState<_Share> {
               '$httpsAdvice'
         : null;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Heading('Link another device'),
-        const _Words(
-          'On a phone, open Washing Advice, go to Settings, Sync, Link a '
-          'device, and press Scan the code. On a computer, copy the code, send '
-          'it to yourself, and paste it in the same place.',
+    final arrivals = _Arrivals(
+      key: _arrivals,
+      onArrived: () => setState(() => _came = true),
+      onTimeUp: () => setState(() => _shown = false),
+    );
+    // The code has done its work, and is a key: it is put away.
+    if (_came) return arrivals;
+
+    final instructions = [
+      const _Heading('Link another device'),
+      const _Words(
+        'On a phone, open Washing Advice, go to Settings, Sync, Link a '
+        'device, and press Scan the code. On a computer, copy the code, send '
+        'it to yourself, and paste it in the same place.',
+      ),
+      const SizedBox(height: 12),
+      _Server(code.server),
+      const SizedBox(height: 12),
+      if (warning != null) ...[_Problem(warning), const SizedBox(height: 12)],
+      InsetPanel(
+        child: Text(
+          'The code is the key to your wardrobe. Show it only to your own '
+          'devices, and delete the message once you have used it.',
+          style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: 12),
-        _Server(code.server),
-        const SizedBox(height: 12),
-        if (warning != null) ...[_Problem(warning), const SizedBox(height: 12)],
-        InsetPanel(
-          child: Text(
-            'The code is the key to your wardrobe. Show it only to your own '
-            'devices, and delete the message once you have used it.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Asked for, so that opening the screen on a train does not hold up
-        // the key for the carriage.
-        if (_shown) ...[
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: ClipRRect(
-                borderRadius: context.rinse.tileBorderRadius,
-                child: QrView(
-                  data: code.linkFor(app),
-                  label: 'QR code for linking another device',
-                ),
+      ),
+      if (_shown) ...[const SizedBox(height: 12), arrivals],
+    ];
+
+    final square = [
+      // Asked for, so that opening the screen on a train does not hold up
+      // the key for the carriage.
+      if (_shown) ...[
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: ClipRRect(
+              borderRadius: context.rinse.tileBorderRadius,
+              child: QrView(
+                data: code.linkFor(app),
+                label: 'QR code for linking another device',
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => setState(() => _shown = false),
-            child: const Text('Hide the code'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => setState(() => _shown = false),
+          child: const Text('Hide the code'),
+        ),
+      ] else
+        FilledButton.icon(
+          onPressed: () => setState(() => _shown = true),
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('Show the code'),
+        ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () async {
+          try {
+            await Clipboard.setData(ClipboardData(text: code!.encode()));
+            if (mounted) setState(() => _copied = true);
+          } on Object {
+            widget.onProblem(
+              'The code could not be copied. Scan the square instead.',
+            );
+          }
+        },
+        icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
+        label: Text(_copied ? 'Copied' : 'Copy the code'),
+      ),
+      if (_shown)
+        ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          title: const Text('Type it by hand'),
+          children: [
+            const _Words(
+              'On the other device choose "Type it by hand instead", and '
+              'give it the server address above and this key.',
+            ),
+            const SizedBox(height: 8),
+            InsetPanel(child: SelectableText(code.typedKey)),
+          ],
+        ),
+    ];
+
+    if (MediaQuery.sizeOf(context).width < _wideShare) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [...instructions, const SizedBox(height: 16), ...square],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: instructions,
           ),
-          ExpansionTile(
-            shape: const Border(),
-            collapsedShape: const Border(),
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-            title: const Text('Type it by hand'),
-            children: [
-              const _Words(
-                'On the other device choose "Type it by hand instead", and '
-                'give it the server address above and this key.',
-              ),
-              const SizedBox(height: 8),
-              InsetPanel(child: SelectableText(code.typedKey)),
-            ],
+        ),
+        const SizedBox(width: 40),
+        SizedBox(
+          width: 320,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: square,
           ),
-        ] else
-          FilledButton.icon(
-            onPressed: () => setState(() => _shown = true),
-            icon: const Icon(Icons.qr_code_2),
-            label: const Text('Show the code'),
-          ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () async {
-            try {
-              await Clipboard.setData(ClipboardData(text: code!.encode()));
-              if (mounted) setState(() => _copied = true);
-            } on Object {
-              widget.onProblem(
-                'The code could not be copied. Scan the square instead.',
-              );
-            }
-          },
-          icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
-          label: Text(_copied ? 'Copied' : 'Copy the code'),
         ),
       ],
     );
@@ -920,6 +1017,142 @@ class _Linked extends ConsumerWidget {
       ),
     ],
   );
+}
+
+/// Watches for the other device while the code is on screen.
+///
+/// Nothing tells this device that its code has been used, and a sync by itself
+/// waits for the app to be opened or come back to. Somebody who has just
+/// scanned the code is looking at this screen and doing neither.
+class _Arrivals extends ConsumerStatefulWidget {
+  const _Arrivals({required this.onArrived, required this.onTimeUp, super.key});
+
+  /// The first of the other device's clothes are here.
+  final VoidCallback onArrived;
+
+  /// Nobody came. The code is a key, and is not left on show for the evening.
+  final VoidCallback onTimeUp;
+
+  @override
+  ConsumerState<_Arrivals> createState() => _ArrivalsState();
+}
+
+class _ArrivalsState extends ConsumerState<_Arrivals> {
+  static const _every = Duration(seconds: 5);
+
+  /// How long to go on with nothing new.
+  static const _patience = Duration(minutes: 10);
+
+  late Timer _next = Timer(_every, _look);
+  Duration _quiet = Duration.zero;
+
+  /// How many garments there were before the code was shown.
+  int? _before;
+  int _arrived = 0;
+
+  /// Photographs the other device has yet to send.
+  bool _photosToCome = false;
+  String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    _next;
+    unawaited(_count());
+  }
+
+  @override
+  void dispose() {
+    _next.cancel();
+    super.dispose();
+  }
+
+  Future<void> _count() async {
+    final now = await ref
+        .read(wardrobeRepositoryProvider)
+        .count(const WardrobeQuery.owned());
+    if (!mounted) return;
+    final before = _before ??= now;
+    if (now - before > _arrived) {
+      if (_arrived == 0) widget.onArrived();
+      setState(() => _arrived = now - before);
+      _quiet = Duration.zero;
+    }
+  }
+
+  Future<void> _look() async {
+    // One already out, sending this device's own photographs perhaps, is left
+    // to finish. What it brought is counted all the same.
+    await ref.read(syncControllerProvider.notifier).run();
+    if (!mounted) return;
+    await _count();
+    if (!mounted) return;
+
+    switch (ref.read(syncControllerProvider)) {
+      case SyncDone(:final photos):
+        if (photos.received > 0) _quiet = Duration.zero;
+        setState(() {
+          _problem = null;
+          _photosToCome = photos.elsewhere + photos.unfinished > 0;
+        });
+      case SyncFailed(:final message, :final isRetryable):
+        setState(() => _problem = message);
+        if (!isRetryable) return;
+      case _:
+        break;
+    }
+
+    _quiet += _every;
+    if (_quiet >= _patience) return widget.onTimeUp();
+    _next = Timer(_every, _look);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final photos =
+        _photosToCome || ref.watch(syncControllerProvider) is SyncRunning;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_problem case final problem?)
+          _Problem(problem)
+        else
+          Semantics(
+            liveRegion: true,
+            child: InsetPanel(
+              child: Row(
+                children: [
+                  Icon(
+                    _arrived == 0 ? Icons.hourglass_empty : Icons.check_circle,
+                    color: context.rinse.textAccent,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _arrived == 0
+                          ? 'Waiting for your other device. Keep this page '
+                                'open.'
+                          : '${_arrived == 1 ? '1 garment has' : '$_arrived garments have'} '
+                                'arrived.'
+                                '${photos ? ' Photos are still coming: keep the '
+                                          'app open on your other device.' : ''}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (_arrived > 0) ...[
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => context.go('/'),
+            child: const Text('See my wardrobe'),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _Heading extends StatelessWidget {

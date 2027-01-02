@@ -17,6 +17,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import '../history/undo.dart';
 import '../laundry/laundry_controller.dart';
+import '../../widgets/wide_layout.dart';
 
 final repairsProvider = Provider<AsyncValue<List<RepairJob>>>(
   (ref) => ref.watch(ownedItemsProvider).whenData(repairsIn),
@@ -88,6 +89,7 @@ class RepairsScreen extends ConsumerWidget {
       appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Repairs'),
+        width: wideWidth,
       ),
       body: ContentSwitch(
         alignment: Alignment.center,
@@ -122,41 +124,52 @@ class RepairsScreen extends ConsumerWidget {
                 }
                 return ReadableList(
                   key: const ValueKey('data'),
-
+                  width: wideWidth,
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  // Dealt, so that opening the steps of one job does not send
+                  // the others to another column.
                   children: [
-                    for (final job in jobs)
-                      Padding(
-                        key: ValueKey('${job.item.id.value}-${job.type.name}'),
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _Job(job: job),
-                      ),
-                    if (unexplained.isNotEmpty)
-                      GroupCard(
-                        title: 'Set aside to be mended',
-                        children: [
-                          for (final item in unexplained)
-                            ListTile(
-                              leading: ItemThumbnail(item: item, size: 48),
-                              title: Text(item.displayName),
-                              onTap: () =>
-                                  context.push('/item/${item.id.value}'),
-                              trailing: TextButton(
-                                onPressed: () => withUndo(
-                                  context,
-                                  ids: [item.id],
-                                  action: () => ref
-                                      .read(laundryControllerProvider)
-                                      .move([item.id], LifecycleState.active),
-                                  message: () =>
-                                      '${item.displayName} is back in your '
-                                      'wardrobe.',
-                                ),
-                                child: const Text('Mended'),
-                              ),
+                    CardColumns.dealt(
+                      gap: 0,
+                      children: [
+                        for (final job in jobs)
+                          Padding(
+                            key: ValueKey(
+                              '${job.item.id.value}-${job.type.name}',
                             ),
-                        ],
-                      ),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _Job(job: job),
+                          ),
+                        if (unexplained.isNotEmpty)
+                          GroupCard(
+                            title: 'Set aside to be mended',
+                            children: [
+                              for (final item in unexplained)
+                                ListTile(
+                                  leading: ItemThumbnail(item: item, size: 48),
+                                  title: Text(item.displayName),
+                                  onTap: () =>
+                                      context.push('/item/${item.id.value}'),
+                                  trailing: TextButton(
+                                    onPressed: () => withUndo(
+                                      context,
+                                      ids: [item.id],
+                                      action: () => ref
+                                          .read(laundryControllerProvider)
+                                          .move([
+                                            item.id,
+                                          ], LifecycleState.active),
+                                      message: () =>
+                                          '${item.displayName} is back in your '
+                                          'wardrobe.',
+                                    ),
+                                    child: const Text('Mended'),
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ],
                 );
               },

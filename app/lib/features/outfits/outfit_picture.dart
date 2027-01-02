@@ -21,6 +21,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../data/images/image_store.dart';
 import '../../data/photos/photo_handover_port.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The picture's size in pixels: 4:5, sharp on a phone.
 const outfitPictureWidth = 1080;
@@ -170,8 +171,8 @@ Future<void> showOutfitPicture(
   BuildContext context, {
   required List<WardrobeItem> items,
   String? title,
-}) => showModalBottomSheet<void>(
-  context: context,
+}) => showSheet<void>(
+  context,
   isScrollControlled: true,
   showDragHandle: true,
   builder: (_) => OutfitPictureSheet(items: items, title: title),

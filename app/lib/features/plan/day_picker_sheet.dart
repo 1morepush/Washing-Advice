@@ -11,10 +11,11 @@ import '../../widgets/rinse_kit.dart';
 import '../calendar/calendar_providers.dart';
 import '../calendar/calendar_words.dart';
 import 'week_plan_providers.dart';
+import '../../widgets/wide_layout.dart';
 
 Future<void> showDayPicker(BuildContext context, CalendarDate date) =>
-    showModalBottomSheet<void>(
-      context: context,
+    showSheet<void>(
+      context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,

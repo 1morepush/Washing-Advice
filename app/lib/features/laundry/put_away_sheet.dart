@@ -13,10 +13,11 @@ import '../../widgets/item_thumbnail.dart';
 import '../../widgets/rinse_kit.dart';
 import '../history/undo.dart';
 import 'laundry_controller.dart';
+import '../../widgets/wide_layout.dart';
 
 Future<void> showPutAway(BuildContext context, List<WardrobeItem> items) async {
-  final ids = await showModalBottomSheet<List<ItemId>>(
-    context: context,
+  final ids = await showSheet<List<ItemId>>(
+    context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) =>

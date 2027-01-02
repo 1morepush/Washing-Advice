@@ -102,6 +102,23 @@ const _months = [
 /// the bottom out of habit would be silently buried.
 final patchNotes = <Release>[
   Release(
+    version: '0.52.0',
+    name: 'Full Load',
+    date: DateTime.utc(2027, 1, 2),
+    headline: 'Fill a new computer from your phone with one scan',
+    changes: [
+      'New: a computer with no clothes yet can show a code for your phone. '
+          'Scan it with the phone that has your wardrobe, and your clothes and '
+          'photos arrive on the computer while you watch. Both need the same '
+          'server.',
+      'Opening a garment now shows it large. Its picture used to stay about '
+          'the size it was in the list.',
+      'On a computer, pages use the width of the window, in columns where '
+          'that helps. Buttons sit beside what they act on, and the wording '
+          'says computer where it used to say phone.',
+    ],
+  ),
+  Release(
     version: '0.51.0',
     name: 'Spot Check',
     date: DateTime.utc(2027, 1, 2),

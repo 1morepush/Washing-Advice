@@ -25,6 +25,7 @@ import '../calendar/calendar_words.dart';
 import '../history/wear_log.dart';
 import 'worn_today_controller.dart';
 import '../wardrobe/wardrobe_screen.dart' show groupDuplicatesProvider;
+import '../../widgets/wide_layout.dart';
 
 class WornTodayScreen extends ConsumerStatefulWidget {
   const WornTodayScreen({this.day, super.key});
@@ -59,7 +60,10 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
 
     if (state.done case final WearOutcome done) {
       return Scaffold(
-        appBar: AppBar(title: Text(wornTitle(state.day, today))),
+        appBar: ReadableAppBar(
+          title: Text(wornTitle(state.day, today)),
+          width: wideWidth,
+        ),
         body: Reveal(
           child: WornDone(
             outcome: done,
@@ -75,130 +79,133 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
     final tiles = _tiles(state, grouping: ref.watch(groupDuplicatesProvider));
 
     return Scaffold(
-      appBar: AppBar(title: Text(wornTitle(state.day, today))),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _DayRow(
-            day: state.day,
-            today: today,
-            onChanged: controller.setDay,
-            onPhoto: () => context.push(
-              isToday
-                  ? '/laundry/worn/photo'
-                  : '/laundry/worn/photo?day=${dateSlug(state.day)}',
+      appBar: ReadableAppBar(
+        title: Text(wornTitle(state.day, today)),
+        width: wideWidth,
+      ),
+      body: ReadableBody(
+        width: wideWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DayRow(
+              day: state.day,
+              today: today,
+              onChanged: controller.setDay,
+              onPhoto: () => context.push(
+                isToday
+                    ? '/laundry/worn/photo'
+                    : '/laundry/worn/photo?day=${dateSlug(state.day)}',
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                state.candidates.isEmpty && state.already.isEmpty
-                    ? 'Nothing in the wardrobe to pick from.'
-                    : state.already.isEmpty
-                    ? 'Tap what you had on. What you usually wear together '
-                          'comes to the top.'
-                    : 'Already down for ${isToday ? 'today' : 'this day'}: '
-                          '${_names(state.already)}. Tap anything else you '
-                          'had on.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  state.candidates.isEmpty && state.already.isEmpty
+                      ? 'Nothing in the wardrobe to pick from.'
+                      : state.already.isEmpty
+                      ? 'Tap what you had on. What you usually wear together '
+                            'comes to the top.'
+                      : 'Already down for ${isToday ? 'today' : 'this day'}: '
+                            '${_names(state.already)}. Tap anything else you '
+                            'had on.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                const pad = 16.0;
-                const gap = 12.0;
-                const maxExtent = 130.0;
-                final inner = math.max(0.0, constraints.maxWidth - 2 * pad);
-                final columns = math.max(1, (inner / (maxExtent + gap)).ceil());
-                final tile = (inner - gap * (columns - 1)) / columns;
-                final scaler = MediaQuery.textScalerOf(context);
-                // Square tile + one line of name + one optional reason line,
-                // measured at the active text scale so 200% text never clips.
-                final caption =
-                    6 + scaler.scale(13) * 1.45 + scaler.scale(12) * 1.45 + 2;
-                return GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(pad, 0, pad, 16),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: gap,
-                    mainAxisExtent: tile + caption,
-                  ),
-                  itemCount: tiles.length,
-                  itemBuilder: (context, index) {
-                    final (candidate, copies) = tiles[index];
-                    return _Candidate(
-                      candidate: candidate,
-                      copies: copies,
-                      chosen: state.selected.contains(candidate.item.id),
-                      onTap: () => controller.toggle(candidate.item.id),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          // Opaque footer with a top hairline so garment tiles don't bleed
-          // behind the rounded pill button corners as the grid scrolls.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              border: Border(
-                top: BorderSide(color: theme.colorScheme.outlineVariant),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const pad = 16.0;
+                  const gap = 12.0;
+                  // Thumb-sized on a phone; in a wide window there is room to see
+                  // which of two navy jumpers it is.
+                  final maxExtent = isWide(context) ? 172.0 : 130.0;
+                  final inner = math.max(0.0, constraints.maxWidth - 2 * pad);
+                  final columns = math.max(
+                    1,
+                    (inner / (maxExtent + gap)).ceil(),
+                  );
+                  final tile = (inner - gap * (columns - 1)) / columns;
+                  final scaler = MediaQuery.textScalerOf(context);
+                  // Square tile + one line of name + one optional reason line,
+                  // measured at the active text scale so 200% text never clips.
+                  final caption =
+                      6 + scaler.scale(13) * 1.45 + scaler.scale(12) * 1.45 + 2;
+                  return GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(pad, 0, pad, 16),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisSpacing: 14,
+                      crossAxisSpacing: gap,
+                      mainAxisExtent: tile + caption,
+                    ),
+                    itemCount: tiles.length,
+                    itemBuilder: (context, index) {
+                      final (candidate, copies) = tiles[index];
+                      return _Candidate(
+                        candidate: candidate,
+                        copies: copies,
+                        chosen: state.selected.contains(candidate.item.id),
+                        onTap: () => controller.toggle(candidate.item.id),
+                      );
+                    },
+                  );
+                },
               ),
             ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            // Opaque footer with a top hairline so garment tiles don't bleed
+            // behind the rounded pill button corners as the grid scrolls.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                border: Border(
+                  top: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: _Footer(
                   // Only once something is picked. Before that it is a
                   // question about nothing, standing between somebody tired and
                   // their clothes.
-                  if (chosen > 0) ...[
-                    _Places(state: state, onChange: controller.changePlace),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: OccasionPicker(
-                        selected: state.occasion,
-                        onChanged: controller.setOccasion,
-                      ),
-                    ),
-                  ],
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: chosen == 0 || state.saving
-                            ? null
-                            : controller.commit,
-                        icon: const Icon(Icons.checkroom_outlined),
-                        // Says how many go in the basket, because that half is
-                        // no longer all of them.
-                        label: Text(
-                          chosen == 0
-                              ? 'Pick what you wore'
-                              : logLabel(
-                                  chosen,
-                                  state.picked.where(state.goesToBasket).length,
-                                ),
+                  questions: [
+                    if (chosen > 0) ...[
+                      _Places(state: state, onChange: controller.changePlace),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: OccasionPicker(
+                          selected: state.occasion,
+                          onChanged: controller.setOccasion,
                         ),
                       ),
+                    ],
+                  ],
+                  button: FilledButton.icon(
+                    onPressed: chosen == 0 || state.saving
+                        ? null
+                        : controller.commit,
+                    icon: const Icon(Icons.checkroom_outlined),
+                    // Says how many go in the basket, because that half is
+                    // no longer all of them.
+                    label: Text(
+                      chosen == 0
+                          ? 'Pick what you wore'
+                          : logLabel(
+                              chosen,
+                              state.picked.where(state.goesToBasket).length,
+                            ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -206,6 +213,46 @@ class _WornTodayScreenState extends ConsumerState<WornTodayScreen> {
   static String _names(List<WardrobeItem> items) => items.length > 3
       ? '${items.length} garments'
       : [for (final item in items) item.displayName].join(', ');
+}
+
+/// What to ask about the garments picked, and the button that logs them: under
+/// each other on a phone, and the button at the end of the questions where there
+/// is width for both.
+class _Footer extends StatelessWidget {
+  const _Footer({required this.questions, required this.button});
+
+  final List<Widget> questions;
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) {
+    final asked = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: questions,
+    );
+    const padding = EdgeInsets.fromLTRB(16, 10, 16, 12);
+    if (isWide(context)) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: asked),
+          Flexible(
+            flex: 0,
+            child: Padding(padding: padding, child: button),
+          ),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        asked,
+        Padding(padding: padding, child: button),
+      ],
+    );
+  }
 }
 
 /// "Log 3, 1 to the basket".

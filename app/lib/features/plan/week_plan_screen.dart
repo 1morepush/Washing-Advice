@@ -22,6 +22,7 @@ import '../outfits/outfit_controller.dart';
 import '../weather/weather_providers.dart';
 import 'day_picker_sheet.dart';
 import 'week_plan_providers.dart';
+import '../../widgets/wide_layout.dart';
 
 /// "Today", "Tomorrow", then the day of the week.
 String planDayName(CalendarDate date, CalendarDate today) => date == today
@@ -61,6 +62,7 @@ class WeekPlanScreen extends ConsumerWidget {
       appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Plan the week'),
+        width: wideWidth,
       ),
       body: ContentSwitch(
         alignment: Alignment.center,
@@ -90,18 +92,26 @@ class WeekPlanScreen extends ConsumerWidget {
             final byId = {for (final item in items) item.id: item};
             return ReadableList(
               key: const ValueKey('data'),
-
+              width: wideWidth,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                for (var i = 0; i < planDays; i++)
-                  Padding(
-                    key: ValueKey(today.plusDays(i)),
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _Day(date: today.plusDays(i), byId: byId),
-                  ),
+                // Dealt, so that the days read across in order whatever is
+                // planned for each.
+                CardColumns.dealt(
+                  gap: 0,
+                  minColumnWidth: 360,
+                  children: [
+                    for (var i = 0; i < planDays; i++)
+                      Padding(
+                        key: ValueKey(today.plusDays(i)),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _Day(date: today.plusDays(i), byId: byId),
+                      ),
+                  ],
+                ),
                 Text(
                   'Your plan stays on this device and is in its backup.',
-                  textAlign: TextAlign.center,
+                  textAlign: isWide(context) ? null : TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),

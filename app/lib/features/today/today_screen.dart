@@ -32,6 +32,7 @@ import '../outfits/outfit_pieces.dart';
 import '../outfits/weather_strip.dart';
 import '../plan/week_plan_providers.dart';
 import '../plan/week_plan_screen.dart' show warningText;
+import '../../widgets/wide_layout.dart';
 
 const _gap = SizedBox(height: 12);
 
@@ -44,7 +45,7 @@ class TodayScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: ReadableAppBar(title: const Text('Today')),
+      appBar: ReadableAppBar(title: const Text('Today'), width: wideWidth),
       body: ContentSwitch(
         alignment: Alignment.center,
         child: ref
@@ -74,6 +75,7 @@ class TodayScreen extends ConsumerWidget {
                     )
                   : ReadableList(
                       key: const ValueKey('data'),
+                      width: wideWidth,
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                       children: [
                         Text(
@@ -86,10 +88,19 @@ class TodayScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         const WeatherStrip(),
                         const SizedBox(height: 8),
-                        _Dress(items: items),
-                        _gap,
-                        const _Washing(),
-                        const _Tomorrow(),
+                        CardColumns(
+                          // Each card brings the space under it, because the
+                          // laundry ones are often not there at all.
+                          gap: 0,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _Dress(items: items),
+                            ),
+                            const _Washing(),
+                            const _Tomorrow(),
+                          ],
+                        ),
                       ],
                     ),
             ),

@@ -15,6 +15,7 @@ import 'pile_controller.dart';
 import 'widgets/load_card.dart';
 import '../../widgets/rinse_kit.dart';
 import '../history/undo.dart';
+import '../../widgets/wide_layout.dart';
 
 class PileScreen extends ConsumerWidget {
   const PileScreen({super.key});
@@ -27,7 +28,8 @@ class PileScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          width: wideWidth,
           leading: backLeading(context, '/laundry', onLeave: controller.reset),
           title: const AppBarTitle('Sort the laundry'),
         ),
@@ -99,7 +101,8 @@ class _Plan extends ConsumerWidget {
     final theme = Theme.of(context);
     final plan = state.plan;
 
-    return ListView(
+    return ReadableList(
+      width: wideWidth,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         Text(switch (plan.loadCount) {
@@ -123,50 +126,58 @@ class _Plan extends ConsumerWidget {
           if (detection.needsConfirmation &&
               detection.lookalikes.isNotEmpty) ...[
             const SizedBox(height: 12),
-            _Confirm(detection: detection, controller: controller),
+            CappedWidth(
+              child: _Confirm(detection: detection, controller: controller),
+            ),
           ],
 
         if (state.obscuredCount > 0) ...[
           const SizedBox(height: 12),
-          _Notice(
-            icon: Icons.layers_outlined,
-            // Said plainly. Planning for what was visible and staying quiet
-            // about the rest sends someone to the machine with a load that is
-            // missing items they meant to wash.
-            text: state.obscuredCount == 1
-                ? 'One more garment was visible but too buried to identify. '
-                      'Reshuffle the pile and scan again to include it.'
-                : '${state.obscuredCount} more garments were visible but too '
-                      'buried to identify. Reshuffle the pile and scan again '
-                      'to include them.',
+          CappedWidth(
+            child: _Notice(
+              icon: Icons.layers_outlined,
+              // Said plainly. Planning for what was visible and staying quiet
+              // about the rest sends someone to the machine with a load that is
+              // missing items they meant to wash.
+              text: state.obscuredCount == 1
+                  ? 'One more garment was visible but too buried to identify. '
+                        'Reshuffle the pile and scan again to include it.'
+                  : '${state.obscuredCount} more garments were visible but too '
+                        'buried to identify. Reshuffle the pile and scan again '
+                        'to include them.',
+            ),
           ),
         ],
 
         if (ref.watch(washerProvider) == null) ...[
           const SizedBox(height: 12),
-          _Notice(
-            icon: Icons.settings_outlined,
-            text:
-                'No machine is set, so these say what each load needs rather '
-                'than which program to select.',
-            onTap: () => context.push('/settings'),
+          CappedWidth(
+            child: _Notice(
+              icon: Icons.settings_outlined,
+              text:
+                  'No machine is set, so these say what each load needs rather '
+                  'than which program to select.',
+              onTap: () => context.push('/settings'),
+            ),
           ),
         ],
 
         if (plan.loads.isEmpty && plan.actionable.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _NothingSortable(count: plan.actionable.length),
+          CappedWidth(child: _NothingSortable(count: plan.actionable.length)),
         ],
 
         const SizedBox(height: 20),
-        for (final load in plan.loads) ...[
-          LoadCard(load: load),
+        if (plan.loads.isNotEmpty) ...[
+          CardColumns(
+            children: [for (final load in plan.loads) LoadCard(load: load)],
+          ),
           const SizedBox(height: 12),
         ],
 
         if (plan.unassigned.isNotEmpty) ...[
           const SizedBox(height: 12),
-          _Unassigned(items: plan.unassigned),
+          CappedWidth(child: _Unassigned(items: plan.unassigned)),
         ],
 
         const SizedBox(height: 24),
@@ -182,9 +193,13 @@ class _Plan extends ConsumerWidget {
         if (_recognized(state).isNotEmpty) _AddToWash(ids: _recognized(state)),
 
         const SizedBox(height: 12),
-        FilledButton.tonal(
-          onPressed: controller.reset,
-          child: const Text('Scan another pile'),
+        ButtonGroup(
+          children: [
+            FilledButton.tonal(
+              onPressed: controller.reset,
+              child: const Text('Scan another pile'),
+            ),
+          ],
         ),
       ],
     );

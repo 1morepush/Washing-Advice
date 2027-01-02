@@ -214,7 +214,12 @@ class AutoSync with WidgetsBindingObserver {
     if (photos.moved > 0) _looks = 0;
     if (photos.elsewhere + photos.unfinished == 0 || !_wanted) return;
     if (_looks >= lookAgainDelays.length) return;
-    _look = Timer(lookAgainDelays[_looks++], () => unawaited(_run()));
+    // Counted when it fires: a run somebody else started puts this off, and is
+    // not one of the few.
+    _look = Timer(lookAgainDelays[_looks], () {
+      _looks++;
+      unawaited(_run());
+    });
   }
 
   /// Everything here that the server may not have: each garment and event the

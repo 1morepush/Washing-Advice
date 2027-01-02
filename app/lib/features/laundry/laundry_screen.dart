@@ -33,6 +33,7 @@ import 'put_away_sheet.dart';
 import 'wash_timer_card.dart';
 import 'wash_timers.dart';
 import '../history/undo.dart';
+import '../../widgets/wide_layout.dart';
 
 /// One tab, and the stage it shows.
 enum _Pile {
@@ -133,12 +134,14 @@ class _LaundryScreenState extends ConsumerState<LaundryScreen>
   Widget build(BuildContext context) => Scaffold(
     appBar: ReadableAppBar(
       title: const Text('Laundry'),
+      width: wideWidth,
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(64),
         // Three pills, each in its stage's colour, the open one filled. They
         // drive the same [TabController] the swipeable pages listen to, so a
         // swipe and a tap stay in step.
         child: ReadableBody(
+          width: wideWidth,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: AnimatedBuilder(
@@ -164,19 +167,29 @@ class _LaundryScreenState extends ConsumerState<LaundryScreen>
                 // width without losing letters, and a lost letter on "Washing"
                 // is the one thing the pill is for. They scroll instead, each at
                 // its full size.
-                if (large) {
-                  return FadedEdges(
-                    controller: _pillScroll,
-                    child: SingleChildScrollView(
+                //
+                // In a wide window they are their own size for the other
+                // reason: a third of it each is a banner and not a button.
+                if (large || isWide(context)) {
+                  return Align(
+                    alignment: large && !isWide(context)
+                        ? Alignment.center
+                        : AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: FadedEdges(
                       controller: _pillScroll,
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final (index, pile) in _Pile.values.indexed) ...[
-                            if (index > 0) const SizedBox(width: 8),
-                            pill(index, pile, intrinsic: true),
+                      child: SingleChildScrollView(
+                        controller: _pillScroll,
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final (index, pile)
+                                in _Pile.values.indexed) ...[
+                              if (index > 0) const SizedBox(width: 8),
+                              pill(index, pile, intrinsic: true),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   );
@@ -237,30 +250,137 @@ class _PileView extends ConsumerWidget {
             ? _Empty(key: ValueKey('empty-${pile.name}'), pile: pile)
             : ReadableList(
                 key: ValueKey('data-${pile.name}'),
+                width: wideWidth,
                 padding: const EdgeInsets.only(bottom: 32),
                 children: [
-                  // Above the plan, and above the empty state. This is the one
-                  // thing somebody opens the app to do on the way past the
-                  // basket, and it is worth nothing if it is below a list.
-                  if (pile == _Pile.basket) ...const [
-                    SizedBox(height: 4),
-                    _WaysIn(),
-                    SizedBox(height: 12),
-                    // Nothing at all unless the weather is on and has a week.
-                    DryingDaysCard(),
-                  ],
-                  if (data.isEmpty)
-                    _Empty(pile: pile)
-                  else ...[
-                    if (pile == _Pile.basket) const _Plan(),
-                    if (pile == _Pile.washing) const WashTimerCard(),
-                    if (pile == _Pile.drying) DryByCard(items: data),
-                    _Items(items: data, pile: pile),
-                  ],
+                  if (pile == _Pile.basket)
+                    _Basket(items: data)
+                  else
+                    CardColumns(
+                      gap: 0,
+                      columnGap: _columnGap,
+                      maxColumns: 2,
+                      children: [
+                        if (pile == _Pile.washing) const WashTimerCard(),
+                        if (pile == _Pile.drying) DryByCard(items: data),
+                        _Items(items: data, pile: pile),
+                      ],
+                    ),
                 ],
               ),
       ),
     );
+  }
+}
+
+/// What is between two columns of this screen, less the margin of 16 that each
+/// of its cards already has on either side.
+const _columnGap = -16.0;
+
+/// The space above and below a card of the basket. On a phone it is all above,
+/// as the loads have always had it; side by side, every card has to start level
+/// with the top of its column.
+EdgeInsets _cardMargin(BuildContext context) => isWide(context)
+    ? const EdgeInsets.fromLTRB(16, 0, 16, 16)
+    : const EdgeInsets.fromLTRB(16, 12, 16, 0);
+
+/// The basket: how it fills, the loads to run, and what is in it.
+class _Basket extends ConsumerWidget {
+  const _Basket({required this.items});
+
+  final List<WardrobeItem> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final content = CardColumns(
+      gap: 0,
+      columnGap: _columnGap,
+      children: [
+        // Above the plan, and above the empty state. This is the one
+        // thing somebody opens the app to do on the way past the
+        // basket, and it is worth nothing if it is below a list.
+        Padding(
+          padding: isWide(context)
+              ? const EdgeInsets.only(bottom: 16)
+              : const EdgeInsets.only(top: 4, bottom: 12),
+          child: const _WaysIn(),
+        ),
+        // Nothing at all unless the weather is on and has a week.
+        const DryingDaysCard(),
+        if (items.isNotEmpty) ...[
+          ..._plan(context, ref),
+          _Items(items: items, pile: _Pile.basket),
+        ],
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (MediaQuery.disableAnimationsOf(context))
+          content
+        else
+          AnimatedSize(
+            duration: arrival,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: content,
+          ),
+        if (items.isEmpty) const _Empty(pile: _Pile.basket),
+      ],
+    );
+  }
+
+  /// The loads to run, for what is in the basket.
+  List<Widget> _plan(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final plan = ref.watch(laundryPlanProvider).valueOrNull;
+    if (plan == null) return const [];
+    final margin = _cardMargin(context);
+
+    return [
+      for (final load in plan.loads)
+        Padding(
+          // Keyed by what is in the load, so its card — and the "Ran it on
+          // …" box inside — travels with it when an earlier load starts and
+          // leaves the list. Not by position, and not by id: load ids are
+          // positional too (`load.1`, `load.2`), so either way the second
+          // load inherited the first one's box.
+          key: ValueKey(
+            [for (final item in load.items) item.id.value].join('|'),
+          ),
+          padding: margin,
+          child: LoadCard(
+            load: load,
+            action: _StartLoad(load: load),
+          ),
+        ),
+
+      // Never silently dropped. A garment the sorter could not place is one
+      // the user is about to wash anyway, and "I put everything in and the
+      // app only planned six of them" is how trust in the plan goes.
+      if (plan.unassigned.isNotEmpty)
+        Padding(
+          padding: EdgeInsets.only(top: margin.top, bottom: margin.bottom),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionLabel('Not in a load'),
+              for (final left in plan.unassigned)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Text(
+                    '${left.item.displayName} — ${left.reason}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: left.needsUserAction
+                          ? theme.colorScheme.tertiary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+    ];
   }
 }
 
@@ -495,73 +615,6 @@ class _StartLoadState extends ConsumerState<_StartLoad> {
   }
 }
 
-/// The loads to run, for what is in the basket.
-class _Plan extends ConsumerWidget {
-  const _Plan();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final plan = ref.watch(laundryPlanProvider).valueOrNull;
-    if (plan == null) return const SizedBox.shrink();
-
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final load in plan.loads)
-          Padding(
-            // Keyed by what is in the load, so its card — and the "Ran it on
-            // …" box inside — travels with it when an earlier load starts and
-            // leaves the list. Not by position, and not by id: load ids are
-            // positional too (`load.1`, `load.2`), so either way the second
-            // load inherited the first one's box.
-            key: ValueKey(
-              [for (final item in load.items) item.id.value].join('|'),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: LoadCard(
-              load: load,
-              action: _StartLoad(load: load),
-            ),
-          ),
-
-        // Never silently dropped. A garment the sorter could not place is one
-        // the user is about to wash anyway, and "I put everything in and the
-        // app only planned six of them" is how trust in the plan goes.
-        if (plan.unassigned.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionLabel('Not in a load'),
-                for (final left in plan.unassigned)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                    child: Text(
-                      '${left.item.displayName} — ${left.reason}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: left.needsUserAction
-                            ? theme.colorScheme.tertiary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    );
-    if (MediaQuery.disableAnimationsOf(context)) return content;
-    return AnimatedSize(
-      duration: arrival,
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: content,
-    );
-  }
-}
-
 /// The garments in this pile, and where they can go next.
 class _Items extends ConsumerWidget {
   const _Items({required this.items, required this.pile});
@@ -658,7 +711,9 @@ class _Items extends ConsumerWidget {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: next == null
+              ? _cardMargin(context)
+              : const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: GroupCard(
             title: '${items.length} ${items.length == 1 ? 'item' : 'items'}',
             children: [

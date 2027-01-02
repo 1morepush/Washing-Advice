@@ -25,6 +25,7 @@ import '../outfits/saved_outfits.dart' show askForOutfitName;
 import 'calendar_providers.dart';
 import 'calendar_words.dart';
 import '../history/wear_log.dart';
+import '../../widgets/wide_layout.dart';
 
 class CalendarDayScreen extends ConsumerWidget {
   const CalendarDayScreen({required this.slug, super.key});
@@ -44,6 +45,7 @@ class CalendarDayScreen extends ConsumerWidget {
         title: AppBarTitle(
           date == null ? 'Calendar' : dayTitle(date, relativeTo: today),
         ),
+        width: wideWidth,
       ),
       body: date == null
           ? const EmptyView(
@@ -129,6 +131,7 @@ class _Day extends ConsumerWidget {
     ];
 
     return ReadableList(
+      width: wideWidth,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         Text(
@@ -142,25 +145,28 @@ class _Day extends ConsumerWidget {
         const SizedBox(height: 12),
         _Pieces(pieces: day.pieces),
         const SizedBox(height: 20),
-        // Not on today itself: those pieces are already logged, and the same
-        // button there would log them a second time.
-        if (!isToday && wearable.isNotEmpty)
-          FilledButton.icon(
-            onPressed: () => _wearAgain(context, ref, wearable),
-            icon: const Icon(Icons.checkroom_outlined),
-            label: const Text('Wore this again today'),
-          ),
-        if (present.length >= 2) ...[
-          const SizedBox(height: 12),
-          FilledButton.tonalIcon(
-            onPressed: () =>
-                _save(context, ref, [for (final piece in present) piece.item!]),
-            icon: const Icon(Icons.bookmark_border),
-            label: const Text('Save as an outfit'),
-          ),
-        ],
-        const SizedBox(height: 12),
-        _AddToDay(date: day.date, label: 'Add something else you wore'),
+        ButtonGroup(
+          gap: 12,
+          children: [
+            // Not on today itself: those pieces are already logged, and the
+            // same button there would log them a second time.
+            if (!isToday && wearable.isNotEmpty)
+              FilledButton.icon(
+                onPressed: () => _wearAgain(context, ref, wearable),
+                icon: const Icon(Icons.checkroom_outlined),
+                label: const Text('Wore this again today'),
+              ),
+            if (present.length >= 2)
+              FilledButton.tonalIcon(
+                onPressed: () => _save(context, ref, [
+                  for (final piece in present) piece.item!,
+                ]),
+                icon: const Icon(Icons.bookmark_border),
+                label: const Text('Save as an outfit'),
+              ),
+            _AddToDay(date: day.date, label: 'Add something else you wore'),
+          ],
+        ),
       ],
     );
   }
@@ -211,7 +217,7 @@ class _Day extends ConsumerWidget {
   }
 }
 
-/// The pieces two to a row, sized from the width so that a large text size
+/// The pieces two to a row, or four where there is room, sized from the width so that a large text size
 /// makes the cards taller and not wider than the screen.
 class _Pieces extends StatelessWidget {
   const _Pieces({required this.pieces});
@@ -223,7 +229,8 @@ class _Pieces extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = (constraints.maxWidth - _gap) / 2;
+      final across = isWide(context) ? 4 : 2;
+      final width = (constraints.maxWidth - _gap * (across - 1)) / across;
       return Wrap(
         spacing: _gap,
         runSpacing: 16,

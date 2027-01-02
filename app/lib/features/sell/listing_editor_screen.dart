@@ -30,6 +30,7 @@ import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../widgets/device_word.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/notice.dart';
 import '../../widgets/state_view.dart';
@@ -43,6 +44,8 @@ import 'editor/price_section.dart';
 import 'editor/shipping_section.dart';
 import 'editor/status_section.dart';
 import 'listing_controller.dart';
+import '../../widgets/rinse_kit.dart';
+import '../../widgets/wide_layout.dart';
 
 class ListingEditorScreen extends ConsumerStatefulWidget {
   const ListingEditorScreen({required this.id, super.key});
@@ -126,7 +129,8 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen>
     return LeaveScope(
       onLeave: _flush,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          width: wideWidth,
           leading: backLeading(context, '/sell', onLeave: _flush),
           title: const Text('Listing'),
         ),
@@ -137,7 +141,7 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen>
             error: error,
             detail:
                 'Something went wrong reading your listings. They are still '
-                'on this phone — try again.',
+                'on this $deviceWord — try again.',
           ),
           data: (listing) {
             if (listing == null) {
@@ -164,6 +168,13 @@ class _Editor extends StatelessWidget {
   final ListingEditSession session;
   final VoidCallback onDelete;
 
+  /// What the buyer sees, then what it is, then what it costs and where it has
+  /// got to. Said and not worked out from the heights, which change with every
+  /// word typed.
+  static int _columnOf(int index, int columns) => columns > 2
+      ? const [0, 0, 1, 2, 2, 2, 2][index]
+      : const [0, 0, 1, 0, 0, 1, 1][index];
+
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -173,67 +184,77 @@ class _Editor extends StatelessWidget {
       // widgets here, not thousands.
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(bottom: 32),
-      child: ListenableBuilder(
-        listenable: session,
-        builder: (context, _) {
-          final listing = session.listing;
+      child: ReadableBody(
+        width: wideWidth,
+        child: ListenableBuilder(
+          listenable: session,
+          builder: (context, _) {
+            final listing = session.listing;
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Always a child, shrunk to nothing when all is well, so that
-              // the sections below keep their place in the tree — and their
-              // text — when it comes and goes.
-              _SaveFailed(failed: session.saveFailed),
-              PhotosSection(
-                key: const ValueKey('photos'),
-                listing: listing,
-                session: session,
-              ),
-              DescriptionSection(
-                key: const ValueKey('description'),
-                listing: listing,
-              ),
-              InfoSection(
-                key: const ValueKey('info'),
-                listing: listing,
-                session: session,
-              ),
-              PriceSection(
-                key: const ValueKey('price-section'),
-                listing: listing,
-                session: session,
-              ),
-              ShippingSection(
-                key: const ValueKey('shipping'),
-                listing: listing,
-                session: session,
-              ),
-              StatusSection(
-                key: const ValueKey('status'),
-                listing: listing,
-                session: session,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    key: const ValueKey('delete'),
-                    onPressed: onDelete,
-                    style: inlineTextButton.copyWith(
-                      foregroundColor: WidgetStatePropertyAll(
-                        Theme.of(context).colorScheme.error,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Always a child, shrunk to nothing when all is well, so that
+                // the sections below keep their place in the tree — and their
+                // text — when it comes and goes.
+                _SaveFailed(failed: session.saveFailed),
+                CardColumns(
+                  gap: 0,
+                  columnGap: -16,
+                  columnOf: _columnOf,
+                  children: [
+                    PhotosSection(
+                      key: const ValueKey('photos'),
+                      listing: listing,
+                      session: session,
+                    ),
+                    DescriptionSection(
+                      key: const ValueKey('description'),
+                      listing: listing,
+                    ),
+                    InfoSection(
+                      key: const ValueKey('info'),
+                      listing: listing,
+                      session: session,
+                    ),
+                    PriceSection(
+                      key: const ValueKey('price-section'),
+                      listing: listing,
+                      session: session,
+                    ),
+                    ShippingSection(
+                      key: const ValueKey('shipping'),
+                      listing: listing,
+                      session: session,
+                    ),
+                    StatusSection(
+                      key: const ValueKey('status'),
+                      listing: listing,
+                      session: session,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          key: const ValueKey('delete'),
+                          onPressed: onDelete,
+                          style: inlineTextButton.copyWith(
+                            foregroundColor: WidgetStatePropertyAll(
+                              Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Delete listing'),
+                        ),
                       ),
                     ),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete listing'),
-                  ),
+                  ],
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     ),
   );

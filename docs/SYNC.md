@@ -92,6 +92,14 @@ Start from either device. With a phone and a computer, start on the computer, so
 that the phone can scan its screen. An empty wardrobe is fine: both devices end
 up with everything.
 
+**To fill a new computer from your phone:** open the app on the computer, press
+**Bring my clothes from my phone** and then **Show a code for my phone**. On the
+phone go to **Settings → Sync → Link a device**, press **Scan the code**, and
+agree. Keep both open: the computer says when your clothes have arrived, and
+their photos follow. The phone keeps everything.
+
+For any other two devices:
+
 1. On the first device, open **Settings → Advanced** and enter the server address.
 2. Go to **Settings → Sync → Link a device** and press **Turn on sync**.
 3. Press **Show the code** for a square to scan, or **Copy the code** to send it

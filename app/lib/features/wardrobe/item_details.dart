@@ -3,6 +3,9 @@
 /// Split from the screen, which keeps the app bar, the menu and deleting.
 library;
 
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,8 +29,129 @@ import 'redo_cutouts_controller.dart';
 import 'own_care_sheet.dart';
 import '../history/undo.dart';
 
-class ItemDetails extends StatelessWidget {
+/// Whether the garment page has room for its picture beside the details: a
+/// desktop window, or a tablet on its side. Under it they are stacked.
+bool itemPageIsWide(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= 840;
+
+/// The most the wide page spreads, shared with the bar above it.
+const double itemPageWidth = 1500;
+
+class ItemDetails extends StatefulWidget {
   const ItemDetails({required this.item, super.key});
+
+  final WardrobeItem item;
+
+  @override
+  State<ItemDetails> createState() => _ItemDetailsState();
+}
+
+class _ItemDetailsState extends State<ItemDetails> {
+  /// The details' scrolling in the wide page, so the picture can pass the
+  /// mouse wheel on to it.
+  final ScrollController _details = ScrollController();
+
+  @override
+  void dispose() {
+    _details.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      itemPageIsWide(context) ? _wide(context) : _stacked(context);
+
+  /// The garment across the top, as wide as the screen and up to about half of
+  /// its height: large, with the name and what to do about it still in view.
+  Widget _stacked(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        // Full-bleed so it joins the AppBar seamlessly; the details below stay
+        // at a comfortable reading width on tablets.
+        ColoredBox(
+          color: context.rinse.garmentTile,
+          child: SizedBox(
+            height: math.max(
+              216,
+              math.min(window.width * 0.9, window.height * 0.46),
+            ),
+            child: _Hero(item: widget.item),
+          ),
+        ),
+        ReadableBody(child: _Facts(item: widget.item)),
+      ],
+    );
+  }
+
+  /// The garment in a column of its own that stays put while the details
+  /// scroll beside it.
+  Widget _wide(BuildContext context) => SafeArea(
+    top: false,
+    bottom: false,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: itemPageWidth),
+        child: LayoutBuilder(
+          builder: (context, page) {
+            // A little over half to the picture, and no more to the details
+            // than is comfortable to read.
+            final details = math.min(page.maxWidth * 0.46, 660.0);
+            final picture = page.maxWidth - details - 16;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 0, 16),
+                  child: Listener(
+                    onPointerSignal: _scrollDetails,
+                    child: ClipRRect(
+                      borderRadius: context.rinse.tileBorderRadius,
+                      child: ColoredBox(
+                        color: context.rinse.garmentTile,
+                        child: SizedBox(
+                          width: picture,
+                          // No taller than a garment that wide needs.
+                          height: math.min(
+                            math.max(0, page.maxHeight - 16),
+                            picture * 1.2,
+                          ),
+                          child: _Hero(item: widget.item),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    controller: _details,
+                    padding: const EdgeInsets.only(bottom: 32),
+                    children: [_Facts(item: widget.item)],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
+
+  /// The picture is half the window, and a wheel that did nothing over it
+  /// would feel broken.
+  void _scrollDetails(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_details.hasClients) return;
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => _details.position.pointerScroll(event.scrollDelta.dy),
+    );
+  }
+}
+
+/// Everything about the garment but its picture, from its name down.
+class _Facts extends StatelessWidget {
+  const _Facts({required this.item});
 
   final WardrobeItem item;
 
@@ -40,196 +164,171 @@ class ItemDetails extends StatelessWidget {
         if (kind.group == group) kind,
     ];
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The garment on its well, photographed or drawn. Full-bleed across the
-        // top so it joins the AppBar seamlessly; the details below stay at a
-        // comfortable reading width on tablets and desktops.
-        _Hero(item: item),
-        ReadableBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _NameHeading(item: item),
-              _Actions(item: item),
-              if (CutoutController.isAvailableFor(item))
-                _CutoutPrompt(
-                  id: item.id,
-                  hasCutout: item.photos.displayPhoto?.hasCutout ?? false,
-                  handEdited: isHandEditedCutout(
-                    item.photos.displayPhoto?.cutoutUri,
-                  ),
-                  canCutAgain:
-                      RedoCutoutsController.skipReason(item) != RedoSkip.worn,
-                ),
-              if (item.needsCareTagScan) _ScanPrompt(item: item),
-              _Section(
-                title: 'What it is',
-                children: [
-                  _Fact(
-                    label: 'Type',
-                    value: item.type.value.label,
-                    belief: item.type,
-                  ),
-                  if (item.brand case final Confident<String> brand)
-                    _Fact(label: 'Brand', value: brand.value, belief: brand),
-                  if (item.countryOfOrigin case final Confident<String> made)
-                    _Fact(label: 'Made in', value: made.value, belief: made),
-                  _Fact(
-                    label: 'Fabric',
-                    value: item.composition.value.label,
-                    belief: item.composition,
-                  ),
-                  _Fact(
-                    label: 'Color',
-                    value: item.colors.value.colors
-                        .map((c) => c.name ?? c.hex)
-                        .join(', '),
-                    belief: item.colors,
-                    // Colour is the one missing fact that changes what the app
-                    // *does* rather than only what it displays: with no palette
-                    // the garment sorts by a default, and the load it lands in
-                    // is a guess. Worth one tap to fix, from the screen where
-                    // the gap is visible.
-                    action: item.colors.value.colors.isEmpty
-                        ? TextButton(
-                            onPressed: () =>
-                                context.push('/item/${item.id.value}/edit'),
-                            child: const Text('Set it'),
-                          )
-                        : null,
-                  ),
-                  if (item.sizeLabel case final String size)
-                    _Fact(label: 'Size', value: size),
-                ],
-              ),
-              _Section(
-                // Named for the decision it drives, not for the data it shows.
-                title: 'How to wash it',
-                trailing: ConfidenceChip(
-                  confidence: item.care.confidence,
-                  source: item.care.source,
-                ),
-                children: [
-                  // One row for each instruction, the label's symbol beside the
-                  // words and never instead of them: an instruction with no
-                  // exact symbol (a 20° wash) is still spelled out.
-                  _CareFact(
-                    label: 'Wash',
-                    value: washSummary(care.wash),
-                    symbols: symbols(CareSymbolGroup.wash),
-                  ),
-                  _CareFact(
-                    label: 'Dry',
-                    value: drySummary(care.dry),
-                    symbols: symbols(CareSymbolGroup.dry),
-                  ),
-                  _CareFact(
-                    label: 'Iron',
-                    value: ironSummary(care.iron),
-                    symbols: symbols(CareSymbolGroup.iron),
-                  ),
-                  _CareFact(
-                    label: 'Bleach',
-                    value: care.bleach.label,
-                    symbols: symbols(CareSymbolGroup.bleach),
-                  ),
-                  // Shown only when the label actually said something. A
-                  // garment whose label is silent about dry cleaning would
-                  // otherwise grow a row asserting a permission nobody gave.
-                  // The label comes from `careFieldLabel` so this row and the
-                  // review screen's diff cannot drift into two words for one
-                  // thing.
-                  if (dryCleanSummary(care) case final String line)
-                    _CareFact(
-                      label: careFieldLabel('professional.doNotDryClean'),
-                      value: line,
-                      symbols: symbols(CareSymbolGroup.professional),
-                    ),
-                  if (care.warnings.isNotEmpty)
-                    _CareFact(
-                      label: 'Take care',
-                      value: care.warnings.map((w) => w.label).join(', '),
-                      symbols: const [],
-                    ),
-                ],
-              ),
-              _Section(
-                title: 'Laundry',
-                children: [
-                  // An empty palette still produces a colour class, because
-                  // `ColorClass` has a default and the sorter must put the
-                  // garment somewhere. Said plainly rather than shown as a
-                  // decision: it lands in darks because that is the harmless
-                  // mistake, not because anything looked at the garment.
-                  _Fact(
-                    label: 'Sorts into',
-                    value: item.colors.value.colors.isEmpty
-                        ? '${item.colorClass.label} — assumed, no color recorded'
-                        : item.colorClass.label,
-                  ),
-                  _Fact(label: 'Fabric weight', value: item.fabricClass.label),
-                  if (item.isLikelyToBleed)
-                    const _Fact(
-                      label: 'Dye',
-                      // The condition is `isLikelyToBleed`, which is already
-                      // restricted to items washed fewer than three times, so
-                      // the explanation can state the reason rather than the
-                      // rule.
-                      value: 'Still new enough to run — wash separately',
-                    ),
-                  if (item.producesLint)
-                    const _Fact(
-                      label: 'Lint',
-                      value: 'Sheds onto other fabrics',
-                    ),
-                  if (item.attractsLint)
-                    const _Fact(
-                      label: 'Lint',
-                      value: 'Shows other fabrics\' lint',
-                    ),
-                ],
-              ),
-              _Section(
-                title: 'Use',
-                trailing: _WoreItButton(id: item.id),
-                children: [
-                  _Fact(label: 'Worn', value: '${item.usage.timesWorn} times'),
-                  _Fact(
-                    label: 'Washed',
-                    value: '${item.usage.timesWashed} times',
-                  ),
-                  _Fact(
-                    label: 'Goes in the wash',
-                    value: washAfterStatus(item),
-                    action: TextButton(
-                      onPressed: () => changeWashAfter(context, item),
-                      child: const Text('Change'),
-                    ),
-                  ),
-                  if (item.costPerWear case final double cost)
-                    // With the currency it was recorded in. A bare "4.99" is
-                    // not a number anyone can act on, and assuming the user's
-                    // local currency would silently misstate what they paid.
-                    _Fact(
-                      label: 'Cost per wear',
-                      value: formatMoney(
-                        cost,
-                        item.purchase?.currencyCode ?? '',
-                      ),
-                    ),
-                  _Fact(label: 'Status', value: item.lifecycle.label),
-                ],
-              ),
-              if (item.notes case final String notes)
-                _Section(
-                  title: 'Notes',
-                  children: [_Fact(label: '', value: notes)],
-                ),
-            ],
+        _NameHeading(item: item),
+        _Actions(item: item),
+        if (CutoutController.isAvailableFor(item))
+          _CutoutPrompt(
+            id: item.id,
+            hasCutout: item.photos.displayPhoto?.hasCutout ?? false,
+            handEdited: isHandEditedCutout(item.photos.displayPhoto?.cutoutUri),
+            canCutAgain:
+                RedoCutoutsController.skipReason(item) != RedoSkip.worn,
           ),
+        if (item.needsCareTagScan) _ScanPrompt(item: item),
+        _Section(
+          title: 'What it is',
+          children: [
+            _Fact(
+              label: 'Type',
+              value: item.type.value.label,
+              belief: item.type,
+            ),
+            if (item.brand case final Confident<String> brand)
+              _Fact(label: 'Brand', value: brand.value, belief: brand),
+            if (item.countryOfOrigin case final Confident<String> made)
+              _Fact(label: 'Made in', value: made.value, belief: made),
+            _Fact(
+              label: 'Fabric',
+              value: item.composition.value.label,
+              belief: item.composition,
+            ),
+            _Fact(
+              label: 'Color',
+              value: item.colors.value.colors
+                  .map((c) => c.name ?? c.hex)
+                  .join(', '),
+              belief: item.colors,
+              // Colour is the one missing fact that changes what the app
+              // *does* rather than only what it displays: with no palette
+              // the garment sorts by a default, and the load it lands in
+              // is a guess. Worth one tap to fix, from the screen where
+              // the gap is visible.
+              action: item.colors.value.colors.isEmpty
+                  ? TextButton(
+                      onPressed: () =>
+                          context.push('/item/${item.id.value}/edit'),
+                      child: const Text('Set it'),
+                    )
+                  : null,
+            ),
+            if (item.sizeLabel case final String size)
+              _Fact(label: 'Size', value: size),
+          ],
         ),
+        _Section(
+          // Named for the decision it drives, not for the data it shows.
+          title: 'How to wash it',
+          trailing: ConfidenceChip(
+            confidence: item.care.confidence,
+            source: item.care.source,
+          ),
+          children: [
+            // One row for each instruction, the label's symbol beside the
+            // words and never instead of them: an instruction with no
+            // exact symbol (a 20° wash) is still spelled out.
+            _CareFact(
+              label: 'Wash',
+              value: washSummary(care.wash),
+              symbols: symbols(CareSymbolGroup.wash),
+            ),
+            _CareFact(
+              label: 'Dry',
+              value: drySummary(care.dry),
+              symbols: symbols(CareSymbolGroup.dry),
+            ),
+            _CareFact(
+              label: 'Iron',
+              value: ironSummary(care.iron),
+              symbols: symbols(CareSymbolGroup.iron),
+            ),
+            _CareFact(
+              label: 'Bleach',
+              value: care.bleach.label,
+              symbols: symbols(CareSymbolGroup.bleach),
+            ),
+            // Shown only when the label actually said something. A
+            // garment whose label is silent about dry cleaning would
+            // otherwise grow a row asserting a permission nobody gave.
+            // The label comes from `careFieldLabel` so this row and the
+            // review screen's diff cannot drift into two words for one
+            // thing.
+            if (dryCleanSummary(care) case final String line)
+              _CareFact(
+                label: careFieldLabel('professional.doNotDryClean'),
+                value: line,
+                symbols: symbols(CareSymbolGroup.professional),
+              ),
+            if (care.warnings.isNotEmpty)
+              _CareFact(
+                label: 'Take care',
+                value: care.warnings.map((w) => w.label).join(', '),
+                symbols: const [],
+              ),
+          ],
+        ),
+        _Section(
+          title: 'Laundry',
+          children: [
+            // An empty palette still produces a colour class, because
+            // `ColorClass` has a default and the sorter must put the
+            // garment somewhere. Said plainly rather than shown as a
+            // decision: it lands in darks because that is the harmless
+            // mistake, not because anything looked at the garment.
+            _Fact(
+              label: 'Sorts into',
+              value: item.colors.value.colors.isEmpty
+                  ? '${item.colorClass.label} — assumed, no color recorded'
+                  : item.colorClass.label,
+            ),
+            _Fact(label: 'Fabric weight', value: item.fabricClass.label),
+            if (item.isLikelyToBleed)
+              const _Fact(
+                label: 'Dye',
+                // The condition is `isLikelyToBleed`, which is already
+                // restricted to items washed fewer than three times, so
+                // the explanation can state the reason rather than the
+                // rule.
+                value: 'Still new enough to run — wash separately',
+              ),
+            if (item.producesLint)
+              const _Fact(label: 'Lint', value: 'Sheds onto other fabrics'),
+            if (item.attractsLint)
+              const _Fact(label: 'Lint', value: 'Shows other fabrics\' lint'),
+          ],
+        ),
+        _Section(
+          title: 'Use',
+          trailing: _WoreItButton(id: item.id),
+          children: [
+            _Fact(label: 'Worn', value: '${item.usage.timesWorn} times'),
+            _Fact(label: 'Washed', value: '${item.usage.timesWashed} times'),
+            _Fact(
+              label: 'Goes in the wash',
+              value: washAfterStatus(item),
+              action: TextButton(
+                onPressed: () => changeWashAfter(context, item),
+                child: const Text('Change'),
+              ),
+            ),
+            if (item.costPerWear case final double cost)
+              // With the currency it was recorded in. A bare "4.99" is
+              // not a number anyone can act on, and assuming the user's
+              // local currency would silently misstate what they paid.
+              _Fact(
+                label: 'Cost per wear',
+                value: formatMoney(cost, item.purchase?.currencyCode ?? ''),
+              ),
+            _Fact(label: 'Status', value: item.lifecycle.label),
+          ],
+        ),
+        if (item.notes case final String notes)
+          _Section(
+            title: 'Notes',
+            children: [_Fact(label: '', value: notes)],
+          ),
       ],
     );
   }
@@ -595,28 +694,92 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// The garment large, on the grey every garment tile is.
+/// The garment as large as the space it is given, on a tile the page draws.
+///
+/// All of the tile opens the viewer, and a mark in the corner says so: a
+/// picture that only turned out to be a button once it was pressed was one
+/// nobody pressed.
 class _Hero extends StatelessWidget {
   const _Hero({required this.item});
 
   final WardrobeItem item;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 216,
-    color: context.rinse.garmentTile,
-    alignment: Alignment.center,
-    // `backdrop: false` because the hero is itself the tile.
-    // Already on the garment's page, so the viewer has no "Open garment".
-    child: EnlargeOnTap(
-      item: item,
-      offerOpen: false,
-      child: GarmentHero(
-        id: item.id,
-        child: ItemThumbnail(item: item, size: 176, backdrop: false),
+  Widget build(BuildContext context) =>
+      // Already on the garment's page, so the viewer has no "Open garment".
+      EnlargeOnTap(
+        item: item,
+        offerOpen: false,
+        borderRadius: itemPageIsWide(context) ? null : BorderRadius.zero,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: GarmentHero(
+                id: item.id,
+                // No backdrop, because the page has drawn the tile.
+                child: ItemThumbnail(
+                  item: item,
+                  size: double.infinity,
+                  backdrop: false,
+                  trimmed: true,
+                ),
+              ),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: _EnlargeMark(photos: item.photos.photos.length),
+            ),
+          ],
+        ),
+      );
+}
+
+/// "This opens", and how many photographs there are when it is several.
+///
+/// In words where there is room for them beside the garment. Not a tooltip,
+/// which a phone never shows and which sat in the middle of the garment.
+class _EnlargeMark extends StatelessWidget {
+  const _EnlargeMark({required this.photos});
+
+  final int photos;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final words = switch ((itemPageIsWide(context), photos > 1)) {
+      (true, true) => 'See all $photos photos',
+      (true, false) => 'See it full screen',
+      (false, true) => '$photos photos',
+      (false, false) => null,
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(18),
       ),
-    ),
-  );
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.open_in_full, size: 18, color: scheme.onSurface),
+            if (words != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                words,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelMedium?.copyWith(color: scheme.onSurface),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// One care instruction: the label's symbols, then what they mean.

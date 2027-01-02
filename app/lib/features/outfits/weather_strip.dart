@@ -16,6 +16,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../data/weather/weather_models.dart';
 import '../weather/weather_providers.dart';
+import '../../widgets/wide_layout.dart';
 
 /// "London · 9–14°, feels 7° · rain likely this afternoon".
 ///
@@ -101,7 +102,10 @@ class WeatherStrip extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Expanded(
+              Flexible(
+                // Beside the words in a wide window, where the far edge is not
+                // near anything.
+                fit: isWide(context) ? FlexFit.loose : FlexFit.tight,
                 child: Semantics(
                   container: true,
                   child: Text(

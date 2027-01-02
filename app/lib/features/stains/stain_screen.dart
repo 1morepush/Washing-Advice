@@ -25,6 +25,7 @@ import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 import '../laundry/laundry_controller.dart';
 import 'stain_controller.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The spills people actually have, as one tap each.
 ///
@@ -198,10 +199,14 @@ class _AskState extends ConsumerState<_Ask> {
         ),
 
         const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: _substance.text.trim().isEmpty ? null : _ask,
-          icon: const Icon(Icons.cleaning_services_outlined),
-          label: const Text('How do I get it out?'),
+        ButtonGroup(
+          children: [
+            FilledButton.icon(
+              onPressed: _substance.text.trim().isEmpty ? null : _ask,
+              icon: const Icon(Icons.cleaning_services_outlined),
+              label: const Text('How do I get it out?'),
+            ),
+          ],
         ),
       ],
     );
@@ -228,100 +233,99 @@ class _Advice extends ConsumerWidget {
     final theme = Theme.of(context);
     final plan = state.plan;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ReadableList(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(state.substance, style: theme.textTheme.headlineSmall),
-              if (state.identifiedAs case final String identified)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    'Treated as $identified.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+    return ActionPage(
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(state.substance, style: theme.textTheme.headlineSmall),
+          if (state.identifiedAs case final String identified)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Treated as $identified.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+
+          // Only once the treatment is whole. Mid-stream the plan is
+          // legitimately empty — the first step may have been refused while
+          // the second is still being written — and announcing "nothing is
+          // safe" there tells the user to give up on a treatment that is
+          // about to arrive.
+          if (plan.isEmpty && state.isComplete)
+            StatusMessage(
+              icon: Icons.pan_tool_outlined,
+              title: 'Nothing safe to try at home',
+              detail:
+                  'Every treatment for this goes against what this '
+                  'garment\'s care label allows. A specialist cleaner is '
+                  'the honest answer — tell them what was spilled and how '
+                  'long ago. Everything that was ruled out is listed '
+                  'below.',
+            )
+          else if (plan.steps.isNotEmpty)
+            RinseCard(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+              child: Column(
+                children: [
+                  for (final (index, step) in plan.steps.indexed)
+                    Reveal(
+                      key: ValueKey('step-$index'),
+                      child: _Step(number: index + 1, step: step),
                     ),
-                  ),
-                ),
-              const SizedBox(height: 20),
+                ],
+              ),
+            ),
 
-              // Only once the treatment is whole. Mid-stream the plan is
-              // legitimately empty — the first step may have been refused while
-              // the second is still being written — and announcing "nothing is
-              // safe" there tells the user to give up on a treatment that is
-              // about to arrive.
-              if (plan.isEmpty && state.isComplete)
-                StatusMessage(
-                  icon: Icons.pan_tool_outlined,
-                  title: 'Nothing safe to try at home',
-                  detail:
-                      'Every treatment for this goes against what this '
-                      'garment\'s care label allows. A specialist cleaner is '
-                      'the honest answer — tell them what was spilled and how '
-                      'long ago. Everything that was ruled out is listed '
-                      'below.',
-                )
-              else if (plan.steps.isNotEmpty)
-                RinseCard(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-                  child: Column(
-                    children: [
-                      for (final (index, step) in plan.steps.indexed)
-                        Reveal(
-                          key: ValueKey('step-$index'),
-                          child: _Step(number: index + 1, step: step),
-                        ),
-                    ],
-                  ),
-                ),
+          if (plan.cautions.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (final caution in plan.cautions)
+              NoteRow(
+                icon: Icons.info_outline,
+                text: caution,
+                color: theme.colorScheme.tertiary,
+              ),
+          ],
 
-              if (plan.cautions.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                for (final caution in plan.cautions)
-                  NoteRow(
-                    icon: Icons.info_outline,
-                    text: caution,
-                    color: theme.colorScheme.tertiary,
-                  ),
-              ],
+          if (plan.refused.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            const SectionLabel('Left out', padding: EdgeInsets.zero),
+            const SizedBox(height: 4),
+            Text(
+              'The usual treatment includes these. This garment cannot '
+              'take them.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final refused in plan.refused)
+              NoteRow(
+                icon: Icons.block,
+                text: '${refused.step.instruction} — ${refused.reason}',
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+          ],
 
-              if (plan.refused.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                const SectionLabel('Left out', padding: EdgeInsets.zero),
-                const SizedBox(height: 4),
-                Text(
-                  'The usual treatment includes these. This garment cannot '
-                  'take them.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                for (final refused in plan.refused)
-                  NoteRow(
-                    icon: Icons.block,
-                    text: '${refused.step.instruction} — ${refused.reason}',
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-              ],
-
-              // Shown under the steps rather than over them. The steps above
-              // are finished and vetted and can be started on now — which is
-              // the whole reason for streaming — so the indicator belongs where
-              // the next one will appear, not somewhere that implies the page
-              // is not ready.
-              if (!state.isComplete) ...[
-                const SizedBox(height: 16),
-                if (state.stoppedEarly)
-                  _StoppedEarly(onAgain: controller.reset)
-                else
-                  const _StillWriting(),
-              ],
-            ],
-          ),
-        ),
+          // Shown under the steps rather than over them. The steps above
+          // are finished and vetted and can be started on now — which is
+          // the whole reason for streaming — so the indicator belongs where
+          // the next one will appear, not somewhere that implies the page
+          // is not ready.
+          if (!state.isComplete) ...[
+            const SizedBox(height: 16),
+            if (state.stoppedEarly)
+              _StoppedEarly(onAgain: controller.reset)
+            else
+              const _StillWriting(),
+          ],
+        ],
+      ),
+      actions: [
         // Withheld until the treatment is whole. "Done" on a half-written one
         // would record a treatment nobody finished and send the garment to the
         // wash before the step that says to check the mark first.
@@ -414,7 +418,9 @@ class _Done extends ConsumerWidget {
         child: SizedBox(
           width: double.infinity,
           child: OverflowBar(
-            alignment: MainAxisAlignment.spaceBetween,
+            alignment: isWide(context)
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.spaceBetween,
             overflowAlignment: OverflowBarAlignment.end,
             spacing: 8,
             overflowSpacing: 4,

@@ -1,0 +1,8 @@
+{
+  "method": "POST",
+  "path": "/v1/shop/read",
+  "contentType": "application/json",
+  "json": {
+    "url": "https://shop.example.com/navy-wool-sweater"
+  }
+}

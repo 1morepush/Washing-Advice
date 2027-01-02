@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../wardrobe/redo_cutouts_controller.dart';
+import '../../widgets/wide_layout.dart';
 
 /// The explanation behind the Cutouts group's info button.
 const cutoutsInfo =
@@ -72,10 +73,14 @@ class CutoutsSection extends ConsumerWidget {
             state: state,
             onCancel: controller.cancel,
           ),
-          _ => OutlinedButton.icon(
-            onPressed: controller.run,
-            icon: const Icon(Icons.auto_fix_high_outlined),
-            label: const Text('Redo cutouts'),
+          _ => ButtonGroup(
+            children: [
+              OutlinedButton.icon(
+                onPressed: controller.run,
+                icon: const Icon(Icons.auto_fix_high_outlined),
+                label: const Text('Redo cutouts'),
+              ),
+            ],
           ),
         },
         if (state case final RedoFinished done) ...[

@@ -16,7 +16,8 @@ import '../../core/theme.dart';
 import '../../widgets/rinse_kit.dart';
 import '../backup/backup_controller.dart';
 import '../backup/backup_section.dart';
-import '../sync/link_screen.dart' show linkRoute, phoneBrowserTabProvider;
+import '../sync/link_screen.dart'
+    show isComputer, linkRoute, phoneBrowserTabProvider;
 import 'server_nudge.dart';
 import 'setup_page.dart';
 
@@ -128,7 +129,11 @@ class WelcomeScreen extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: busy ? null : () => context.push(linkRoute),
             icon: const Icon(Icons.devices_outlined),
-            label: const Text('Link to my other device'),
+            label: Text(
+              isComputer
+                  ? 'Bring my clothes from my phone'
+                  : 'Link to my other device',
+            ),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(

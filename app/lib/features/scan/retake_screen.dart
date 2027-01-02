@@ -19,6 +19,7 @@ import '../../widgets/status_message.dart';
 import 'retake_controller.dart';
 import 'scan_parts.dart';
 import 'save_button.dart';
+import '../../widgets/wide_layout.dart';
 
 class RetakeScreen extends ConsumerWidget {
   const RetakeScreen({required this.id, super.key});
@@ -38,7 +39,7 @@ class RetakeScreen extends ConsumerWidget {
     return LeaveScope(
       onLeave: controller.reset,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
           leading: backLeading(
             context,
             '/item/${id.value}',
@@ -108,33 +109,32 @@ class _Review extends StatelessWidget {
   Widget build(BuildContext context) {
     final changes = state.changes;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ScanHeading(
-                changes.isEmpty
-                    ? 'The new photo agrees with what was already recorded.'
-                    : 'The new photo changes this much:',
-                body: changes.isEmpty
-                    ? 'Saving still replaces the picture and its cutout, which '
-                          'is usually the point.'
-                    : 'Anything you set by hand is kept as it is.',
-              ),
-              if (changes.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                GroupCard(
-                  children: [
-                    for (final (label, was, now) in changes)
-                      _Change(label: label, was: was, now: now),
-                  ],
-                ),
-              ],
-            ],
+    return ActionPage(
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          ScanHeading(
+            changes.isEmpty
+                ? 'The new photo agrees with what was already recorded.'
+                : 'The new photo changes this much:',
+            body: changes.isEmpty
+                ? 'Saving still replaces the picture and its cutout, which '
+                      'is usually the point.'
+                : 'Anything you set by hand is kept as it is.',
           ),
-        ),
+          if (changes.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            GroupCard(
+              children: [
+                for (final (label, was, now) in changes)
+                  _Change(label: label, was: was, now: now),
+              ],
+            ),
+          ],
+        ],
+      ),
+      actions: [
         SafeArea(
           top: false,
           child: Padding(
@@ -144,7 +144,10 @@ class _Review extends StatelessWidget {
             child: SizedBox(
               width: double.infinity,
               child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
+                alignment: isWide(context)
+                    ? WrapAlignment.start
+                    : WrapAlignment.spaceBetween,
+                spacing: isWide(context) ? 12 : 0,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 runSpacing: 8,
                 children: [

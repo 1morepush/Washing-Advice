@@ -15,6 +15,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/device_word.dart';
 import '../../core/browser_chrome.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
@@ -65,7 +66,7 @@ class AppearanceSection extends ConsumerWidget {
 }
 
 String _title(Appearance choice) => switch (choice) {
-  Appearance.system => 'Match phone',
+  Appearance.system => 'Match $deviceWord',
   Appearance.light => 'Light',
   Appearance.dark => 'Dark',
   Appearance.amoled => 'AMOLED',
@@ -73,7 +74,7 @@ String _title(Appearance choice) => switch (choice) {
 
 /// Only said where the name does not already say it.
 String? _subtitle(Appearance choice) => switch (choice) {
-  Appearance.system => 'Light or dark, as your phone is set',
+  Appearance.system => 'Light or dark, as your $deviceWord is set',
   Appearance.amoled => 'True black. Easier on OLED screens and in a dark room',
   Appearance.light || Appearance.dark => null,
 };
@@ -82,9 +83,9 @@ String? _subtitle(Appearance choice) => switch (choice) {
 String appearanceValue(Appearance choice) => _title(choice);
 
 /// The explanation behind the group's info button.
-const appearanceInfo =
-    'Match phone is the default, so nothing changes until you choose. Light and '
-    'Dark are fixed whatever the phone is set to. AMOLED is true black: easier '
+String get appearanceInfo =>
+    'Match $deviceWord is the default, so nothing changes until you choose. Light and '
+    'Dark are fixed whatever the $deviceWord is set to. AMOLED is true black: easier '
     'on OLED screens and in a dark room.';
 
 /// One look. The chosen one is a tinted pill with a bold name (and, on true

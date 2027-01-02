@@ -22,6 +22,7 @@ import '../scan/scan_parts.dart';
 import 'worn_today_controller.dart' show wornAt;
 import 'worn_today_photo_controller.dart';
 import 'worn_today_screen.dart' show WornDone;
+import '../../widgets/wide_layout.dart';
 
 class WornTodayPhotoScreen extends ConsumerWidget {
   const WornTodayPhotoScreen({this.day, super.key});
@@ -36,7 +37,10 @@ class WornTodayPhotoScreen extends ConsumerWidget {
     final today = ref.watch(calendarTodayProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('From a photo')),
+      appBar: ReadableAppBar(
+        width: wideWidth,
+        title: const Text('From a photo'),
+      ),
       body: switch (state.phase) {
         WornPhase.idle => _Start(controller: controller),
         WornPhase.scanning => LoadingView(
@@ -87,56 +91,55 @@ class _Start extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      children: [
-        Expanded(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const IconBadge(Icons.checkroom_outlined, size: 112),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Show the app what you are wearing',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Take or pick one photo of you in your clothes. The app '
-                    'finds each garment and matches it to your wardrobe, and '
-                    'you confirm the list before anything is logged. The '
-                    'photo goes to the scan server with you in it.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    return ActionPage(
+      width: 560,
+      centered: true,
+      body: Center(
+        heightFactor: isWide(context) ? 1 : null,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const IconBadge(Icons.checkroom_outlined, size: 112),
+              const SizedBox(height: 24),
+              Text(
+                'Show the app what you are wearing',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Take or pick one photo of you in your clothes. The app '
+                'finds each garment and matches it to your wardrobe, and '
+                'you confirm the list before anything is logged. The '
+                'photo goes to the scan server with you in it.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+      actions: [
         ScanActionBar(
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: controller.start,
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Take a photo'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => controller.start(fromGallery: true),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Choose a photo'),
-              ),
+            ButtonGroup(
+              alignment: WrapAlignment.center,
+              children: [
+                FilledButton.icon(
+                  onPressed: controller.start,
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('Take a photo'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => controller.start(fromGallery: true),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Choose a photo'),
+                ),
+              ],
             ),
           ],
         ),
@@ -175,36 +178,46 @@ class _Result extends StatelessWidget {
         if (state.sightings[i].item?.displayName case final String name) name,
     ];
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              ScanHeading(
-                names.isEmpty
-                    ? 'Nothing matched yet'
-                    : "You're wearing: ${names.join(', ')}",
-                body: 'Check the list. Only what is ticked is logged.',
+    return ActionPage(
+      width: wideWidth,
+      body: ListView(
+        shrinkWrap: isWide(context),
+        padding: const EdgeInsets.all(16),
+        children: [
+          ScanHeading(
+            names.isEmpty
+                ? 'Nothing matched yet'
+                : "You're wearing: ${names.join(', ')}",
+            body: 'Check the list. Only what is ticked is logged.',
+          ),
+          if (state.message case final String message) ...[
+            const SizedBox(height: 8),
+            Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.error,
               ),
-              if (state.message case final String message) ...[
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
+            ),
+          ],
+          const SizedBox(height: 16),
+          CardColumns(
+            gap: 0,
+            maxColumns: 2,
+            children: [
               for (final (i, s) in sure)
                 _MatchRow(
                   sighting: s,
                   ticked: state.selected.contains(i),
                   onToggle: () => controller.toggle(i),
                 ),
-              if (unsure.isNotEmpty) ...[
-                const _GroupLabel('Not sure — is it one of these?'),
+            ],
+          ),
+          if (unsure.isNotEmpty) ...[
+            const _GroupLabel('Not sure — is it one of these?'),
+            CardColumns(
+              gap: 0,
+              maxColumns: 2,
+              children: [
                 for (final (i, s) in unsure)
                   _MatchRow(
                     sighting: s,
@@ -212,8 +225,14 @@ class _Result extends StatelessWidget {
                     onToggle: () => controller.toggle(i),
                   ),
               ],
-              if (none.isNotEmpty) ...[
-                const _GroupLabel('Not in your wardrobe — add it?'),
+            ),
+          ],
+          if (none.isNotEmpty) ...[
+            const _GroupLabel('Not in your wardrobe — add it?'),
+            CardColumns(
+              gap: 0,
+              maxColumns: 2,
+              children: [
                 for (final s in none)
                   _NewRow(
                     sighting: s,
@@ -226,11 +245,13 @@ class _Result extends StatelessWidget {
                     },
                   ),
               ],
-              if (state.sightings.isEmpty)
-                Text('Nothing was found.', style: theme.textTheme.bodyMedium),
-            ],
-          ),
-        ),
+            ),
+          ],
+          if (state.sightings.isEmpty)
+            Text('Nothing was found.', style: theme.textTheme.bodyMedium),
+        ],
+      ),
+      actions: [
         if (chosen > 0)
           OccasionPicker(
             selected: state.occasion,
@@ -238,15 +259,16 @@ class _Result extends StatelessWidget {
           ),
         ScanActionBar(
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: chosen == 0 || state.saving ? null : onConfirm,
-                icon: const Icon(Icons.checkroom_outlined),
-                label: Text(
-                  chosen == 0 ? 'Tick what you wore' : 'Log $chosen as worn',
+            ButtonGroup(
+              children: [
+                FilledButton.icon(
+                  onPressed: chosen == 0 || state.saving ? null : onConfirm,
+                  icon: const Icon(Icons.checkroom_outlined),
+                  label: Text(
+                    chosen == 0 ? 'Tick what you wore' : 'Log $chosen as worn',
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),

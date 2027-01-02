@@ -28,6 +28,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme.dart';
 import '../../../data/photos/photo_handover_port.dart';
+import '../../../widgets/device_word.dart';
 import '../../../widgets/notice.dart';
 import '../../../widgets/rinse_kit.dart';
 import '../../../widgets/state_view.dart';
@@ -36,6 +37,7 @@ import '../editor/fields.dart';
 import '../editor/photo_views.dart' show PhotoSilhouette;
 import '../editor/price_links.dart' show openLink;
 import '../listing_controller.dart';
+import '../../../widgets/wide_layout.dart';
 
 /// Where Open Depop goes. Depop's own sell page is not a public address, so
 /// this is its home page, which an iPhone with the Depop app opens in the app;
@@ -56,7 +58,8 @@ class PostOnDepopScreen extends ConsumerWidget {
     final editor = '/listing/${id.value}';
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
+        width: twoPaneWidth,
         leading: Navigator.of(context).canPop()
             ? null
             : BackButton(onPressed: () => context.go(editor)),
@@ -64,12 +67,12 @@ class PostOnDepopScreen extends ConsumerWidget {
       ),
       body: stored.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => const EmptyView(
+        error: (error, _) => EmptyView(
           icon: Icons.error_outline,
           title: 'Could not open this listing',
           message:
               'Something went wrong reading your listings. They are still on '
-              'this phone — go back and try again.',
+              'this $deviceWord — go back and try again.',
         ),
         data: (listing) => listing == null
             ? EmptyView(
@@ -232,14 +235,18 @@ class _PostStepsState extends ConsumerState<_PostSteps> {
 
     return SafeArea(
       top: false,
-      child: ListView(
+      child: ReadableList(
+        width: twoPaneWidth,
         padding: const EdgeInsets.only(bottom: 32),
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: QuietText(
-              "Depop doesn't take listings from other apps, so this sets out "
-              'everything in the order its form asks for it, ready to copy.',
+            child: CappedWidth(
+              width: 560,
+              child: QuietText(
+                "Depop doesn't take listings from other apps, so this sets out "
+                'everything in the order its form asks for it, ready to copy.',
+              ),
             ),
           ),
           if (gaps.isNotEmpty)
@@ -254,66 +261,77 @@ class _PostStepsState extends ConsumerState<_PostSteps> {
                     '${gaps.length == 1 ? 'it' : 'them'} in the listing first.',
               ),
             ),
-          _PhotosStep(
-            listing: listing,
-            photos: _photos,
-            saved: _photosSaved,
-            saving: _saving,
-            sharesToPhotos: ref.read(photoHandoverProvider).sharesToPhotos,
-            onSave: _savePhotos,
-          ),
-          EditorSection(
-            title: '2. Open Depop',
-            intro:
-                'Tap Sell, add the photos you saved, then come back here for '
-                'each box.',
+          CardColumns(
+            gap: 0,
+            columnGap: -16,
+            maxColumns: 2,
+            // The form is the long one; what comes before it goes beside it.
+            columnOf: (index, _) => index < 2 ? 0 : 1,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  key: const ValueKey('open-depop'),
-                  onPressed: () => openLink(context, ref, depopHome),
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('Open Depop'),
-                ),
+              _PhotosStep(
+                listing: listing,
+                photos: _photos,
+                saved: _photosSaved,
+                saving: _saving,
+                sharesToPhotos: ref.read(photoHandoverProvider).sharesToPhotos,
+                onSave: _savePhotos,
+              ),
+              EditorSection(
+                title: '2. Open Depop',
+                intro:
+                    'Tap Sell, add the photos you saved, then come back here for '
+                    'each box.',
+                children: [
+                  ButtonGroup(
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('open-depop'),
+                        onPressed: () => openLink(context, ref, depopHome),
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Open Depop'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              EditorSection(
+                title: '3. Fill in the form',
+                intro: 'Top to bottom, as Depop asks.',
+                children: [
+                  for (final (index, field) in fields.indexed) ...[
+                    if (index > 0) const Divider(height: 32),
+                    _FieldRow(
+                      field: field,
+                      copied: _copied.contains(field.key),
+                      onCopy: () => _copy(field),
+                    ),
+                  ],
+                ],
+              ),
+              EditorSection(
+                title: '4. Post it',
+                children: listing.status == ListingStatus.draft
+                    ? [
+                        const QuietText(
+                          'Once it is up on Depop, say so, and the app starts '
+                          'counting how long it has been listed.',
+                        ),
+                        const SizedBox(height: 12),
+                        ButtonGroup(
+                          children: [
+                            FilledButton(
+                              key: const ValueKey('posted'),
+                              onPressed: _finishing ? null : _posted,
+                              child: const Text("I've posted it"),
+                            ),
+                          ],
+                        ),
+                      ]
+                    : const [
+                        QuietText('This listing is already marked as posted.'),
+                      ],
               ),
             ],
-          ),
-          EditorSection(
-            title: '3. Fill in the form',
-            intro: 'Top to bottom, as Depop asks.',
-            children: [
-              for (final (index, field) in fields.indexed) ...[
-                if (index > 0) const Divider(height: 32),
-                _FieldRow(
-                  field: field,
-                  copied: _copied.contains(field.key),
-                  onCopy: () => _copy(field),
-                ),
-              ],
-            ],
-          ),
-          EditorSection(
-            title: '4. Post it',
-            children: listing.status == ListingStatus.draft
-                ? [
-                    const QuietText(
-                      'Once it is up on Depop, say so, and the app starts '
-                      'counting how long it has been listed.',
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        key: const ValueKey('posted'),
-                        onPressed: _finishing ? null : _posted,
-                        child: const Text("I've posted it"),
-                      ),
-                    ),
-                  ]
-                : const [
-                    QuietText('This listing is already marked as posted.'),
-                  ],
           ),
         ],
       ),
@@ -386,28 +404,29 @@ class _PhotosStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            key: const ValueKey('save-photos'),
-            onPressed: ready == null || ready.isEmpty || saving
-                ? null
-                : () => onSave(ready),
-            icon: Icon(saved ? Icons.check : Icons.download_outlined),
-            label: Text(
-              ready == null
-                  ? 'Getting the photos ready…'
-                  : saved
-                  ? '$action again'
-                  : action,
+        ButtonGroup(
+          children: [
+            FilledButton.icon(
+              key: const ValueKey('save-photos'),
+              onPressed: ready == null || ready.isEmpty || saving
+                  ? null
+                  : () => onSave(ready),
+              icon: Icon(saved ? Icons.check : Icons.download_outlined),
+              label: Text(
+                ready == null
+                    ? 'Getting the photos ready…'
+                    : saved
+                    ? '$action again'
+                    : action,
+              ),
             ),
-          ),
+          ],
         ),
         if (ready != null && ready.length < count) ...[
           const SizedBox(height: 8),
           QuietText(
             ready.isEmpty
-                ? "These photos couldn't be read from this phone."
+                ? "These photos couldn't be read from this $deviceWord."
                 : "${count - ready.length} of the photos couldn't be read, "
                       'so the rest are saved.',
           ),
@@ -538,14 +557,15 @@ class _FieldRow extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: long
-                  ? SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        key: ValueKey('copy-${field.key}'),
-                        onPressed: onCopy,
-                        icon: const Icon(Icons.copy_outlined),
-                        label: const Text('Copy description'),
-                      ),
+                  ? ButtonGroup(
+                      children: [
+                        FilledButton.tonalIcon(
+                          key: ValueKey('copy-${field.key}'),
+                          onPressed: onCopy,
+                          icon: const Icon(Icons.copy_outlined),
+                          label: const Text('Copy description'),
+                        ),
+                      ],
                     )
                   : FilledButton.tonalIcon(
                       key: ValueKey('copy-${field.key}'),

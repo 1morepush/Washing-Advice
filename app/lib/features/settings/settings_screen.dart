@@ -1,7 +1,8 @@
 /// Settings.
 library;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -109,13 +110,18 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Advanced',
             children: [
               const ServerAddressRow(),
-              // Only where there is a service worker to clear — a native
-              // build, should one ever exist, has no stale cache to get past.
+              // Clearing a stale cache and going back a version are both things
+              // a browser needs. An Android build has neither.
               if (kIsWeb) ...[
                 const RowDivider(),
                 const UpdateSection(),
                 const RowDivider(),
                 const EarlierVersionsSection(),
+              ] else if (defaultTargetPlatform == TargetPlatform.windows) ...[
+                // Where the next one is downloaded from. There is no cache to
+                // clear, and an earlier build is an earlier download.
+                const RowDivider(),
+                const UpdateSection(),
               ],
             ],
           ),

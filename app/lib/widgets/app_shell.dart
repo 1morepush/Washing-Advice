@@ -20,13 +20,14 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/look.dart';
 import '../features/laundry/wash_timer_card.dart' show WashWatch;
 import '../features/wardrobe/wardrobe_screen.dart'
-    show wardrobeSelectionProvider;
+    show wardrobeSearchRequestProvider, wardrobeSelectionProvider;
 import 'motion.dart';
 import 'rinse_kit.dart';
 
@@ -54,6 +55,18 @@ enum AppDestination {
 
 /// How far the bottom bar's labels follow the system text size.
 const _maxBarTextScale = 1.05;
+
+/// Where the bar along the bottom becomes a rail down the side.
+const desktopShellBreakpoint = 900.0;
+
+/// Less than this and there is no room for a column of labelled places. A large
+/// phone on its side is wide enough for the rail and nowhere near tall enough,
+/// and it keeps the bar it has always had.
+const _desktopShellMinHeight = 500.0;
+
+bool isDesktopShell(Size window) =>
+    window.width >= desktopShellBreakpoint &&
+    window.height >= _desktopShellMinHeight;
 
 class AppShell extends ConsumerWidget {
   const AppShell({required this.shell, super.key});
@@ -88,51 +101,165 @@ class AppShell extends ConsumerWidget {
     // against the real bottom edge, so a composer sits directly on the keyboard.
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return PopScope(
-      // Back from inside a place pops within it first (the navigator under the
-      // shell answers before this is asked). Out of ideas there, Back goes to
-      // the first place, and only from the first place does it leave the app.
-      canPop: index == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) shell.goBranch(underMore ? AppDestination.more.index : 0);
+    final desktop = isDesktopShell(MediaQuery.sizeOf(context));
+    final selected = onBar.indexOf(underMore ? AppDestination.more : here);
+
+    void go(AppDestination place) {
+      // The rail stays while garments are being picked out, which the bar does
+      // not, so leaving has to put them down: the count would otherwise still
+      // be there on the way back, with nobody remembering why.
+      if (selecting && place != here) {
+        ref.read(wardrobeSelectionProvider.notifier).state = const {};
+      }
+      // The place you are in: back to its first screen.
+      shell.goBranch(place.index, initialLocation: place == here);
+    }
+
+    final content = WashWatch(
+      child: _Place(index: index, child: shell),
+    );
+
+    return CallbackShortcuts(
+      bindings: {
+        for (final (at, place) in onBar.indexed)
+          _numberShortcut(at + 1): () => go(place),
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _focusWardrobeSearch(ref, shell),
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          // Out of the field first, then out of picking garments, and only then
+          // the same as Back.
+          final focus = FocusManager.instance.primaryFocus;
+          if (focus?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+              null) {
+            focus!.unfocus();
+          } else if (selecting) {
+            ref.read(wardrobeSelectionProvider.notifier).state = const {};
+          } else {
+            GoRouter.of(context).routerDelegate.popRoute();
+          }
+        },
       },
-      child: Scaffold(
-        // Swapping the places outright gave no sign of having moved. The slide
-        // follows the bar: from the right for a place further along it.
-        body: WashWatch(
-          child: _Place(index: index, child: shell),
-        ),
-        bottomNavigationBar: selecting || typing
-            ? null
-            : RinseNavBar(
-                // A fifth of a 320 dp phone is room for "Wardrobe" at
-                // about the normal type size and not beyond: the
-                // label would break inside the word. The bar's labels stop
-                // growing there (the rest of the app keeps going), as
-                // Material's own guidance for a bottom bar has it.
-                bar: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: _maxBarTextScale,
-                  child: NavigationBar(
-                    selectedIndex: onBar.indexOf(
-                      underMore ? AppDestination.more : here,
+      child: PopScope(
+        // Back from inside a place pops within it first (the navigator under the
+        // shell answers before this is asked). Out of ideas there, Back goes to
+        // the first place, and only from the first place does it leave the app.
+        canPop: index == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) {
+            shell.goBranch(underMore ? AppDestination.more.index : 0);
+          }
+        },
+        child: Scaffold(
+          // Swapping the places outright gave no sign of having moved. The slide
+          // follows the bar: from the right for a place further along it.
+          body: desktop
+              ? Row(
+                  children: [
+                    ResponsiveDestinationNavigation(
+                      items: onBar,
+                      selected: selected,
+                      desktop: true,
+                      onSelected: (at) => go(onBar[at]),
                     ),
-                    onDestinationSelected: (selected) => shell.goBranch(
-                      onBar[selected].index,
-                      // The place you are in: back to its first screen.
-                      initialLocation: onBar[selected] == here,
-                    ),
-                    destinations: [
-                      for (final destination in onBar)
-                        NavigationDestination(
-                          icon: Icon(destination.icon),
-                          selectedIcon: Icon(destination.selectedIcon),
-                          label: destination.label,
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1500),
+                          child: content,
                         ),
-                    ],
+                      ),
+                    ),
+                  ],
+                )
+              : content,
+          bottomNavigationBar: desktop || selecting || typing
+              ? null
+              : RinseNavBar(
+                  // A fifth of a 320 dp phone is room for "Wardrobe" at
+                  // about the normal type size and not beyond: the
+                  // label would break inside the word. The bar's labels stop
+                  // growing there (the rest of the app keeps going), as
+                  // Material's own guidance for a bottom bar has it.
+                  bar: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: _maxBarTextScale,
+                    child: ResponsiveDestinationNavigation(
+                      items: onBar,
+                      selected: selected,
+                      desktop: false,
+                      onSelected: (at) => go(onBar[at]),
+                    ),
                   ),
                 ),
-              ),
+        ),
       ),
+    );
+  }
+}
+
+void _focusWardrobeSearch(WidgetRef ref, StatefulNavigationShell shell) {
+  final request = ref.read(wardrobeSearchRequestProvider.notifier);
+  shell.goBranch(AppDestination.wardrobe.index);
+  // Once the wardrobe is there to be told.
+  WidgetsBinding.instance.addPostFrameCallback((_) => request.state++);
+  WidgetsBinding.instance.scheduleFrame();
+}
+
+SingleActivator _numberShortcut(int number) => SingleActivator(
+  LogicalKeyboardKey(LogicalKeyboardKey.digit0.keyId + number),
+  control: true,
+);
+
+/// The wide layout keeps destinations visible beside a bounded work area.
+class ResponsiveDestinationNavigation extends StatelessWidget {
+  const ResponsiveDestinationNavigation({
+    required this.items,
+    required this.selected,
+    required this.onSelected,
+    required this.desktop,
+    super.key,
+  });
+
+  final List<AppDestination> items;
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final bool desktop;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!desktop) {
+      return NavigationBar(
+        selectedIndex: selected,
+        onDestinationSelected: onSelected,
+        destinations: [
+          for (final item in items)
+            NavigationDestination(
+              icon: Icon(item.icon),
+              selectedIcon: Icon(item.selectedIcon),
+              label: item.label,
+            ),
+        ],
+      );
+    }
+    final extended = MediaQuery.sizeOf(context).width >= 1180;
+    return NavigationRail(
+      minWidth: 88,
+      minExtendedWidth: 190,
+      extended: extended,
+      // Large text makes the places taller than a short window.
+      scrollable: true,
+      selectedIndex: selected,
+      onDestinationSelected: onSelected,
+      labelType: extended
+          ? NavigationRailLabelType.none
+          : NavigationRailLabelType.all,
+      destinations: [
+        for (final item in items)
+          NavigationRailDestination(
+            icon: Icon(item.icon),
+            selectedIcon: Icon(item.selectedIcon),
+            label: Text(item.label),
+          ),
+      ],
     );
   }
 }

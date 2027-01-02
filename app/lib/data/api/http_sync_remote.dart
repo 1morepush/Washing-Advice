@@ -319,6 +319,9 @@ class HttpSyncRemote implements SyncRemote, PhotoRemote {
     final code = response.statusCode;
     if (code >= 200 && code < 300) return response;
 
+    final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+    final wait = seconds == null ? null : Duration(seconds: seconds);
+
     final (message, isRetryable) = switch (code) {
       401 => ('The sync token was rejected. Check it in Settings.', false),
       404 => ('This server does not offer sync.', false),
@@ -336,6 +339,13 @@ class HttpSyncRemote implements SyncRemote, PhotoRemote {
             'sends. Raise its sync limit.',
         false,
       ),
+      // The limit by the minute and the one by the day are the same status,
+      // and only one of them is over before anybody has noticed.
+      429 when wait != null && wait.inMinutes >= 5 => (
+        'This is as much as the server allows for now. It takes more in '
+            'about ${_roughly(wait)}.',
+        true,
+      ),
       429 => ('The server asked for a pause before syncing more.', true),
       507 => ('The server has no room left for this wardrobe.', false),
       // 5xx is the server's problem and is worth retrying; anything else in
@@ -345,12 +355,11 @@ class HttpSyncRemote implements SyncRemote, PhotoRemote {
       >= 500 => ('The server had a problem (HTTP $code).', true),
       _ => ('The server refused the request (HTTP $code).', false),
     };
-    final wait = int.tryParse(response.headers['retry-after'] ?? '');
     throw SyncFailure(
       message,
       isRetryable: isRetryable,
       statusCode: code,
-      retryAfter: wait == null ? null : Duration(seconds: wait),
+      retryAfter: wait,
     );
   }
 
@@ -366,4 +375,13 @@ class HttpSyncRemote implements SyncRemote, PhotoRemote {
   }
 
   void close() => _client.close();
+}
+
+String _roughly(Duration wait) {
+  final hours = (wait.inMinutes / 60).round();
+  return switch (hours) {
+    0 => '${wait.inMinutes} minutes',
+    1 => 'an hour',
+    _ => '$hours hours',
+  };
 }

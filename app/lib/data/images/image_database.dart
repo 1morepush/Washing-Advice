@@ -69,7 +69,7 @@ class ImageDatabase extends _$ImageDatabase {
   /// The size as well as the time, because the time is kept to the second and
   /// a cutout can be made twice in one.
   Future<String?> stamp(String name) async {
-    final size = storedImages.bytes.length;
+    final size = FunctionCallExpression<int>('LENGTH', [storedImages.bytes]);
     final row =
         await (selectOnly(storedImages)
               ..addColumns([storedImages.savedAt, size])

@@ -13,13 +13,20 @@
 @Tags(['e2e'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/data/api/http_sync_remote.dart';
+import 'package:washing_advice/data/images/file_image_store.dart';
+import 'package:washing_advice/data/images/image_store.dart';
+import 'package:washing_advice/data/images/memory_image_store.dart';
+import 'package:washing_advice/features/sync/photo_transfer.dart';
 
 void main() {
   // Guarded rather than assumed. A Flutter-only checkout has no `uv`, and a
@@ -46,6 +53,8 @@ String? _uvIsUnavailable() {
 void _tests() {
   late Process server;
   late Uri baseUrl;
+  final output = <String>[];
+  int? diedWith;
 
   setUpAll(() async {
     final serverDirectory = _findServerDirectory();
@@ -81,7 +90,7 @@ void _tests() {
     );
     // Drained so the child never blocks on a full pipe; kept for the failure
     // message, because "the server did not start" with no output is useless.
-    final output = <String>[];
+    unawaited(server.exitCode.then((code) => diedWith = code));
     server.stdout.transform(utf8.decoder).listen(output.add);
     server.stderr.transform(utf8.decoder).listen(output.add);
 
@@ -89,7 +98,12 @@ void _tests() {
     await _waitForHealth(baseUrl, output);
   });
 
-  tearDownAll(() => server.kill());
+  tearDownAll(() {
+    // A server that fell over makes every test after it fail as a lost
+    // connection, which says nothing about why.
+    expect(diedWith, isNull, reason: 'the server stopped: ${output.join()}');
+    server.kill();
+  });
 
   /// One device: its own storage, its own cursor, the same account.
   ({SyncEngine engine, InMemoryWardrobeRepository items, InMemoryEventLog log})
@@ -272,7 +286,220 @@ void _tests() {
     expect(report.succeeded, isFalse);
     expect(report.failure, isNotNull);
   });
+
+  group('photographs', () {
+    // A phone's browser and a desktop, which name the same picture differently:
+    // one by key and one by where the file is.
+    late Directory folder;
+
+    setUp(() => folder = Directory.systemTemp.createTempSync('sync-e2e-'));
+    tearDown(() => folder.deleteSync(recursive: true));
+
+    _PhotoDevice phone(String token) =>
+        _PhotoDevice(baseUrl, token, MemoryImageStore());
+    _PhotoDevice desktop(String token) =>
+        _PhotoDevice(baseUrl, token, FileImageStore.inDirectory(folder));
+
+    final front = _png(200, 30, 30);
+    final cutout = _png(30, 200, 30);
+
+    test('a photo and its cutout arrive, and only once', () async {
+      final a = desktop(_token('photos'));
+      final b = phone(_token('photos'));
+      await a.add('tee', front, cutout);
+
+      final sent = await a.sync();
+      expect((sent.sent, sent.problem), (2, null));
+      final received = await b.sync();
+      expect((received.received, received.problem), (2, null));
+
+      final photo = (await b.items.byId(
+        const ItemId('tee'),
+      ))!.photos.photos.single;
+      expect(photo.uri, 'wa-memory:tee-front');
+      expect(await b.images.read(photo.uri), front);
+      expect(await b.images.read(photo.cutoutUri!), cutout);
+
+      // And again, both of them, twice over.
+      for (final device in [a, b, a, b]) {
+        device.client.requests.clear();
+        final again = await device.sync();
+        expect((again.moved, again.problem), (0, null));
+        expect(
+          device.client.requests.where((r) => r.contains('/images/')),
+          isEmpty,
+        );
+      }
+      // One photo each, still, however many names it has been known by.
+      for (final device in [a, b]) {
+        final tee = (await device.items.byId(const ItemId('tee')))!;
+        expect(tee.photos.length, 1);
+      }
+    });
+
+    test('nothing on the server says where it was kept', () async {
+      final a = desktop(_token('paths'));
+      await a.add('tee', front, cutout);
+      await a.sync();
+
+      final response = await http.get(
+        baseUrl.resolve('v1/sync'),
+        headers: {'Authorization': 'Bearer ${_token('paths')}'},
+      );
+      expect(response.body, contains('wa-image:tee-front'));
+      expect(response.body, isNot(contains('file:')));
+    });
+
+    test('a different token sees none of it', () async {
+      final a = phone(_token('photos-mine'));
+      await a.add('tee', front, cutout);
+      await a.sync();
+
+      final stranger = HttpSyncRemote(
+        baseUrl: baseUrl,
+        token: _token('photos-theirs'),
+      );
+      expect((await stranger.listPhotos())!.photos, isEmpty);
+      expect(await stranger.getPhoto('tee-front'), isNull);
+      stranger.close();
+    });
+
+    test('deleting the garment deletes them everywhere', () async {
+      final a = desktop(_token('photos-gone'));
+      final b = phone(_token('photos-gone'));
+      await a.add('tee', front, cutout);
+      await a.sync();
+      await b.sync();
+
+      // As the app deletes one: a tombstone that names no photos.
+      final tee = (await b.items.byId(const ItemId('tee')))!;
+      await b.items.save(
+        tee.copyWith(
+          lifecycle: LifecycleState.removed,
+          photos: PhotoSet.empty,
+          updatedAt: _later(1),
+        ),
+      );
+      await b.sync();
+      expect((await b.remote.listPhotos())!.photos, isEmpty);
+
+      expect(folder.listSync(), hasLength(2));
+      final report = await a.sync();
+      expect((report.moved, report.problem), (0, null));
+      expect(folder.listSync(), isEmpty);
+      // And it does not come back from the device that still had it.
+      await b.sync();
+      expect((await b.remote.listPhotos())!.photos, isEmpty);
+    });
+
+    test('a cutout made again replaces the other device\'s', () async {
+      final a = desktop(_token('recut'));
+      final b = phone(_token('recut'));
+      await a.add('tee', front, cutout);
+      await a.sync();
+      await b.sync();
+
+      final better = _png(30, 30, 200);
+      await b.images.save(better, name: 'tee-front-cutout');
+      expect((await b.sync()).sent, 1);
+      expect((await a.sync()).received, 1);
+      final tee = (await a.items.byId(const ItemId('tee')))!;
+      expect(await a.images.read(tee.photos.photos.single.cutoutUri!), better);
+    });
+
+    test('a file that is not a picture does not stop the others', () async {
+      final a = phone(_token('not-a-picture'));
+      await a.add('bad', Uint8List.fromList([1, 2, 3]), cutout);
+      await a.add('tee', front, cutout);
+
+      final report = await a.sync();
+      expect((report.sent, report.refused), (3, 1));
+      expect(report.wasCutOff, isFalse);
+    });
+
+    test('everything can be removed, and the token is finished', () async {
+      final a = phone(_token('wiped'));
+      await a.add('tee', front, cutout);
+      await a.sync();
+      await a.remote.deleteEverything();
+
+      await expectLater(
+        a.remote.listPhotos(),
+        throwsA(isA<SyncFailure>().having((f) => f.statusCode, 'status', 410)),
+      );
+      expect(await a.images.read('wa-memory:tee-front'), front);
+    });
+  });
 }
+
+/// A device with photographs, put together as the app's controller does it.
+class _PhotoDevice {
+  _PhotoDevice(Uri baseUrl, String token, this.images) {
+    remote = HttpSyncRemote(baseUrl: baseUrl, token: token, client: client);
+    addTearDown(remote.close);
+  }
+
+  final ImageStore images;
+  final items = InMemoryWardrobeRepository();
+  final client = _CountingClient();
+  late final HttpSyncRemote remote;
+  final _log = InMemoryEventLog();
+  final _cursor = InMemorySyncCursor();
+  String? _index;
+
+  Future<void> add(String id, Uint8List front, Uint8List cutout) async {
+    final uri = await images.save(front, name: '$id-front');
+    final cutoutUri = await images.save(cutout, name: '$id-front-cutout');
+    await items.save(
+      _item(id: id, name: id).copyWith(
+        photos: PhotoSet([
+          ItemPhoto(
+            uri: uri,
+            cutoutUri: cutoutUri,
+            role: PhotoRole.front,
+            capturedAt: _startedAt,
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<PhotoReport> sync() async {
+    final report = await SyncEngine(
+      items: items,
+      events: _log,
+      remote: PhotoNamingRemote(remote, items: items, images: () => images),
+      cursor: _cursor,
+    ).sync();
+    expect(report.failure, isNull);
+    return PhotoTransfer(
+      items: items,
+      images: images,
+      remote: remote,
+      readIndex: () => _index,
+      writeIndex: (text) async => _index = text,
+    ).run();
+  }
+}
+
+class _CountingClient extends http.BaseClient {
+  final _inner = http.Client();
+  final requests = <String>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    requests.add('${request.method} ${request.url.path}');
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+/// A real one, because the server looks.
+Uint8List _png(int r, int g, int b) => img.encodePng(
+  img.fill(img.Image(width: 24, height: 32), color: img.ColorRgb8(r, g, b)),
+);
 
 /// A wear, recorded now for a day in the past — exactly as the app's recorder
 /// builds one. `recordedAt` is what sync selects on, and stamping it with the

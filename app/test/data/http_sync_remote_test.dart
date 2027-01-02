@@ -8,6 +8,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -273,6 +274,64 @@ void main() {
       expect(report.failure, isNotNull);
     },
   );
+
+  group('photographs', () {
+    test('a server from before them is told apart from a failure', () async {
+      for (final code in [404, 405]) {
+        final remote = remoteThat((_) => http.Response('', code));
+        expect(await remote.listPhotos(), isNull);
+      }
+      final remote = remoteThat((_) => http.Response('', 503));
+      expect(remote.listPhotos(), throwsA(isA<SyncFailure>()));
+    });
+
+    test('one is sent with what it is and what it replaces', () async {
+      final remote = remoteThat((_) => ok({}));
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      await remote.putPhoto('tee-front', bytes, sha256: 'aa');
+      await remote.putPhoto('tee-front', bytes, sha256: 'bb', replacing: 'aa');
+
+      expect(sent.first.url.path, '/v1/sync/images/tee-front');
+      expect(sent.first.bodyBytes, bytes);
+      expect(sent.first.headers['X-Content-SHA256'], 'aa');
+      expect(sent.first.headers['If-None-Match'], '*');
+      expect(sent.last.headers['If-Match'], '"aa"');
+      expect(sent.last.headers, isNot(contains('If-None-Match')));
+    });
+
+    test('one that has gone is null', () async {
+      final remote = remoteThat((_) => http.Response('', 404));
+      expect(await remote.getPhoto('tee-front'), isNull);
+    });
+  });
+
+  group('being asked to wait', () {
+    Future<SyncFailure> refusedFor(String? seconds) async {
+      final remote = remoteThat(
+        (_) => http.Response('', 429, headers: {'retry-after': ?seconds}),
+      );
+      try {
+        await remote.pull();
+      } on SyncFailure catch (failure) {
+        return failure;
+      }
+      throw StateError('it was not refused');
+    }
+
+    test('says how long when it is long', () async {
+      final failure = await refusedFor('${9 * 3600}');
+      expect(failure.isRetryable, isTrue);
+      expect(failure.retryAfter, const Duration(hours: 9));
+      expect(failure.message, contains('9 hours'));
+      expect((await refusedFor('600')).message, contains('10 minutes'));
+    });
+
+    test('and only that it is a pause when it is not', () async {
+      for (final seconds in ['30', null, 'Wed, 21 Oct 2026 07:28:00 GMT']) {
+        expect((await refusedFor(seconds)).message, contains('a pause'));
+      }
+    });
+  });
 
   group('where a token may be sent', () {
     // The token is the only credential, with no revocation. Over plain HTTP

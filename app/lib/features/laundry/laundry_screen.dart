@@ -21,6 +21,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/theme.dart';
 import '../../widgets/garment_glyph.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
@@ -163,7 +164,7 @@ class _LaundryScreenState extends ConsumerState<LaundryScreen>
               // is the one thing the pill is for. They scroll instead, each at
               // its full size.
               if (large) {
-                return _FadedEdges(
+                return FadedEdges(
                   controller: _pillScroll,
                   child: SingleChildScrollView(
                     controller: _pillScroll,
@@ -218,37 +219,48 @@ class _PileView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(pileProvider(pile.stage));
 
-    return items.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => StatusMessage.failure(
-        title: 'Could not read your wardrobe',
-        error: error,
+    return ContentSwitch(
+      alignment: Alignment.center,
+      child: items.when(
+        loading: () => const Center(
+          key: ValueKey('loading'),
+          child: CircularProgressIndicator(),
+        ),
+        error: (error, _) => StatusMessage.failure(
+          key: const ValueKey('error'),
+          title: 'Could not read your wardrobe',
+          error: error,
+        ),
+        data: (data) => data.isEmpty && pile != _Pile.basket
+            ? _Empty(key: ValueKey('empty-${pile.name}'), pile: pile)
+            : ReadableBody(
+                key: ValueKey('data-${pile.name}'),
+                maxWidth: 820,
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 32),
+                  children: [
+                    // Above the plan, and above the empty state. This is the one
+                    // thing somebody opens the app to do on the way past the
+                    // basket, and it is worth nothing if it is below a list.
+                    if (pile == _Pile.basket) ...const [
+                      SizedBox(height: 4),
+                      _WaysIn(),
+                      SizedBox(height: 12),
+                      // Nothing at all unless the weather is on and has a week.
+                      DryingDaysCard(),
+                    ],
+                    if (data.isEmpty)
+                      _Empty(pile: pile)
+                    else ...[
+                      if (pile == _Pile.basket) const _Plan(),
+                      if (pile == _Pile.washing) const WashTimerCard(),
+                      if (pile == _Pile.drying) DryByCard(items: data),
+                      _Items(items: data, pile: pile),
+                    ],
+                  ],
+                ),
+              ),
       ),
-      data: (data) => data.isEmpty && pile != _Pile.basket
-          ? _Empty(pile: pile)
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 32),
-              children: [
-                // Above the plan, and above the empty state. This is the one
-                // thing somebody opens the app to do on the way past the
-                // basket, and it is worth nothing if it is below a list.
-                if (pile == _Pile.basket) ...const [
-                  SizedBox(height: 4),
-                  _WaysIn(),
-                  SizedBox(height: 12),
-                  // Nothing at all unless the weather is on and has a week.
-                  DryingDaysCard(),
-                ],
-                if (data.isEmpty)
-                  _Empty(pile: pile)
-                else ...[
-                  if (pile == _Pile.basket) const _Plan(),
-                  if (pile == _Pile.washing) const WashTimerCard(),
-                  if (pile == _Pile.drying) DryByCard(items: data),
-                  _Items(items: data, pile: pile),
-                ],
-              ],
-            ),
     );
   }
 }
@@ -274,84 +286,91 @@ class _WaysIn extends StatelessWidget {
     final theme = Theme.of(context);
     final rinse = context.rinse;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final wornCard = _WayIn(
+      title: 'What did you wear today?',
+      detail: 'Tap what you had on.',
+      onTap: () => context.push('/laundry/worn'),
+      picture: SizedBox(
+        width: 76,
+        height: 40,
+        child: Stack(
           children: [
-            Expanded(
-              child: _WayIn(
-                title: 'What did you wear today?',
-                detail: 'Tap what you had on.',
-                onTap: () => context.push('/laundry/worn'),
-                picture: SizedBox(
-                  width: 76,
-                  height: 40,
-                  child: Stack(
-                    children: [
-                      for (final (index, kind) in const [
-                        GlyphKind.hoodie,
-                        GlyphKind.jeans,
-                        GlyphKind.tee,
-                      ].indexed)
-                        Positioned(
-                          left: index * 18.0,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: rinse.well,
-                              border: Border.all(
-                                color: theme.cardTheme.color ?? theme.cardColor,
-                                width: 2,
-                              ),
-                            ),
-                            child: SizedBox(
-                              width: 40,
-                              height: 40,
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: GarmentGlyph(
-                                  kind: kind,
-                                  fill: wornTodayStackFill(
-                                    theme.colorScheme,
-                                    kind,
-                                  ),
-                                  edge: rinse.garmentEdge,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _WayIn(
-                title: 'Photograph a pile',
-                detail: 'Get the loads to run.',
-                onTap: () => context.push('/pile'),
-                picture: DecoratedBox(
+            for (final (index, kind) in const [
+              GlyphKind.hoodie,
+              GlyphKind.jeans,
+              GlyphKind.tee,
+            ].indexed)
+              Positioned(
+                left: index * 18.0,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: theme.colorScheme.primaryContainer,
+                    color: rinse.well,
+                    border: Border.all(
+                      color: theme.cardTheme.color ?? theme.cardColor,
+                      width: 2,
+                    ),
                   ),
-                  child: SizedBox.square(
-                    dimension: 40,
-                    child: Icon(
-                      Icons.photo_camera_outlined,
-                      size: 22,
-                      color: theme.colorScheme.onPrimaryContainer,
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: GarmentGlyph(
+                        kind: kind,
+                        fill: wornTodayStackFill(theme.colorScheme, kind),
+                        edge: rinse.garmentEdge,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
+      ),
+    );
+    final pileCard = _WayIn(
+      title: 'Photograph a pile',
+      detail: 'Get the loads to run.',
+      onTap: () => context.push('/pile'),
+      picture: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: theme.colorScheme.primaryContainer,
+        ),
+        child: SizedBox.square(
+          dimension: 40,
+          child: Icon(
+            Icons.photo_camera_outlined,
+            size: 22,
+            color: theme.colorScheme.onPrimaryContainer,
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final large = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+          if (large && constraints.maxWidth < 380) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [wornCard, const SizedBox(height: 12), pileCard],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: wornCard),
+                const SizedBox(width: 12),
+                Expanded(child: pileCard),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -487,7 +506,7 @@ class _Plan extends ConsumerWidget {
     final plan = ref.watch(laundryPlanProvider).valueOrNull;
     if (plan == null) return const SizedBox.shrink();
 
-    return Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final load in plan.loads)
@@ -533,6 +552,13 @@ class _Plan extends ConsumerWidget {
             ),
           ),
       ],
+    );
+    if (MediaQuery.disableAnimationsOf(context)) return content;
+    return AnimatedSize(
+      duration: arrival,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: content,
     );
   }
 }
@@ -609,7 +635,7 @@ class _Items extends ConsumerWidget {
     final stages = context.stageColors;
     final next = _next;
 
-    return Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (next != null)
@@ -687,11 +713,18 @@ class _Items extends ConsumerWidget {
         ),
       ],
     );
+    if (MediaQuery.disableAnimationsOf(context)) return content;
+    return AnimatedSize(
+      duration: arrival,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: content,
+    );
   }
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.pile});
+  const _Empty({required this.pile, super.key});
 
   final _Pile pile;
 
@@ -725,47 +758,3 @@ Color wornTodayStackFill(ColorScheme scheme, GlyphKind kind) => switch (kind) {
   GlyphKind.jeans => scheme.onSurfaceVariant,
   _ => scheme.onSurface,
 };
-
-/// Fades the edge of a horizontally scrolling row that has more beyond it, so
-/// it is plain that it scrolls. Nothing is faded on a side that is at its end.
-class _FadedEdges extends StatelessWidget {
-  const _FadedEdges({required this.controller, required this.child});
-
-  final ScrollController controller;
-  final Widget child;
-
-  static const _fade = 20.0;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => ListenableBuilder(
-      listenable: controller,
-      builder: (context, child) {
-        // Before the first layout there is no position: assume more to the
-        // right, which is the case that needs the hint.
-        final position =
-            controller.hasClients && controller.position.hasContentDimensions
-            ? controller.position
-            : null;
-        final more =
-            position == null || position.pixels < position.maxScrollExtent - 1;
-        final before = position != null && position.pixels > 1;
-        final f = (_fade / constraints.maxWidth).clamp(0.0, 0.2);
-        return ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (rect) => LinearGradient(
-            colors: [
-              if (before) const Color(0x00FFFFFF) else const Color(0xFFFFFFFF),
-              const Color(0xFFFFFFFF),
-              const Color(0xFFFFFFFF),
-              if (more) const Color(0x00FFFFFF) else const Color(0xFFFFFFFF),
-            ],
-            stops: [0, f, 1 - f, 1],
-          ).createShader(rect),
-          child: child,
-        );
-      },
-      child: child,
-    ),
-  );
-}

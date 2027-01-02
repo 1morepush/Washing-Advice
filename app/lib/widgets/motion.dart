@@ -4,8 +4,13 @@
 /// decoration that has to be waited for. So it is short, it never blocks a
 /// tap, and all of it is gone when the phone asks for reduced motion.
 ///
-///  * [Pressable] — a tile or card gives a little under the finger.
+///  * [Pressable] — a tile or card gives a little under the finger and answers
+///    a pointer hovering over it.
 ///  * [Arrive] — content that has just been swapped fades and slides in.
+///  * [Reveal] — newly shown content (a streamed step, a first-time card) eases
+///    in once without re-running on rebuilds.
+///  * [ContentSwitch] — loading-to-content and state swaps fade cleanly.
+///  * [SmoothExpand] — inline detail panels open and close smoothly.
 ///  * [GarmentHero] — a garment's picture travels from the wardrobe to its page.
 ///  * [BrowserBack] and [CalmCupertinoTransitions] — no second slide after the
 ///    browser has already played its own.
@@ -29,7 +34,8 @@ const quick = Duration(milliseconds: 140);
 /// A change of content.
 const arrival = Duration(milliseconds: 240);
 
-/// Shrinks its child slightly while a finger is down on it.
+/// Shrinks its child slightly while a finger is down on it, and gives a gentle
+/// lift when a mouse or trackpad hovers over it.
 ///
 /// Watches the pointer without claiming it, so whatever the child does with a
 /// tap, a long-press or a scroll is unchanged. Lets go as soon as the finger
@@ -51,6 +57,7 @@ class _PressableState extends State<Pressable> {
   static const _slop = 10.0;
 
   Offset? _downAt;
+  bool _hovered = false;
 
   void _release([Object? _]) {
     // Still told about a finger after its card has gone: a long-press that
@@ -58,26 +65,170 @@ class _PressableState extends State<Pressable> {
     if (mounted && _downAt != null) setState(() => _downAt = null);
   }
 
+  void _setHovered(bool value) {
+    if (mounted && _hovered != value) setState(() => _hovered = value);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
-    return Listener(
-      onPointerDown: (event) => setState(() => _downAt = event.position),
-      onPointerMove: (event) {
-        final from = _downAt;
-        if (from != null && (event.position - from).distance > _slop) {
-          _release();
-        }
-      },
-      onPointerUp: _release,
-      onPointerCancel: _release,
-      child: AnimatedScale(
-        scale: _downAt != null && !MediaQuery.disableAnimationsOf(context)
-            ? 0.965
-            : 1,
-        duration: quick,
-        curve: Curves.easeOut,
-        child: widget.child,
+    final still = MediaQuery.disableAnimationsOf(context);
+    final scale = still
+        ? 1.0
+        : _downAt != null
+        ? 0.965
+        : _hovered
+        ? 1.01
+        : 1.0;
+
+    return MouseRegion(
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) => _setHovered(false),
+      child: Listener(
+        onPointerDown: (event) => setState(() => _downAt = event.position),
+        onPointerMove: (event) {
+          final from = _downAt;
+          if (from != null && (event.position - from).distance > _slop) {
+            _release();
+          }
+        },
+        onPointerUp: _release,
+        onPointerCancel: _release,
+        child: AnimatedScale(
+          scale: scale,
+          duration: motion(context, quick),
+          curve: Curves.easeOut,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades and nudges [child] into place once when it first enters the tree.
+///
+/// For newly appearing rows or streamed steps — never use this on every tile
+/// in a long scrolling list, where offscreen items rebuild as they enter view.
+/// Instant under reduced motion, and does not replay on parent rebuilds.
+class Reveal extends StatefulWidget {
+  const Reveal({
+    required this.child,
+    this.from = const Offset(0, 0.04),
+    this.duration = arrival,
+    super.key,
+  });
+
+  final Offset from;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+  late final Animation<double> _eased = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _eased.drive(Tween(begin: 0.25, end: 1)),
+    child: SlideTransition(
+      position: _eased.drive(Tween(begin: widget.from, end: Offset.zero)),
+      child: widget.child,
+    ),
+  );
+}
+
+/// Cross-fades cleanly between loading, empty, error and loaded states.
+///
+/// Pass a distinct [Key] on each logical state (e.g. `ValueKey('loading')` vs
+/// `ValueKey('data')`). Input is never delayed, and under reduced motion the
+/// swap is immediate.
+class ContentSwitch extends StatelessWidget {
+  const ContentSwitch({
+    required this.child,
+    this.duration = arrival,
+    this.alignment = Alignment.topCenter,
+    super.key,
+  });
+
+  final Widget child;
+  final Duration duration;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = motion(context, duration);
+    return AnimatedSwitcher(
+      duration: active,
+      reverseDuration: motion(context, quick),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: alignment,
+        children: [...previousChildren, ?currentChild],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Opens and closes an inline detail panel smoothly, or jumps under reduced
+/// motion.
+class SmoothExpand extends StatelessWidget {
+  const SmoothExpand({required this.expanded, required this.child, super.key});
+
+  final bool expanded;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Skip AnimatedSize under reduced motion: passing Duration.zero triggers a
+    // Flutter assertion when the child shrinks inside performLayout.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return expanded ? child : const SizedBox.shrink();
+    }
+    return ClipRect(
+      child: AnimatedSize(
+        duration: arrival,
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: expanded
+            ? TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: arrival,
+                curve: Curves.easeOutCubic,
+                builder: (_, value, child) =>
+                    Opacity(opacity: value, child: child),
+                child: child,
+              )
+            : const SizedBox(width: double.infinity),
       ),
     );
   }

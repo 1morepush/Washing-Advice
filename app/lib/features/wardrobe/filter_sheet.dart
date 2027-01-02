@@ -176,23 +176,33 @@ class FilterSheet extends ConsumerWidget {
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Row(
-              children: [
-                if (query != WardrobeScreen.baseline) ...[
-                  FilledButton.tonalIcon(
-                    onPressed: () => saveCurrentFilter(context, ref),
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                    label: const Text('Save'),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const _ResultCount(),
-                  ),
-                ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final hasSave = query != WardrobeScreen.baseline;
+                final save = FilledButton.tonalIcon(
+                  onPressed: () => saveCurrentFilter(context, ref),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: const Text('Save'),
+                );
+                final show = FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const _ResultCount(),
+                );
+                final large = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+                if (hasSave && large && constraints.maxWidth < 400) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [save, const SizedBox(height: 8), show],
+                  );
+                }
+                return Row(
+                  children: [
+                    if (hasSave) ...[save, const SizedBox(width: 8)],
+                    Expanded(child: show),
+                  ],
+                );
+              },
             ),
           ),
         ),

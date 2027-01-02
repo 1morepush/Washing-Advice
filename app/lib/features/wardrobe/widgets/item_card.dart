@@ -115,26 +115,55 @@ class ItemCard extends StatelessWidget {
                         left: 6,
                         child: CountBadge('×$copies'),
                       ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Row(
-                        children: [
-                          if (item.needsCareTagScan)
-                            Icon(
-                              Icons.document_scanner_outlined,
-                              size: 18,
-                              color: theme.colorScheme.tertiary,
+                    if (item.needsCareTagScan || item.isFavorite)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: DecoratedBox(
+                          // Soft card pill behind the corner icons so they stay
+                          // readable on the mid-grey tile and over real photos
+                          // in Light, Dark and AMOLED.
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerLowest
+                                .withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(999),
+                            border: context.rinse.cardEdge == BorderSide.none
+                                ? null
+                                : Border.fromBorderSide(context.rinse.cardEdge),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 3,
                             ),
-                          if (item.isFavorite)
-                            Icon(
-                              Icons.star,
-                              size: 18,
-                              color: context.rinse.textAccent,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.needsCareTagScan)
+                                  Semantics(
+                                    label: 'Needs care label scan',
+                                    child: Icon(
+                                      Icons.document_scanner_outlined,
+                                      size: 16,
+                                      color: theme.colorScheme.tertiary,
+                                    ),
+                                  ),
+                                if (item.needsCareTagScan && item.isFavorite)
+                                  const SizedBox(width: 2),
+                                if (item.isFavorite)
+                                  Semantics(
+                                    label: 'Favorite',
+                                    child: Icon(
+                                      Icons.star,
+                                      size: 16,
+                                      color: context.rinse.textAccent,
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

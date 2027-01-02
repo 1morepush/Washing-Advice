@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/color_dot.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/notice.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
@@ -30,24 +31,37 @@ class BuyScreen extends ConsumerWidget {
         leading: backLeading(context, '/more'),
         title: const Text('Should I buy this?'),
       ),
-      body: switch (state) {
-        BuyIdle() => const _Ask(),
-        BuyFailed(:final message) => _Ask(problem: message),
-        BuyReading(:final fromLink) => LoadingView(
-          title: fromLink ? "Reading the shop's page" : 'Looking at it',
-          detail: 'Then it is compared with what you own.',
-        ),
-        final BuyConsidering now =>
-          check == null
-              ? const Center(child: CircularProgressIndicator())
-              : _Answer(state: now, check: check),
-      },
+      body: ContentSwitch(
+        child: switch (state) {
+          BuyIdle() => const _Ask(key: ValueKey('idle')),
+          BuyFailed(:final message) => _Ask(
+            key: const ValueKey('failed'),
+            problem: message,
+          ),
+          BuyReading(:final fromLink) => LoadingView(
+            key: const ValueKey('reading'),
+            title: fromLink ? "Reading the shop's page" : 'Looking at it',
+            detail: 'Then it is compared with what you own.',
+          ),
+          final BuyConsidering now =>
+            check == null
+                ? const Center(
+                    key: ValueKey('loading'),
+                    child: CircularProgressIndicator(),
+                  )
+                : _Answer(
+                    key: const ValueKey('answer'),
+                    state: now,
+                    check: check,
+                  ),
+        },
+      ),
     );
   }
 }
 
 class _Ask extends ConsumerStatefulWidget {
-  const _Ask({this.problem});
+  const _Ask({this.problem, super.key});
 
   final String? problem;
 
@@ -164,7 +178,7 @@ class _AskState extends ConsumerState<_Ask> {
 }
 
 class _Answer extends ConsumerWidget {
-  const _Answer({required this.state, required this.check});
+  const _Answer({required this.state, required this.check, super.key});
 
   final BuyConsidering state;
   final PurchaseCheck check;
@@ -304,6 +318,7 @@ class _Answer extends ConsumerWidget {
                           Tooltip(
                             message: item.displayName,
                             child: InkWell(
+                              borderRadius: context.rinse.tileBorderRadius,
                               onTap: () =>
                                   context.push('/item/${item.id.value}'),
                               child: Semantics(
@@ -378,7 +393,7 @@ class _Answer extends ConsumerWidget {
                               children: [
                                 ColorDot(Color(0xFF000000 | family.swatch.rgb)),
                                 const SizedBox(width: 10),
-                                Text(family.label),
+                                Flexible(child: Text(family.label)),
                               ],
                             ),
                           ),

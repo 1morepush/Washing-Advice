@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 import 'list/listing_card.dart';
@@ -89,22 +90,32 @@ class _SellScreenState extends ConsumerState<SellScreen> {
               label: const Text('New listing'),
             )
           : null,
-      body: listings.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Shown, not swallowed: a Sell tab that read as empty because the
-        // database would not open would invite somebody to start their listings
-        // again.
-        error: (error, _) => StatusMessage.failure(
-          title: 'Could not load your listings',
-          detail:
-              'Something went wrong reading your listings. They are still on '
-              'this device — try again, and if it keeps happening the detail '
-              'below is what to report.',
-          error: error,
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: listings.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          // Shown, not swallowed: a Sell tab that read as empty because the
+          // database would not open would invite somebody to start their listings
+          // again.
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not load your listings',
+            detail:
+                'Something went wrong reading your listings. They are still on '
+                'this device — try again, and if it keeps happening the detail '
+                'below is what to report.',
+            error: error,
+          ),
+          data: (all) => all.isEmpty
+              ? const SellEmptyState(key: ValueKey('empty'))
+              : ReadableBody(
+                  key: const ValueKey('data'),
+                  child: _Listings(groups: ListingGroups.of(all), now: now),
+                ),
         ),
-        data: (all) => all.isEmpty
-            ? const SellEmptyState()
-            : _Listings(groups: ListingGroups.of(all), now: now),
       ),
     );
   }

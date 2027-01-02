@@ -18,6 +18,7 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../widgets/rinse_kit.dart';
 import 'outfit_controller.dart';
 import 'outfit_pieces.dart';
 import 'outfit_source.dart';
@@ -98,51 +99,55 @@ class OutfitsScreen extends ConsumerWidget {
                         refreshWeather(ref);
                         await ref.read(forecastProvider.future);
                       },
-                      child: ListView(
-                        // Always scrollable so the gesture works on a short list.
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                        children: [
-                          WeatherStrip(reasons: shared),
-                          const SourceHeader(OutfitSource.wardrobe),
-                          ...suggestions.when(
-                            loading: () => const [
-                              SectionNote(
-                                icon: Icons.style_outlined,
-                                busy: true,
-                                title: 'Putting outfits together…',
-                              ),
-                            ],
-                            error: (error, _) => [
-                              SectionNote(
-                                icon: Icons.error_outline,
-                                title: 'Could not suggest an outfit',
-                                detail:
-                                    'Something went wrong reading your wardrobe. '
-                                    'It is still on this device — try again, and '
-                                    'if it keeps happening the detail below is '
-                                    'what to report.',
-                                technical: '$error',
-                              ),
-                            ],
-                            data: (list) => list.isEmpty
-                                ? [_Empty(occasion: request.occasion)]
-                                : [
-                                    for (final suggestion in list)
-                                      _SuggestionCard(
-                                        suggestion: suggestion,
-                                        occasion: request.occasion,
-                                        alreadySaid: shared,
-                                      ),
-                                  ],
-                          ),
-                          // After the outfits, not before them: worth knowing,
-                          // but not worth pushing the first outfit off a phone.
-                          const WeatherGaps(),
-                          const SourceCaption(OutfitSource.wardrobe),
-                          const SizedBox(height: 16),
-                          const StylistSection(),
-                        ],
+                      child: ReadableBody(
+                        maxWidth: 820,
+                        child: ListView(
+                          // Always scrollable so the gesture works on a short list.
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                          children: [
+                            WeatherStrip(reasons: shared),
+                            const SizedBox(height: 8),
+                            const SourceHeader(OutfitSource.wardrobe),
+                            ...suggestions.when(
+                              loading: () => const [
+                                SectionNote(
+                                  icon: Icons.style_outlined,
+                                  busy: true,
+                                  title: 'Putting outfits together…',
+                                ),
+                              ],
+                              error: (error, _) => [
+                                SectionNote(
+                                  icon: Icons.error_outline,
+                                  title: 'Could not suggest an outfit',
+                                  detail:
+                                      'Something went wrong reading your wardrobe. '
+                                      'It is still on this device — try again, and '
+                                      'if it keeps happening the detail below is '
+                                      'what to report.',
+                                  technical: '$error',
+                                ),
+                              ],
+                              data: (list) => list.isEmpty
+                                  ? [_Empty(occasion: request.occasion)]
+                                  : [
+                                      for (final suggestion in list)
+                                        _SuggestionCard(
+                                          suggestion: suggestion,
+                                          occasion: request.occasion,
+                                          alreadySaid: shared,
+                                        ),
+                                    ],
+                            ),
+                            // After the outfits, not before them: worth knowing,
+                            // but not worth pushing the first outfit off a phone.
+                            const WeatherGaps(),
+                            const SourceCaption(OutfitSource.wardrobe),
+                            const SizedBox(height: 16),
+                            const StylistSection(),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -197,24 +202,23 @@ class _OccasionBar extends StatelessWidget {
   final ValueChanged<Occasion> onChanged;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 56,
-    child: ListView(
+  Widget build(BuildContext context) => FadedEdges(
+    child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      children: [
-        for (final occasion in Occasion.values)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Center(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: [
+          for (final occasion in Occasion.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
                 label: Text(occasion.label),
                 selected: occasion == selected,
                 onSelected: (_) => onChanged(occasion),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -353,52 +357,51 @@ class _Options extends ConsumerWidget {
       season == Season.allSeason ? 'Any season' : season.label;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SizedBox(
-    height: 48,
-    child: ListView(
+  Widget build(BuildContext context, WidgetRef ref) => FadedEdges(
+    child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      children: [
-        for (final control in [
-          MenuAnchor(
-            menuChildren: [
-              for (final season in Season.values)
-                MenuItemButton(
-                  onPressed: () => onChanged(_copy(request, season: season)),
-                  child: Text(_name(season)),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Row(
+        children: [
+          for (final control in [
+            MenuAnchor(
+              menuChildren: [
+                for (final season in Season.values)
+                  MenuItemButton(
+                    onPressed: () => onChanged(_copy(request, season: season)),
+                    child: Text(_name(season)),
+                  ),
+              ],
+              builder: (context, menu, _) => ActionChip(
+                tooltip: 'Choose a season',
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_name(request.season)),
+                    const Icon(Icons.arrow_drop_down, size: 20),
+                  ],
                 ),
-            ],
-            builder: (context, menu, _) => ActionChip(
-              tooltip: 'Choose a season',
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_name(request.season)),
-                  const Icon(Icons.arrow_drop_down, size: 20),
-                ],
+                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
               ),
-              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
             ),
-          ),
-          FilterChip(
-            label: const Text('With a layer'),
-            selected: request.includeOuterwear,
-            onSelected: (on) => onChanged(_copy(request, includeOuterwear: on)),
-          ),
-          // Only when there is weather to ignore.
-          if (ref.watch(weatherViewProvider) is WeatherReady)
             FilterChip(
-              label: const Text('Ignore the weather'),
-              selected: ref.watch(ignoreWeatherProvider),
+              label: const Text('With a layer'),
+              selected: request.includeOuterwear,
               onSelected: (on) =>
-                  ref.read(ignoreWeatherProvider.notifier).state = on,
+                  onChanged(_copy(request, includeOuterwear: on)),
             ),
-        ])
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Center(child: control),
-          ),
-      ],
+            // Only when there is weather to ignore.
+            if (ref.watch(weatherViewProvider) is WeatherReady)
+              FilterChip(
+                label: const Text('Ignore the weather'),
+                selected: ref.watch(ignoreWeatherProvider),
+                onSelected: (on) =>
+                    ref.read(ignoreWeatherProvider.notifier).state = on,
+              ),
+          ])
+            Padding(padding: const EdgeInsets.only(right: 8), child: control),
+        ],
+      ),
     ),
   );
 }

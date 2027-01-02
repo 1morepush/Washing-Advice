@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/notice.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
@@ -60,44 +62,55 @@ class WeekPlanScreen extends ConsumerWidget {
         leading: backLeading(context, '/more'),
         title: const Text('Plan the week'),
       ),
-      body: items.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => StatusMessage.failure(
-          title: 'Could not read your wardrobe',
-          error: error,
-        ),
-        data: (items) {
-          if (items.isEmpty) {
-            return EmptyView(
-              icon: Icons.event_note_outlined,
-              title: 'Nothing to plan with yet',
-              message: 'Add some clothes first, then lay out your week here.',
-              action: FilledButton(
-                onPressed: () => context.push('/scan'),
-                child: const Text('Add a garment'),
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: items.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not read your wardrobe',
+            error: error,
+          ),
+          data: (items) {
+            if (items.isEmpty) {
+              return EmptyView(
+                key: const ValueKey('empty'),
+                icon: Icons.event_note_outlined,
+                title: 'Nothing to plan with yet',
+                message: 'Add some clothes first, then lay out your week here.',
+                action: FilledButton(
+                  onPressed: () => context.push('/scan'),
+                  child: const Text('Add a garment'),
+                ),
+              );
+            }
+            final byId = {for (final item in items) item.id: item};
+            return ReadableBody(
+              key: const ValueKey('data'),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: [
+                  for (var i = 0; i < planDays; i++)
+                    Padding(
+                      key: ValueKey(today.plusDays(i)),
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _Day(date: today.plusDays(i), byId: byId),
+                    ),
+                  Text(
+                    'Your plan stays on this device and is in its backup.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             );
-          }
-          final byId = {for (final item in items) item.id: item};
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              for (var i = 0; i < planDays; i++)
-                Padding(
-                  key: ValueKey(today.plusDays(i)),
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _Day(date: today.plusDays(i), byId: byId),
-                ),
-              Text(
-                'Your plan stays on this device and is in its backup.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -199,6 +212,7 @@ class _Day extends ConsumerWidget {
                   Tooltip(
                     message: item.displayName,
                     child: InkWell(
+                      borderRadius: context.rinse.tileBorderRadius,
                       onTap: () => context.push('/item/${item.id.value}'),
                       child: Semantics(
                         label: item.displayName,

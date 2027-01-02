@@ -37,17 +37,19 @@ class OutfitPieces extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: rinse.garmentTile,
-            borderRadius: rinse.tileBorderRadius,
-          ),
-          child: Stack(
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _maxSide),
-                  child: AspectRatio(
+        // Capped so a wide screen doesn't stretch the grey tile into a vast
+        // banner around four garments.
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxSide),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: rinse.garmentTile,
+                borderRadius: rinse.tileBorderRadius,
+              ),
+              child: Stack(
+                children: [
+                  AspectRatio(
                     aspectRatio: 1,
                     child: LayoutBuilder(
                       builder: (context, box) => Stack(
@@ -68,20 +70,20 @@ class OutfitPieces extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: IconButton(
+                      tooltip: 'Save or send a picture',
+                      onPressed: () => showOutfitPicture(context, items: items),
+                      // The page's ink: the quieter icon colour is lost on the grey.
+                      color: Theme.of(context).colorScheme.onSurface,
+                      icon: const Icon(Icons.ios_share, size: 20),
+                    ),
+                  ),
+                ],
               ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: IconButton(
-                  tooltip: 'Save or send a picture',
-                  onPressed: () => showOutfitPicture(context, items: items),
-                  // The page's ink: the quieter icon colour is lost on the grey.
-                  color: Theme.of(context).colorScheme.onSurface,
-                  icon: const Icon(Icons.ios_share, size: 20),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 10),

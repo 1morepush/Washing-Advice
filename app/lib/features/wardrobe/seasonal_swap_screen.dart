@@ -19,6 +19,7 @@ import '../../core/providers.dart';
 import '../../widgets/back_navigation.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/rinse_kit.dart';
+import '../../widgets/status_message.dart';
 import '../history/undo.dart';
 import '../laundry/laundry_controller.dart';
 import '../weather/weather_providers.dart';
@@ -107,7 +108,10 @@ class _SeasonalSwapScreenState extends ConsumerState<SeasonalSwapScreen> {
       ),
       body: owned.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('$error')),
+        error: (error, _) => StatusMessage.failure(
+          title: 'Could not read your wardrobe',
+          error: error,
+        ),
         data: (items) {
           final plan = planSwap(items, season);
           final chosen = [

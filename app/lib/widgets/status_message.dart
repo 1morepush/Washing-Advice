@@ -43,12 +43,14 @@ class StatusMessage extends StatelessWidget {
         'device — try again, and if it keeps happening the detail below is '
         'what to report.',
     Widget? action,
+    Key? key,
   }) => StatusMessage(
     icon: Icons.error_outline,
     title: title,
     detail: detail,
     action: action,
     technical: '$error',
+    key: key,
   );
 
   final IconData icon;

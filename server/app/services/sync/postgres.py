@@ -64,6 +64,10 @@ from app.services.sync.store import (
 
 logger = logging.getLogger(__name__)
 
+# The pool's own warnings name the host, the user and the database. What went
+# wrong is logged here instead, by class, in `_run`.
+logging.getLogger("psycopg.pool").setLevel(logging.CRITICAL)
+
 T = TypeVar("T")
 
 _SCHEMA = """

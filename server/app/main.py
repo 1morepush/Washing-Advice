@@ -69,6 +69,13 @@ def create_app() -> FastAPI:
         allow_origin_regex=r"http://localhost(:\d+)?",
         allow_methods=["*"],
         allow_headers=["*"],
+        # A browser hides every header it was not told about from the page, and
+        # without this one the app cannot tell a minute's wait from a day's.
+        expose_headers=["Retry-After"],
+        # For a server at home. Some browsers ask, before letting a public page
+        # talk to a private address, whether that address expects it. Which
+        # pages may is still decided by the origins above.
+        allow_private_network=True,
     )
 
     install_error_handlers(app)

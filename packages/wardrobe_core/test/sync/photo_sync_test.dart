@@ -26,12 +26,12 @@ void main() {
         'file:///images/abc.txt',
         'file:///images/..%2F..%2Fetc.png',
         'file:///images/.png',
-        'wa-photo:../../etc/passwd',
-        'wa-photo:a..b',
-        'wa-photo:a/b',
-        r'wa-photo:a%5Cb',
-        'wa-photo:.hidden',
-        'wa-photo:${'x' * 201}',
+        'wa-image:../../etc/passwd',
+        'wa-image:a..b',
+        'wa-image:a/b',
+        r'wa-image:a%5Cb',
+        'wa-image:.hidden',
+        'wa-image:${'x' * 201}',
       ]) {
         expect(photoNameIn(uri), isNull, reason: uri);
       }
@@ -122,6 +122,10 @@ void main() {
         {'a-front': false, 'a-cut': true, 'worn-1-1': false},
       );
       expect(shown, hasLength(3));
+      expect(
+        shown.last.owners,
+        {const ItemId('b'), const ItemId('c')},
+      );
     });
   });
 

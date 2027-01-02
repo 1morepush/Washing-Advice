@@ -9,15 +9,19 @@
 /// This file holds the rules and nothing that touches a file or a network.
 library;
 
+import '../shared/ids.dart';
 import '../wardrobe/model/lifecycle.dart';
 import '../wardrobe/model/photo.dart';
 import '../wardrobe/model/wardrobe_item.dart';
 
 /// The scheme a picture's URI has while it is between devices.
 ///
-/// Used for photographs no other device has been told of yet, so that the path
-/// of somebody's home folder is not what gets sent.
-const String sharedPhotoScheme = 'wa-photo';
+/// Sent in place of a device's own URI, so that the path of somebody's home
+/// folder does not leave it. It is the one the browser's storage already uses,
+/// deliberately: that is what a phone with an older version of the app holds,
+/// and seeing its own photographs come back under another name it would show
+/// each of them twice.
+const String sharedPhotoScheme = 'wa-image';
 
 /// A picture's name as a URI that belongs to no device in particular.
 String sharedPhotoUri(String name) => '$sharedPhotoScheme:$name';
@@ -41,7 +45,7 @@ String? photoNameIn(String uri) {
       // Every stored file ends this way, whatever format is inside it.
       if (!last.endsWith('.png')) return null;
       name = last.substring(0, last.length - '.png'.length);
-    case sharedPhotoScheme || 'wa-image' || 'wa-memory':
+    case sharedPhotoScheme || 'wa-memory':
       name = parsed.path;
     default:
       return null;
@@ -59,12 +63,20 @@ bool isHandFinishedCutout(String nameOrUri) =>
 
 /// A picture some garment shows, and what it is.
 final class SharedPhoto {
-  const SharedPhoto({required this.name, required this.isCutout});
+  const SharedPhoto({
+    required this.name,
+    required this.isCutout,
+    this.owners = const {},
+  });
 
   final String name;
 
   /// Made from a photograph rather than being one, and so replaceable.
   final bool isCutout;
+
+  /// The garments that show it. What tells a picture nobody wants any more
+  /// from one whose garment this device has simply never heard of.
+  final Set<ItemId> owners;
 
   /// Every picture [items] show between them, each once, in order.
   ///
@@ -72,22 +84,24 @@ final class SharedPhoto {
   /// is one picture, and a picture that is anywhere an original is an original.
   static List<SharedPhoto> shownBy(Iterable<WardrobeItem> items) {
     final cutouts = <String, bool>{};
-    void add(String? uri, {required bool isCutout}) {
+    final owners = <String, Set<ItemId>>{};
+    void add(ItemId owner, String? uri, {required bool isCutout}) {
       final name = uri == null ? null : photoNameIn(uri);
       if (name == null) return;
       cutouts.update(name, (was) => was && isCutout, ifAbsent: () => isCutout);
+      (owners[name] ??= {}).add(owner);
     }
 
     for (final item in items) {
       if (item.lifecycle == LifecycleState.removed) continue;
       for (final photo in item.photos.photos) {
-        add(photo.uri, isCutout: false);
-        add(photo.cutoutUri, isCutout: true);
+        add(item.id, photo.uri, isCutout: false);
+        add(item.id, photo.cutoutUri, isCutout: true);
       }
     }
     return [
       for (final MapEntry(:key, :value) in cutouts.entries)
-        SharedPhoto(name: key, isCutout: value),
+        SharedPhoto(name: key, isCutout: value, owners: owners[key]!),
     ];
   }
 }

@@ -352,6 +352,31 @@ class TestPictures:
         assert not store.delete_image(ACCOUNT, "front")
         assert store.images(ACCOUNT) == ()
 
+    def test_only_one_of_many_at_once_gets_to_be_first(self, store: SyncStore) -> None:
+        # Every device that saw no picture under this name sends its own.
+        sent = [picture("front", str(n).encode()) for n in range(6)]
+        start = threading.Barrier(len(sent))
+        kept: list[StoredImage] = []
+        refused: list[Exception] = []
+
+        def send(image: StoredImage, data: bytes) -> None:
+            start.wait()
+            try:
+                store.put_image(ACCOUNT, image, data, expected=ABSENT)
+                kept.append(image)
+            except ImageConflictError as error:
+                refused.append(error)
+
+        threads = [threading.Thread(target=send, args=one) for one in sent]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert len(kept) == 1
+        assert len(refused) == len(sent) - 1
+        assert store.images(ACCOUNT) == (kept[0],)
+
 
 class TestStorageLimits:
     def test_a_picture_over_the_account_limit_is_refused(self, make_store: MakeStore) -> None:
@@ -536,6 +561,10 @@ class TestAnUnreachableDatabase:
             store.close()
         assert "127.0.0.1" not in str(raised.value)
         assert "hunter2" not in caplog.text
+        # The driver's own warnings would say where and as whom.
+        assert "127.0.0.1" not in caplog.text
+        assert "someone" not in caplog.text
+        assert "sync database:" in caplog.text
 
 
 class TestTheConnectionString:

@@ -39,9 +39,7 @@ const shimEnd = '<!-- wa-pin-shim:end -->';
 const _bootstrapTag = '<script src="flutter_bootstrap.js" async></script>';
 
 /// The app's rule for what its page may run (see `web/index.html`).
-final _policyTag = RegExp(
-  r'<meta http-equiv="Content-Security-Policy"[^>]*>',
-);
+final _policyTag = RegExp(r'<meta http-equiv="Content-Security-Policy"[^>]*>');
 
 /// Thrown for anything the person running this needs to be told in words.
 class SiteError implements Exception {
@@ -381,12 +379,14 @@ void _prepareEarlier(Directory dir, String base, String version, String bar) {
     // that lists the app's scripts by hash. This page shows nothing but the bar
     // and the frame, and app.html in the frame keeps the policy it was built
     // with.
-    html.replaceFirst(_policyTag, '').replaceFirst(
-      _bootstrapTag,
-      bar
-          .replaceAll('{{version}}', version)
-          .replaceAll('{{marker}}', barMarker),
-    ),
+    html
+        .replaceFirst(_policyTag, '')
+        .replaceFirst(
+          _bootstrapTag,
+          bar
+              .replaceAll('{{version}}', version)
+              .replaceAll('{{marker}}', barMarker),
+        ),
   );
 
   final worker = File('${dir.path}/flutter_service_worker.js');

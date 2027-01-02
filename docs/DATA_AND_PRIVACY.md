@@ -25,8 +25,10 @@ On your phone, and nowhere else unless you send it somewhere.
   [Backup and restore](SELF_HOSTING.md#backup-and-restore). On an iPhone's home-screen web app,
   clearing site data erases the wardrobe, so make one now and then.
 - **Nothing in this repository is anybody's real wardrobe.** The screenshots are
-  a seeded demo build (`app/lib/main_demo.dart`) with invented garments and
-  drawn illustrations, generated in a container with no camera.
+  a seeded demo build (`app/lib/main_demo.dart`) with an invented
+  wardrobe. The clothes in the pictures are openly licensed photographs by other
+  people, [credited here](DEMO_PHOTO_CREDITS.md). They
+  are in the demo only, not in the app itself.
 
 **What does leave the phone: the photographs you scan.** Identifying a garment,
 reading a care label, sorting a pile, removing a background, looking at a stain
@@ -165,9 +167,10 @@ Stated plainly, because the code says so too.
   memory rather than the Gemini allowance, so it has its own per-address limit
   (12 a minute, 600 a day) and at most three in flight at once. *Redo cutouts*
   waits out a refusal rather than failing.
-- **The demo cutouts are of drawn shapes, not photographs.** There are no
-  garments in a build container. The *cutouts* are genuine output from the
-  shipping remover; the things it was run on are illustrations.
+- **The demo cutouts were made ahead of time.** They are genuine output from the
+  shipping remover, run on real photographs, but the demo does not cut anything
+  out while you use it. The photographs were also chosen because they cut out
+  well; a cluttered one can come out worse.
 - **Item matching cannot distinguish visually identical garments.** Three
   identical black t-shirts all match each other, which is why the matcher
   returns ranked candidates and the app asks rather than guessing. This one is

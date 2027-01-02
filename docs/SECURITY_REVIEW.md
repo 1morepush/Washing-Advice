@@ -44,7 +44,9 @@ metadata of every image. All the historical screenshots were looked at.
   in tests, listed in `.gitleaksignore`.
 * **No wardrobe data and no photographs.** The 240 images are icons, drawn
   screenshots of the demo wardrobe and generated test pictures. None has a
-  location in its metadata.
+  location in its metadata. (Since that scan the demo has gained openly licensed
+  photographs of clothes, [credited here](DEMO_PHOTO_CREDITS.md),
+  with their metadata removed.)
 * **A personal email address** is the author of 8 commits on `main`. Changing
   that would mean rewriting public history, which was not done. Newer commits
   use GitHub's private address.

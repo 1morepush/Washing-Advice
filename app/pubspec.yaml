@@ -101,9 +101,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    # Demo garment cutouts, produced by running the real background remover
-    # over drawn shapes. See server/tools/make_demo_cutouts.py.
-    - assets/demo/cutouts.json
     # The font's licence, registered for the licence page. See lib/core/licences.dart.
     - assets/fonts/Nunito-OFL.txt
 

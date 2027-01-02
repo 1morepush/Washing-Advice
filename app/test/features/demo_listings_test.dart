@@ -80,7 +80,7 @@ void main() {
         expect(draft.status, ListingStatus.draft);
         // The reading's brand and title.
         expect(draft.brand, 'Uniqlo');
-        expect(draft.title, 'Uniqlo merino wool crewneck sweater charcoal');
+        expect(draft.title, 'Uniqlo merino wool funnel neck sweater charcoal');
         expect(draft.itemType, ItemType.sweater);
         expect(draft.colours, [DepopColour.grey]);
         expect(draft.facts, isNotNull);
@@ -222,7 +222,7 @@ void main() {
         demoGateway().describeListing([photo]),
       );
 
-      expect(facts.title, 'Uniqlo merino wool crewneck sweater charcoal');
+      expect(facts.title, 'Uniqlo merino wool funnel neck sweater charcoal');
       expect(facts.brand!.value, 'Uniqlo');
       expect(facts.searchQueries.isSearchable, isTrue);
       // No label is in a photograph of a jumper's front, so no size and no

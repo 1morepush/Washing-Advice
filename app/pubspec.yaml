@@ -3,7 +3,7 @@ description: >-
   AI wardrobe and laundry assistant. Presentation only — every judgement about
   how to treat a garment lives in the wardrobe_core package.
 publish_to: 'none'
-version: 0.49.0+1
+version: 0.50.0+1
 
 environment:
   sdk: ^3.12.2
@@ -34,8 +34,14 @@ dependencies:
   # Direct, not transitive: multipart parts need an explicit MediaType.
   http_parser: ^4.1.2
 
+  # SHA-256, which is how sync tells whether two devices hold the same bytes.
+  crypto: ^3.0.6
+
   # Small preferences: chosen machines, backend URL.
   shared_preferences: ^2.3.3
+  # Direct so `main_demo.dart` can swap in `InMemorySharedPreferencesStore`
+  # and never read or write the real app's localStorage on the same origin.
+  shared_preferences_platform_interface: ^2.4.0
 
   # Direct, not just transitive (already pulled in by other packages): the
   # "check for updates" flow talks to the service worker and Cache Storage
@@ -62,6 +68,10 @@ dependencies:
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
   file_selector: ^1.1.0
+
+  # The squares of a QR code, for linking a second device. Pure Dart and it
+  # only does the encoding; drawing them is ours (features/sync/qr_view.dart).
+  qr: ^4.0.1
 
 dev_dependencies:
   # Direct, for the backup tests: they open the archive the app made, and make

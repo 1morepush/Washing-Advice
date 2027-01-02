@@ -105,6 +105,7 @@ export 'src/shared/ids.dart';
 export 'src/shopping/link_words.dart';
 export 'src/shopping/purchase_check.dart';
 export 'src/sync/merge.dart';
+export 'src/sync/photo_sync.dart';
 export 'src/sync/sync_engine.dart';
 // Vision: the contract the AI layer must satisfy.
 export 'src/vision/scan_merge.dart';

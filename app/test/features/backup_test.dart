@@ -938,6 +938,8 @@ void main() {
       final built = (await tester.runAsync(() => source.service.create()))!;
       files.toPick = PickedBackupFile(name: 'mine.zip', bytes: built.bytes);
 
+      await tester.ensureVisible(find.text('Restore from a backup'));
+      await tester.pump();
       await tester.tap(find.text('Restore from a backup'));
       await settle(tester);
       expect(find.text('Restore this backup?'), findsOneWidget);

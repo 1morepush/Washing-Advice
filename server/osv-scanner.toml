@@ -1,0 +1,10 @@
+# Advisories looked at and found not to apply. Each one comes back by itself on
+# its date, so that "no fix yet" is asked again and not forgotten.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-04-01
+reason = """
+CVE-2026-137940, Pillow up to 13.0.0, no fixed release as of 2027-01-01. A crash
+in ImageMath's integer divide and modulo. This server never uses ImageMath.
+"""

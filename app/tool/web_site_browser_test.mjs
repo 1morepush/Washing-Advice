@@ -65,9 +65,29 @@ function fakeBuild(version) {
   return dir;
 }
 
+function fakeDemoBuild() {
+  const dir = path.join(work, 'build-demo');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    path.join(dir, 'index.html'),
+    template.replace('$FLUTTER_BASE_HREF', `${BASE}demo/`),
+  );
+  writeFileSync(
+    path.join(dir, 'flutter_bootstrap.js'),
+    `document.body.insertAdjacentHTML('beforeend',
+       '<main id="app" style="font:16px sans-serif">Demo</main>');
+     document.body.dataset.app = 'demo';`,
+  );
+  writeFileSync(path.join(dir, 'manifest.json'), '{"name":"Real"}');
+  writeFileSync(path.join(dir, 'flutter_service_worker.js'), '// demo worker');
+  return dir;
+}
+
 function dart(...args) {
   const run = spawnSync(process.env.DART ?? 'dart', ['tool/web_site.dart', ...args], {
     encoding: 'utf8',
+    // On Windows `dart` is a batch file, which only a shell can start.
+    shell: process.platform === 'win32',
   });
   if (run.status !== 0) {
     throw new Error(`web_site.dart ${args[0]} failed:\n${run.stderr}${run.stdout}`);
@@ -76,7 +96,8 @@ function dart(...args) {
 }
 
 for (const version of ['0.37.0', '0.38.0']) {
-  dart('publish', '--build', fakeBuild(version), '--store', store, '--out', site,
+  dart('publish', '--build', fakeBuild(version), '--demo-build', fakeDemoBuild(),
+    '--store', store, '--out', site,
     '--base', BASE, '--info', path.join(work, `info-${version}.json`));
 }
 
@@ -261,6 +282,34 @@ try {
     check('versions.json lists the earlier version with its data format',
       body.versions.length === 1 && body.versions[0].version === '0.37.0'
       && body.versions[0].dataFormat.wardrobe === 5 && body.root.version === '0.38.0');
+    await context.close();
+  }
+
+  // 11. The demo ignores the real app's pin and appearance keys in localStorage.
+  {
+    const { context, page } = await open();
+    await page.goto(`${ORIGIN}${BASE}?latest=1`);
+    await page.evaluate((k) => {
+      localStorage.setItem(k, '0.37.0');
+      localStorage.setItem('flutter.appearance', '"amoled"');
+    }, PIN);
+    await page.goto(`${ORIGIN}${BASE}demo/`);
+    check('demo: pin does not redirect /demo/',
+      new URL(page.url()).pathname === `${BASE}demo/`, page.url());
+    check('demo: runs the demo build', (await appVersion(page)) === 'demo');
+    check('demo: does not read real app appearance',
+      await page.evaluate(() => document.documentElement.dataset.appearance === undefined));
+    check('demo: has no manifest link',
+      (await page.locator('link[rel="manifest"]').count()) === 0);
+    // Looked at from a page outside the demo: inside it, local storage is a
+    // stand-in (tool/demo_guard.html). demo_isolation_browser_test.mjs does this
+    // with the real builds and every kind of storage.
+    await page.goto(`${ORIGIN}${BASE}versions.json`);
+    check('demo: leaves real app localStorage untouched',
+      await page.evaluate((k) =>
+        localStorage.getItem(k) === '0.37.0' &&
+        localStorage.getItem('flutter.appearance') === '"amoled"' &&
+        localStorage.length === 2, PIN));
     await context.close();
   }
 } finally {

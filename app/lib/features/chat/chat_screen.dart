@@ -14,6 +14,8 @@
 /// worse thing to have than one that can only answer.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -93,7 +95,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ref.listen(chatControllerProvider, (_, _) => _toBottom());
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Ask'),
         actions: [
@@ -110,21 +112,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Expanded(
             child: state.isEmpty
                 ? _Empty(onPick: _offer)
-                : ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: state.messages.length + (state.waiting ? 1 : 0),
-                    itemBuilder: (context, index) =>
-                        index < state.messages.length
-                        ? _Bubble(message: state.messages[index])
-                        : const _Thinking(),
+                : LayoutBuilder(
+                    builder: (context, constraints) => ListView.builder(
+                      controller: _scroll,
+                      padding:
+                          const EdgeInsets.all(16) +
+                          readableMargin(constraints.maxWidth),
+                      itemCount:
+                          state.messages.length + (state.waiting ? 1 : 0),
+                      itemBuilder: (context, index) =>
+                          index < state.messages.length
+                          ? _Bubble(message: state.messages[index])
+                          : const _Thinking(),
+                    ),
                   ),
           ),
-          _InputBar(
-            controller: _input,
-            focusNode: _focus,
-            enabled: !state.waiting,
-            onSend: _send,
+          ReadableBody(
+            child: _InputBar(
+              controller: _input,
+              focusNode: _focus,
+              enabled: !state.waiting,
+              onSend: _send,
+            ),
           ),
         ],
       ),
@@ -144,41 +153,44 @@ class _Empty extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const IconBadge(Icons.chat_bubble_outline),
-            const SizedBox(height: 20),
-            Text(
-              'Ask about laundry',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: messageWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const IconBadge(Icons.chat_bubble_outline),
+              const SizedBox(height: 20),
+              Text(
+                'Ask about laundry',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'It knows what is in your wardrobe, so you can ask about a '
-              'garment by name. It cannot change anything — it only answers. '
-              'Tap one to start, and edit it before you send.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: 8),
+              Text(
+                'It knows what is in your wardrobe, so you can ask about a '
+                'garment by name. It cannot change anything — it only answers. '
+                'Tap one to start, and edit it before you send.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final opener in _openers)
-                  ActionChip(
-                    label: Text(opener),
-                    onPressed: () => onPick(opener),
-                  ),
-              ],
-            ),
-          ],
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final opener in _openers)
+                    ActionChip(
+                      label: Text(opener),
+                      onPressed: () => onPick(opener),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -229,7 +241,8 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(
           // Never the full width. A bubble that reaches both edges stops
           // reading as one side of a conversation.
-          maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+          maxWidth:
+              math.min(MediaQuery.sizeOf(context).width, readableWidth) * 0.82,
         ),
         decoration: BoxDecoration(
           color: background,

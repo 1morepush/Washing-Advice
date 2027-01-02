@@ -60,7 +60,7 @@ def cases() -> list[tuple[str, str]]:
 
 
 def _read(path: Path) -> Any:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -163,7 +163,9 @@ def test_the_current_app_version_is_recorded() -> None:
     with no record fails the server's build too, where the person changing the
     server will see it.
     """
-    match = re.search(r"^version:\s*(\d+\.\d+\.\d+)", PUBSPEC.read_text(), re.MULTILINE)
+    match = re.search(
+        r"^version:\s*(\d+\.\d+\.\d+)", PUBSPEC.read_text(encoding="utf-8"), re.MULTILINE
+    )
     assert match, "no version in app/pubspec.yaml"
     assert match.group(1) in versions(), (
         f"app {match.group(1)} has no record under contracts/compat/. "

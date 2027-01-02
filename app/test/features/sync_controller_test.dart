@@ -6,15 +6,22 @@
 /// that is easy to get subtly wrong.
 library;
 
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 import 'package:washing_advice/core/providers.dart';
 import 'package:washing_advice/core/settings.dart';
+import 'package:washing_advice/data/images/memory_image_store.dart';
+import 'package:washing_advice/features/sync/photo_transfer.dart';
 import 'package:washing_advice/features/sync/sync_controller.dart';
+import 'package:washing_advice/widgets/stored_image.dart';
 
 void main() {
   late SettingsStore settings;
@@ -212,6 +219,257 @@ void main() {
     expect(await controller().run(), isFalse);
     expect(container.read(syncControllerProvider), isA<SyncFailed>());
   });
+
+  group('with a server that answers', () {
+    late _LocalServer server;
+    late MemoryImageStore images;
+    late InMemoryWardrobeRepository items;
+    late ProviderContainer linked;
+
+    setUp(() async {
+      server = await _LocalServer.start();
+      addTearDown(server.stop);
+      images = MemoryImageStore();
+      items = InMemoryWardrobeRepository();
+      linked = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(settings),
+          wardrobeRepositoryProvider.overrideWithValue(items),
+          eventLogProvider.overrideWithValue(InMemoryEventLog()),
+          outfitRepositoryProvider.overrideWithValue(
+            InMemoryOutfitRepository(),
+          ),
+          listingRepositoryProvider.overrideWithValue(
+            InMemoryListingRepository(),
+          ),
+          imageStoreProvider.overrideWithValue(images),
+        ],
+      );
+      addTearDown(linked.dispose);
+      await linked.read(syncControllerProvider.notifier).setToken('e' * 48);
+      linked.read(backendUrlProvider.notifier).state = server.url;
+      await items.save(_tee);
+    });
+
+    Future<bool> run() => linked.read(syncControllerProvider.notifier).run();
+
+    test('records and then photos, with progress', () async {
+      server.photo = [1, 2, 3];
+      final seen = <String>[];
+      linked.listen(syncControllerProvider, (_, next) {
+        if (next case SyncRunning(:final photos?)) seen.add(photos.label);
+      });
+
+      expect(await run(), isTrue);
+
+      final done = linked.read(syncControllerProvider) as SyncDone;
+      expect(done.photos.received, 1);
+      expect(await images.read('wa-memory:tee-front'), [1, 2, 3]);
+      expect(linked.read(arrivedImagesProvider), 1);
+      expect(seen.first, contains('Checking photos'));
+      expect(seen.last, contains('1 of 1'));
+      expect(settings.photoIndex, contains('tee-front'));
+    });
+
+    test('a server too old for photos still syncs the records', () async {
+      server.photosStatus = 404;
+      expect(await run(), isTrue);
+      final done = linked.read(syncControllerProvider) as SyncDone;
+      expect(done.report.pushed, 1);
+      expect(done.photos.unsupported, isTrue);
+    });
+
+    test('photos cut off is a failure worth another go', () async {
+      server.photosStatus = 503;
+      expect(await run(), isFalse);
+      final failed = linked.read(syncControllerProvider) as SyncFailed;
+      expect(failed.isRetryable, isTrue);
+      expect(failed.message, startsWith('Your garments are synced, but not'));
+      // And they are: the next run does not send them again.
+      expect(settings.pushedAt, isNotNull);
+    });
+
+    test('a token changed meanwhile keeps nothing of the old one', () async {
+      final reached = Completer<void>();
+      final release = Completer<void>();
+      server.onPhotos = () {
+        reached.complete();
+        return release.future;
+      };
+      final running = run();
+      await reached.future;
+
+      await linked.read(syncControllerProvider.notifier).setToken('f' * 48);
+      release.complete();
+
+      expect(await running, isFalse);
+      expect(linked.read(syncControllerProvider), isA<SyncIdle>());
+      expect(settings.syncedAt, isNull);
+      expect(settings.photoIndex, isNull);
+    });
+
+    test('deleting from the server unlinks, and only when it worked', () async {
+      final sync = linked.read(syncControllerProvider.notifier);
+      await run();
+
+      server.deleteStatus = 503;
+      expect(await sync.deleteFromServer(), isNotNull);
+      expect(linked.read(syncTokenProvider), isNotNull);
+      expect(linked.read(syncControllerProvider), isA<SyncIdle>());
+
+      // Deleted by an earlier try whose answer was lost is deleted.
+      server.deleteStatus = 410;
+      expect(await sync.deleteFromServer(), isNull);
+      expect(linked.read(syncTokenProvider), isNull);
+      expect(linked.read(syncControllerProvider), isA<SyncOff>());
+      expect(await items.byId(_tee.id), isNotNull);
+    });
+
+    test('with its pictures out of reach, garments are left pointing at '
+        'them', () async {
+      // One launch on which the picture store would not open.
+      server.photo = [1, 2, 3];
+      final without = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(settings),
+          wardrobeRepositoryProvider.overrideWithValue(items),
+          eventLogProvider.overrideWithValue(InMemoryEventLog()),
+          outfitRepositoryProvider.overrideWithValue(
+            InMemoryOutfitRepository(),
+          ),
+          listingRepositoryProvider.overrideWithValue(
+            InMemoryListingRepository(),
+          ),
+          imageStoreProvider.overrideWithValue(TemporaryImageStore()),
+        ],
+      );
+      addTearDown(without.dispose);
+      without.read(backendUrlProvider.notifier).state = server.url;
+      final kept = _tee.copyWith(
+        photos: PhotoSet([
+          ItemPhoto(
+            uri: 'wa-image:tee-front',
+            role: PhotoRole.front,
+            capturedAt: DateTime.utc(2026),
+          ),
+        ]),
+      );
+      await items.save(kept);
+
+      expect(await without.read(syncControllerProvider.notifier).run(), isTrue);
+      final after = (await items.byId(_tee.id))!;
+      expect(after.photos.photos.first.uri, 'wa-image:tee-front');
+    });
+
+    test('another server is sent everything', () async {
+      // The same token, moved from a hosted server to one at home. Sent only
+      // what changed since, the new one would hold almost nothing.
+      await run();
+      expect(server.pushed, 1);
+      await run();
+      final before = server.pushed;
+
+      final home = await _LocalServer.start();
+      addTearDown(home.stop);
+      linked.read(backendUrlProvider.notifier).state = home.url;
+      // Long after, so that the garment is not itself a recent change.
+      await settings.setCursors(
+        at: DateTime.utc(2099),
+        localAt: DateTime.utc(2099),
+      );
+      await run();
+      expect(home.pushed, 1);
+      expect(server.pushed, before);
+    });
+  });
+
+  test('what is said about photos', () {
+    expect(const PhotoReport().problem, isNull);
+    expect(const PhotoReport().summary, isNull);
+    expect(
+      const PhotoReport(sent: 1, received: 2).summary,
+      '2 photos received, 1 photo sent.',
+    );
+  });
+}
+
+final _tee = WardrobeItem(
+  id: const ItemId('tee'),
+  name: 'White tee',
+  type: Confident.fromUser(ItemType.tShirt),
+  composition: Confident.fromUser(FabricComposition(const {Fiber.cotton: 100})),
+  colors: Confident.fromUser(ColorPalette([ItemColor.fromHex('#F4F4F2')])),
+  care: const CareProfile.unknown(),
+  photos: PhotoSet([
+    ItemPhoto(
+      uri: 'wa-memory:tee-front',
+      role: PhotoRole.front,
+      capturedAt: DateTime.utc(2026, 8),
+    ),
+  ]),
+  addedAt: DateTime.utc(2026, 8),
+  updatedAt: DateTime.utc(2026, 8),
+);
+
+/// Just enough of a server to run the controller's own HTTP against.
+class _LocalServer {
+  _LocalServer(this._http) {
+    _http.listen(_answer);
+  }
+
+  static Future<_LocalServer> start() async =>
+      _LocalServer(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+
+  final HttpServer _http;
+  String get url => 'http://127.0.0.1:${_http.port}/';
+
+  List<int>? photo;
+  int photosStatus = 200;
+  Future<void> Function()? onPhotos;
+  int deleteStatus = 200;
+
+  /// Records offered in the last push.
+  int pushed = 0;
+
+  Future<void> stop() => _http.close(force: true);
+
+  Future<void> _answer(HttpRequest request) async {
+    final body = await utf8.decodeStream(request);
+    final response = request.response;
+    final now = DateTime.now().toUtc().toIso8601String();
+    switch ((request.method, request.uri.path)) {
+      case ('GET', '/v1/sync'):
+        response.write(
+          jsonEncode({
+            'items': <Object>[],
+            'events': <Object>[],
+            'serverTime': now,
+          }),
+        );
+      case ('POST', '/v1/sync'):
+        final sent = jsonDecode(body) as Map<String, Object?>;
+        pushed = (sent['items']! as List).length;
+        response.write(jsonEncode({'acceptedAt': now}));
+      case ('GET', '/v1/sync/images'):
+        await onPhotos?.call();
+        response.statusCode = photosStatus;
+        response.write(
+          jsonEncode({
+            'images': [
+              if (photo case final bytes?)
+                {'name': 'tee-front', 'sha256': '${sha256.convert(bytes)}'},
+            ],
+          }),
+        );
+      case ('DELETE', '/v1/sync'):
+        response.statusCode = deleteStatus;
+      case ('GET', _):
+        response.add(photo!);
+      case _:
+        response.statusCode = 200;
+    }
+    await response.close();
+  }
 }
 
 /// Always returns the first symbol, so the alphabet is observable.

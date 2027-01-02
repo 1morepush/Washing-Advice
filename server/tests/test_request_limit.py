@@ -15,8 +15,8 @@ from app.core.request_limit import (
     DAY,
     UNKNOWN_CLIENT,
     RequestLimiter,
+    _normalise,
     client_key,
-    parse_forwarded_for,
 )
 from app.main import create_app
 
@@ -198,32 +198,31 @@ class TestMemoryBound:
         assert len(lim._clients["a"]) == 5
 
 
-class TestForwardedFor:
+class TestWhoIsAsking:
     @pytest.mark.parametrize(
         ("header", "expected"),
         [
             ("203.0.113.7", "203.0.113.7"),
-            ("203.0.113.7, 10.0.0.1, 10.0.0.2", "203.0.113.7"),
-            ("  203.0.113.7  ,10.0.0.1", "203.0.113.7"),
+            ("  203.0.113.7  ", "203.0.113.7"),
             ("203.0.113.7:51234", "203.0.113.7"),
             ("2001:db8::1", "2001:db8::/64"),
             ("[2001:db8::1]:443", "2001:db8::/64"),
-            ("2001:db8:0:0:1:2:3:4, 1.2.3.4", "2001:db8::/64"),
+            ("2001:db8:0:0:1:2:3:4", "2001:db8::/64"),
             ("::ffff:203.0.113.7", "203.0.113.7"),
         ],
     )
-    def test_reads_the_first_address(self, header: str, expected: str) -> None:
-        assert parse_forwarded_for(header) == expected
+    def test_reads_an_address(self, header: str, expected: str) -> None:
+        assert _normalise(header) == expected
 
     def test_addresses_in_one_ipv6_prefix_share_a_key(self) -> None:
-        assert parse_forwarded_for("2001:db8::1") == parse_forwarded_for("2001:db8::ffff")
+        assert _normalise("2001:db8::1") == _normalise("2001:db8::ffff")
 
     @pytest.mark.parametrize(
         "header",
-        [None, "", "   ", ",1.2.3.4", "garbage", "999.1.1.1", "[2001:db8::1", "a:b:c", "1.2.3"],
+        ["", "   ", "1.2.3.4, 5.6.7.8", "garbage", "999.1.1.1", "[2001:db8::1", "a:b:c", "1.2.3"],
     )
-    def test_garbage_is_not_an_address(self, header: str | None) -> None:
-        assert parse_forwarded_for(header) is None
+    def test_garbage_is_not_an_address(self, header: str) -> None:
+        assert _normalise(header) is None
 
     @staticmethod
     def _request(headers: dict[str, str], peer: str | None) -> Request:
@@ -235,17 +234,17 @@ class TestForwardedFor:
         return Request(scope)
 
     def test_uses_the_header_when_trusted(self) -> None:
-        request = self._request({"X-Forwarded-For": "203.0.113.7"}, "10.0.0.1")
+        request = self._request({"CF-Connecting-IP": "203.0.113.7"}, "10.0.0.1")
 
         assert client_key(request, trust_forwarded_for=True) == "203.0.113.7"
 
     def test_ignores_the_header_when_not_trusted(self) -> None:
-        request = self._request({"X-Forwarded-For": "203.0.113.7"}, "10.0.0.1")
+        request = self._request({"CF-Connecting-IP": "203.0.113.7"}, "10.0.0.1")
 
         assert client_key(request, trust_forwarded_for=False) == "10.0.0.1"
 
     def test_falls_back_to_the_peer_on_garbage(self) -> None:
-        request = self._request({"X-Forwarded-For": "garbage"}, "10.0.0.1")
+        request = self._request({"CF-Connecting-IP": "garbage"}, "10.0.0.1")
 
         assert client_key(request, trust_forwarded_for=True) == "10.0.0.1"
 
@@ -257,6 +256,7 @@ class TestForwardedFor:
 def limited(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """An app with a per-minute limit of 2, per client, and nothing else."""
     monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "2")
+    monkeypatch.setenv("RATE_LIMIT_TRUST_FORWARDED_FOR", "true")
     reset_wiring()
     return TestClient(create_app())
 
@@ -264,7 +264,7 @@ def limited(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 def _chat(client: TestClient, ip: str = "203.0.113.7") -> int:
     # An empty body: the limiter answers before validation does, so an allowed
     # request is a 422 and a refused one a 429, and no model is involved.
-    return client.post("/v1/chat/ask", json={}, headers={"X-Forwarded-For": ip}).status_code
+    return client.post("/v1/chat/ask", json={}, headers={"CF-Connecting-IP": ip}).status_code
 
 
 class TestOverTheWire:
@@ -273,7 +273,9 @@ class TestOverTheWire:
     ) -> None:
         assert [_chat(limited), _chat(limited)] == [422, 422]
 
-        response = limited.post("/v1/chat/ask", json={}, headers={"X-Forwarded-For": "203.0.113.7"})
+        response = limited.post(
+            "/v1/chat/ask", json={}, headers={"CF-Connecting-IP": "203.0.113.7"}
+        )
 
         assert response.status_code == 429
         body = response.json()
@@ -290,7 +292,7 @@ class TestOverTheWire:
 
     def test_the_limit_is_shared_across_ai_endpoints(self, limited: TestClient) -> None:
         _chat(limited)
-        limited.post("/v1/style/outfits", json={}, headers={"X-Forwarded-For": "203.0.113.7"})
+        limited.post("/v1/style/outfits", json={}, headers={"CF-Connecting-IP": "203.0.113.7"})
 
         assert _chat(limited) == 429
 
@@ -300,7 +302,9 @@ class TestOverTheWire:
         client = TestClient(create_app())
         _chat(client, "203.0.113.7")
 
-        response = client.post("/v1/chat/ask", json={}, headers={"X-Forwarded-For": "198.51.100.9"})
+        response = client.post(
+            "/v1/chat/ask", json={}, headers={"CF-Connecting-IP": "198.51.100.9"}
+        )
 
         assert response.status_code == 429
         assert response.json()["detail"] == "The service has reached its daily limit."
@@ -325,9 +329,10 @@ class TestOverTheWire:
 
     def test_cutouts_have_their_own_limit(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("CUTOUT_RATE_LIMIT_PER_MINUTE", "2")
+        monkeypatch.setenv("RATE_LIMIT_TRUST_FORWARDED_FOR", "true")
         reset_wiring()
         client = TestClient(create_app())
-        headers = {"X-Forwarded-For": "203.0.113.7"}
+        headers = {"CF-Connecting-IP": "203.0.113.7"}
 
         codes = [client.post("/v1/image/cutout", headers=headers).status_code for _ in range(3)]
 
@@ -341,12 +346,13 @@ class TestOverTheWire:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("CUTOUT_RATE_LIMIT_PER_MINUTE", "1")
+        monkeypatch.setenv("RATE_LIMIT_TRUST_FORWARDED_FOR", "true")
         reset_wiring()
         client = TestClient(create_app())
 
-        client.post("/v1/image/cutout", headers={"X-Forwarded-For": "203.0.113.7"})
-        client.post("/v1/image/cutout", headers={"X-Forwarded-For": "203.0.113.7"})
-        other = client.post("/v1/image/cutout", headers={"X-Forwarded-For": "198.51.100.9"})
+        client.post("/v1/image/cutout", headers={"CF-Connecting-IP": "203.0.113.7"})
+        client.post("/v1/image/cutout", headers={"CF-Connecting-IP": "203.0.113.7"})
+        other = client.post("/v1/image/cutout", headers={"CF-Connecting-IP": "198.51.100.9"})
 
         assert other.status_code == 422
 

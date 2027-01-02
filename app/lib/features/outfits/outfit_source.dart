@@ -288,7 +288,7 @@ class SectionNote extends StatelessWidget {
                       Text(
                         technical,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: quiet.withValues(alpha: 0.7),
+                          color: quiet,
                         ),
                       ),
                     ],

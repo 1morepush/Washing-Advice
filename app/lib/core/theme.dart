@@ -432,6 +432,8 @@ abstract final class AppTheme {
       Brightness.dark => (const Color(0xFF34506A), const Color(0xFFA9BDD0)),
     };
     final linkInk = p.textAccent;
+    final focusTint = p.accent.withValues(alpha: p.cardHairline ? 0.28 : 0.18);
+    final hoverTint = p.ink.withValues(alpha: p.cardHairline ? 0.10 : 0.06);
 
     return ThemeData(
       colorScheme: scheme,
@@ -440,6 +442,9 @@ abstract final class AppTheme {
       textTheme: _textTheme,
       scaffoldBackgroundColor: scheme.surface,
       canvasColor: scheme.surface,
+      focusColor: focusTint,
+      hoverColor: hoverTint,
+      highlightColor: hoverTint,
       extensions: [shape, p.stages],
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {

@@ -15,8 +15,8 @@ import 'package:flutter/material.dart';
 
 import 'rinse_kit.dart';
 
-/// The layout all of them share: a padded, centred column. It does not
-/// scroll, so content taller than the screen (very large text) would overflow.
+/// The layout all of them share: a padded, centred column that scrolls when
+/// taller than the screen (for instance at 200% text size on a short phone).
 class _Centered extends StatelessWidget {
   const _Centered({required this.children, this.padded = true});
 
@@ -27,9 +27,13 @@ class _Centered extends StatelessWidget {
   Widget build(BuildContext context) {
     final column = Column(mainAxisSize: MainAxisSize.min, children: children);
     return Center(
-      child: padded
-          ? Padding(padding: const EdgeInsets.all(32), child: column)
-          : column,
+      child: SingleChildScrollView(
+        padding: padded ? const EdgeInsets.all(32) : EdgeInsets.zero,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: messageWidth),
+          child: column,
+        ),
+      ),
     );
   }
 }

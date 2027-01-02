@@ -128,3 +128,19 @@ class TestTheSearchDefaults:
     def test_a_negative_lifetime_is_refused(self) -> None:
         with pytest.raises(ValueError):
             Settings(price_search_cache_seconds=-1)
+
+
+class TestWhereSyncIsKept:
+    def test_the_database_address_is_never_shown(self) -> None:
+        settings = Settings(sync_database_url="postgresql://u:hunter2@h/x")
+        assert settings.sync_storage == "postgres"
+        assert "hunter2" not in repr(settings)
+        assert "hunter2" not in str(settings.describe())
+
+    def test_a_host_that_needs_a_database_is_off_without_one(self) -> None:
+        assert Settings(sync_require_database=True, sync_database_url=" ").sync_storage == "off"
+        assert Settings(sync_require_database=False, sync_database_url="").sync_storage == "sqlite"
+
+    def test_turning_it_off_wins_over_having_a_database(self) -> None:
+        off = Settings(sync_enabled=False, sync_database_url="postgresql://h/x")
+        assert off.sync_storage == "off"

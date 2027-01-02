@@ -119,7 +119,7 @@ class ItemDetailScreen extends ConsumerWidget {
                     children: [
                       Icon(Icons.report_problem_outlined),
                       SizedBox(width: 12),
-                      Text('Report wear'),
+                      Flexible(child: Text('Report wear')),
                     ],
                   ),
                 ),
@@ -132,7 +132,7 @@ class ItemDetailScreen extends ConsumerWidget {
                     children: [
                       Icon(Icons.photo_camera_outlined),
                       SizedBox(width: 12),
-                      Text('Check for wear'),
+                      Flexible(child: Text('Check for wear')),
                     ],
                   ),
                 ),
@@ -158,7 +158,7 @@ class ItemDetailScreen extends ConsumerWidget {
                       children: [
                         Icon(Icons.unarchive_outlined),
                         SizedBox(width: 12),
-                        Text('Bring back'),
+                        Flexible(child: Text('Bring back')),
                       ],
                     ),
                   ),
@@ -171,10 +171,12 @@ class ItemDetailScreen extends ConsumerWidget {
                         color: Theme.of(menuContext).colorScheme.error,
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        'Delete',
-                        style: TextStyle(
-                          color: Theme.of(menuContext).colorScheme.error,
+                      Flexible(
+                        child: Text(
+                          'Delete',
+                          style: TextStyle(
+                            color: Theme.of(menuContext).colorScheme.error,
+                          ),
                         ),
                       ),
                     ],

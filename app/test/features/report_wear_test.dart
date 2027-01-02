@@ -125,6 +125,21 @@ void main() {
     expect(condition.current[WearType.pilling]!.severity, WearSeverity.severe);
   });
 
+  test(
+    'reports in the same instant keep the order they were made in',
+    () async {
+      // Both ways round, and often enough to share a tick of any clock.
+      for (var i = 0; i < 25; i++) {
+        await report(WearType.stain, WearSeverity.severe);
+        await report(WearType.stain, WearSeverity.slight);
+        expect(
+          (await item()).condition.current[WearType.stain]!.severity,
+          WearSeverity.slight,
+        );
+      }
+    },
+  );
+
   test('the grade reflects what has been reported', () async {
     expect((await item()).condition.grade, ConditionGrade.pristine);
 

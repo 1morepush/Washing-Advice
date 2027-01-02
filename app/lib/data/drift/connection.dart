@@ -7,6 +7,9 @@ library;
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
+import 'package:path_provider/path_provider.dart';
 
 import 'database.dart';
 
@@ -16,6 +19,12 @@ import 'database.dart';
 AppDatabase openAppDatabase() => AppDatabase(
   driftDatabase(
     name: 'washing_advice',
+    native: DriftNativeOptions(
+      databaseDirectory: () async =>
+          defaultTargetPlatform == TargetPlatform.windows
+          ? await getApplicationSupportDirectory()
+          : await getApplicationDocumentsDirectory(),
+    ),
     web: DriftWebOptions(
       sqlite3Wasm: Uri.parse('sqlite3.wasm'),
       driftWorker: Uri.parse('drift_worker.js'),

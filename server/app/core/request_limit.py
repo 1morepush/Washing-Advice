@@ -159,21 +159,14 @@ class RequestLimiter:
 # --- Who is asking ----------------------------------------------------------
 
 
-def parse_forwarded_for(header: str | None) -> str | None:
-    """The first address in an `X-Forwarded-For` value, normalised, or None.
+def _normalise(text: str) -> str | None:
+    """An address as a key, or None when it is not one.
 
     Accepts a bare IPv4 or IPv6, an IPv4 with a port, and a bracketed IPv6 with
-    or without a port. Anything else, including an empty first entry, is None:
-    a garbage value is never used as a key, because the caller would be
-    handing the client a way to choose its own bucket name.
+    or without a port. Anything else is None: a garbage value is never used as a
+    key, because the caller would be choosing its own bucket name.
     """
-    if not header:
-        return None
-    first = header.split(",", 1)[0].strip()
-    return _normalise(first)
-
-
-def _normalise(text: str) -> str | None:
+    text = text.strip()
     if not text:
         return None
     if text.startswith("["):
@@ -199,14 +192,20 @@ def _normalise(text: str) -> str | None:
 def client_key(request: Request, *, trust_forwarded_for: bool) -> str:
     """Who this request is from.
 
-    Trust assumption, stated plainly: `X-Forwarded-For` is an ordinary header
-    that a client can write. It is only meaningful when a proxy we control sets
-    it. On Render the proxy does, so the first address is the caller's. Run
-    this server directly on the internet and anyone can claim any address by
-    sending the header, so set `RATE_LIMIT_TRUST_FORWARDED_FOR=false` there.
+    By default, whoever the web server says is connected. That is the other end
+    of the connection, except that uvicorn believes `X-Forwarded-For` from a
+    proxy on this same machine, which is what tells two devices apart behind
+    Tailscale Serve. Serve replaces whatever the caller wrote there, and a caller
+    who connects directly is not on this machine, so neither can choose.
+
+    On Render that is not enough. Its edge *adds* to an `X-Forwarded-For` the
+    caller sent, so the first address in it is the caller's choice, and Render
+    tells uvicorn to believe it. `CF-Connecting-IP` is the one header the edge
+    answers for: a request that arrives with its own is refused there.
+    `trust_forwarded_for` reads that header and no other.
     """
     if trust_forwarded_for:
-        forwarded = parse_forwarded_for(request.headers.get("x-forwarded-for"))
+        forwarded = _normalise(request.headers.get("cf-connecting-ip", ""))
         if forwarded:
             return forwarded
     peer = request.client.host if request.client else None
@@ -246,6 +245,31 @@ def cutout_limiter_from_settings() -> RequestLimiter:
     )
 
 
+def sync_limiter_from_settings() -> RequestLimiter:
+    """The sync endpoints' own limiter.
+
+    Its own because a first sync sends a whole wardrobe of photographs, one
+    request each, and none of them touches an AI allowance.
+    """
+    settings = get_settings()
+    return RequestLimiter(
+        per_minute=settings.sync_rate_limit_per_minute,
+        per_day=settings.sync_rate_limit_per_day,
+        global_per_day=0,
+        max_clients=settings.rate_limit_max_clients,
+    )
+
+
+def enforce_sync_limit(request: Request, *, account: str | None = None) -> None:
+    """By address, or by wardrobe when `account` is given.
+
+    The address is counted before the token is looked at, so guessing tokens is
+    limited too; the wardrobe afterwards, so that one token used from many
+    addresses still has one allowance.
+    """
+    _enforce(request, "sync_limiter", key=None if account is None else f"account:{account}")
+
+
 async def enforce_request_limit(request: Request) -> None:
     """Dependency for a whole router, so no endpoint body knows about it.
 
@@ -262,11 +286,12 @@ async def enforce_cutout_limit(request: Request) -> None:
     _enforce(request, "cutout_limiter")
 
 
-def _enforce(request: Request, attribute: str) -> None:
+def _enforce(request: Request, attribute: str, *, key: str | None = None) -> None:
     limiter: RequestLimiter | None = getattr(request.app.state, attribute, None)
     if limiter is None:
         return
-    key = client_key(request, trust_forwarded_for=get_settings().rate_limit_trust_forwarded_for)
+    if key is None:
+        key = client_key(request, trust_forwarded_for=get_settings().rate_limit_trust_forwarded_for)
     verdict = limiter.check(key)
     if verdict.allowed:
         return

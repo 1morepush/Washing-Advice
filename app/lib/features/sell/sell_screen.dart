@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
 
 import '../../core/providers.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/rinse_kit.dart';
 import '../../widgets/status_message.dart';
 import 'list/listing_card.dart';
@@ -75,7 +76,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     final now = ref.watch(listingClockProvider)();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sell')),
+      appBar: ReadableAppBar(title: const Text('Sell')),
       // Only once there is a list to add to. The empty state has its own
       // button to start, and a floating one over it at 320 wide covers it.
       floatingActionButton: (listings.valueOrNull?.isNotEmpty ?? false)
@@ -89,35 +90,46 @@ class _SellScreenState extends ConsumerState<SellScreen> {
               label: const Text('New listing'),
             )
           : null,
-      body: listings.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Shown, not swallowed: a Sell tab that read as empty because the
-        // database would not open would invite somebody to start their listings
-        // again.
-        error: (error, _) => StatusMessage.failure(
-          title: 'Could not load your listings',
-          detail:
-              'Something went wrong reading your listings. They are still on '
-              'this device — try again, and if it keeps happening the detail '
-              'below is what to report.',
-          error: error,
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: listings.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          // Shown, not swallowed: a Sell tab that read as empty because the
+          // database would not open would invite somebody to start their listings
+          // again.
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not load your listings',
+            detail:
+                'Something went wrong reading your listings. They are still on '
+                'this device — try again, and if it keeps happening the detail '
+                'below is what to report.',
+            error: error,
+          ),
+          data: (all) => all.isEmpty
+              ? const SellEmptyState(key: ValueKey('empty'))
+              : _Listings(
+                  key: const ValueKey('data'),
+                  groups: ListingGroups.of(all),
+                  now: now,
+                ),
         ),
-        data: (all) => all.isEmpty
-            ? const SellEmptyState()
-            : _Listings(groups: ListingGroups.of(all), now: now),
       ),
     );
   }
 }
 
 class _Listings extends StatelessWidget {
-  const _Listings({required this.groups, required this.now});
+  const _Listings({required this.groups, required this.now, super.key});
 
   final ListingGroups groups;
   final DateTime now;
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => ReadableList(
     padding: const EdgeInsets.only(bottom: _floatingButtonClearance),
     children: [
       if (groups.drafts.isNotEmpty) ..._section('Drafts', groups.drafts),

@@ -19,7 +19,20 @@ import 'theme.dart';
 /// A physical device cannot reach the developer's `localhost`, so this is
 /// editable in the app rather than baked in at build time — which also means a
 /// tester can be handed a build and pointed at a server without a rebuild.
-const defaultBackendUrl = 'http://localhost:8000';
+///
+/// A build can still be given a better starting point than `localhost`, with
+/// `--dart-define=BACKEND_URL=https://…`. It is only that, a starting point: an
+/// address somebody has saved always wins over it.
+const defaultBackendUrl = builtInBackendUrl == ''
+    ? fallbackBackendUrl
+    : builtInBackendUrl;
+
+/// The address this build was given, or empty when it was given none.
+const builtInBackendUrl = String.fromEnvironment('BACKEND_URL');
+
+/// What is tried when nobody has said anything: a server on this same machine,
+/// which is right for somebody developing and wrong for everybody else.
+const fallbackBackendUrl = 'http://localhost:8000';
 
 class SettingsStore {
   SettingsStore(this._prefs);
@@ -34,6 +47,8 @@ class SettingsStore {
   static const _syncTokenKey = 'syncToken';
   static const _syncCursorKey = 'syncCursorRemote';
   static const _syncLocalCursorKey = 'syncCursorLocal';
+  static const _photoIndexKey = 'syncPhotoIndex';
+  static const _syncServerKey = 'syncServer';
   static const _nudgeMinutesKey = 'eveningNudgeMinutes';
   static const _appearanceKey = 'appearance';
   static const _lookKey = 'look';
@@ -46,6 +61,8 @@ class SettingsStore {
   static const _lastBackupGarmentsKey = 'garmentsAtLastBackup';
   static const _backupCardSnoozedKey = 'backupCardSnoozedUntil';
   static const _swapCardSnoozedKey = 'swapCardSnoozedUntil';
+  static const _autoSyncKey = 'autoSync';
+  static const _welcomedKey = 'welcomed';
   static const _recutOfferClosedKey = 'recutOfferClosed.board';
 
   final SharedPreferences _prefs;
@@ -53,13 +70,26 @@ class SettingsStore {
   String get backendUrl =>
       _prefs.getString(_backendUrlKey) ?? defaultBackendUrl;
 
-  Future<void> setBackendUrl(String value) async {
+  /// Whether somebody chose the address, rather than it being the default.
+  bool get hasSavedBackendUrl => _prefs.containsKey(_backendUrlKey);
+
+  /// Saves the address. An empty one takes the choice back, so that a later
+  /// build's own default is free to apply.
+  Future<void> setBackendUrl(String value) {
     final trimmed = value.trim();
-    await _prefs.setString(
-      _backendUrlKey,
-      trimmed.isEmpty ? defaultBackendUrl : trimmed,
-    );
+    return _write(_backendUrlKey, trimmed.isEmpty ? null : trimmed);
   }
+
+  /// Whether a linked device syncs by itself. On until switched off, and
+  /// without effect until the device is linked.
+  bool get autoSync => _prefs.getBool(_autoSyncKey) ?? true;
+
+  Future<void> setAutoSync(bool value) => _prefs.setBool(_autoSyncKey, value);
+
+  /// Whether the first-run welcome has been seen, or was never needed.
+  bool get welcomed => _prefs.getBool(_welcomedKey) ?? false;
+
+  Future<void> setWelcomed() => _prefs.setBool(_welcomedKey, true);
 
   /// Whether a load may be split into more than one drying group.
   ///
@@ -519,6 +549,20 @@ class SettingsStore {
     }
   }
 
+  /// What sync knows about each photograph, as `PhotoIndex` writes it.
+  ///
+  /// Bookkeeping about one account on one device, like the cursors, and so left
+  /// out of backups for the same reason.
+  String? get photoIndex => _prefs.getString(_photoIndexKey);
+
+  Future<void> setPhotoIndex(String? value) => _write(_photoIndexKey, value);
+
+  /// The server the cursors and the photo index are about, or null when no
+  /// sync has run since this was first kept.
+  String? get syncServer => _prefs.getString(_syncServerKey);
+
+  Future<void> setSyncServer(String? value) => _write(_syncServerKey, value);
+
   Future<void> _writeProfile(String key, Map<String, Object?>? json) {
     return _write(key, json == null ? null : jsonEncode(json));
   }
@@ -543,6 +587,31 @@ final settingsStoreProvider = Provider<SettingsStore>(
 /// The current backend URL, as state so editing it rebuilds the gateway.
 final backendUrlProvider = StateProvider<String>(
   (ref) => ref.watch(settingsStoreProvider).backendUrl,
+);
+
+/// Whether this is the app somebody keeps their clothes in.
+///
+/// False unless `main()` says so, and it is the only place that does. The
+/// first-run welcome, linking devices and the nudges to set up a server are all
+/// behind it, so a build that is a demonstration (or a test that never thought
+/// about any of this) gets none of them by default rather than by remembering
+/// to switch each one off.
+final liveAppProvider = Provider<bool>((ref) => false);
+
+/// Whether anybody has said where the server is: the person, or the build.
+///
+/// False means the address is only the guess at `localhost`. The guess is still
+/// tried, because on a developer's machine it is right, but a failure then says
+/// that no server has been set up instead of quoting a refused connection.
+final serverConfiguredProvider = Provider<bool>((ref) {
+  if (ref.watch(backendUrlProvider) != fallbackBackendUrl) return true;
+  return builtInBackendUrl != '' ||
+      ref.watch(settingsStoreProvider).hasSavedBackendUrl;
+});
+
+/// Whether a linked device syncs by itself, as state so the switch acts at once.
+final autoSyncOnProvider = StateProvider<bool>(
+  (ref) => ref.watch(settingsStoreProvider).autoSync,
 );
 
 /// How the app is dressed, as state so choosing one repaints everything at once.

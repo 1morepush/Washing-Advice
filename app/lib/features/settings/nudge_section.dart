@@ -31,8 +31,9 @@ class NudgeSection extends ConsumerWidget {
           // Said rather than hidden. The person using the browser build on a
           // phone would otherwise never learn the feature exists.
           Text(
-            'Reminders need the phone app. A browser cannot schedule a '
-            'notification for later, so the web version has none.',
+            'Reminders need the phone app. A notification for later cannot be '
+            'scheduled from a browser or the Windows app, so neither has '
+            'them.',
             style: theme.textTheme.bodyMedium,
           )
         else ...[

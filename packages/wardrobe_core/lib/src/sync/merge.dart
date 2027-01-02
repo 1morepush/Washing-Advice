@@ -45,6 +45,7 @@ import '../wardrobe/model/lifecycle.dart';
 import '../wardrobe/model/ownership.dart';
 import '../wardrobe/model/photo.dart';
 import '../wardrobe/model/wardrobe_item.dart';
+import 'photo_sync.dart';
 
 /// How a merge was decided, per field, for logging and for tests.
 enum MergeOutcome {
@@ -221,7 +222,21 @@ extension MergeItems on WardrobeItem {
         other.care,
         preferMine: mineWins(care.source.name, other.care.source.name),
       ),
-      photos: _mergePhotos(decisions, photos, other.photos),
+      // A deleted garment keeps no photos, which is how deleting one leaves it.
+      // Taking them from the side that had not heard would hold on to files
+      // nothing will show again.
+      photos: lifecycle == LifecycleState.removed ||
+              other.lifecycle == LifecycleState.removed
+          ? PhotoSet.empty
+          : _mergePhotos(
+              decisions,
+              photos,
+              other.photos,
+              preferMine: mineWins(
+                jsonEncode(photos.toJson()),
+                jsonEncode(other.photos.toJson()),
+              ),
+            ),
       lifecycle: lifecycleOf(lifecycle, other.lifecycle),
       condition: plain('condition', condition, other.condition),
       usage: _mergeUsage(decisions, usage, other.usage),
@@ -285,33 +300,68 @@ CareProfile _mergeCare(
       : theirs;
 }
 
-/// Photos union by URI, keeping any cutout either side has made.
+/// Photos union by URI.
 ///
 /// A photograph taken on one device and one taken on the other are both real,
-/// and there is no sense in which either supersedes the other.
+/// and there is no sense in which either supersedes the other. What can be
+/// superseded is a *choice* about them — which cutout, which photo is shown —
+/// and each of those is settled without asking which device is doing the
+/// merging, for the reason given on `mineWins`.
+///
+/// [preferMine] is whose edit is the later one.
 PhotoSet _mergePhotos(
   Map<String, MergeOutcome> decisions,
   PhotoSet mine,
-  PhotoSet theirs,
-) {
-  final byUri = <String, ItemPhoto>{
-    for (final photo in mine.photos) photo.uri: photo,
-  };
-
-  for (final photo in theirs.photos) {
-    final existing = byUri[photo.uri];
-    byUri[photo.uri] = existing == null
+  PhotoSet theirs, {
+  required bool preferMine,
+}) {
+  final (first, second) = preferMine ? (mine, theirs) : (theirs, mine);
+  final byUri = <String, ItemPhoto>{};
+  for (final photo in [...first.photos, ...second.photos]) {
+    final held = byUri[photo.uri];
+    byUri[photo.uri] = held == null
         ? photo
-        // Same photo, and one side has since had a cutout made for it.
-        : existing.copyWith(cutoutUri: existing.cutoutUri ?? photo.cutoutUri);
+        : held.copyWith(
+            cutoutUri: _settledCutout(held.cutoutUri, photo.cutoutUri),
+          );
   }
 
-  final merged = PhotoSet(byUri.values.toList());
-  decisions['photos'] =
-      merged.length == mine.length && merged.length == theirs.length
-          ? MergeOutcome.identical
-          : MergeOutcome.combined;
+  // One photo is shown, and it is the last one somebody put forward. Keeping
+  // both sides' choices left a retaken garment with two, and the first of them
+  // — the photograph the retake was meant to replace — is the one that showed.
+  ItemPhoto? shown;
+  for (final photo in byUri.values.where((photo) => photo.isPrimary)) {
+    final later =
+        shown == null ? 1 : photo.capturedAt.compareTo(shown.capturedAt);
+    if (later > 0 || (later == 0 && photo.uri.compareTo(shown!.uri) > 0)) {
+      shown = photo;
+    }
+  }
+  final merged = PhotoSet([
+    for (final photo in byUri.values)
+      photo.isPrimary && photo.uri != shown?.uri
+          ? photo.copyWith(isPrimary: false)
+          : photo,
+  ]);
+
+  bool sameAsMerged(PhotoSet side) =>
+      side.length == merged.length && side.photos.every(merged.photos.contains);
+  decisions['photos'] = sameAsMerged(mine) && sameAsMerged(theirs)
+      ? MergeOutcome.identical
+      : MergeOutcome.combined;
   return merged;
+}
+
+/// Which of two cutouts of one photograph to keep.
+///
+/// One finished by hand beats one the app made, whichever came later. The times
+/// being compared are the *garment's*, so a wear logged on the tablet would
+/// otherwise count as a newer opinion about a mask the tablet had never seen,
+/// and quietly throw away the work.
+String? _settledCutout(String? later, String? earlier) {
+  if (later == null || earlier == null) return later ?? earlier;
+  final byHand = isHandFinishedCutout(later);
+  return byHand == isHandFinishedCutout(earlier) || byHand ? later : earlier;
 }
 
 /// Counters, pending an event-log merge.

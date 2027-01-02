@@ -23,7 +23,7 @@ import 'image_store.dart';
 /// reading bytes from somewhere it should not.
 const String driftImageScheme = 'wa-image';
 
-class DriftImageStore implements ImageStore {
+class DriftImageStore implements ImageStore, NamedImageStore {
   DriftImageStore(this._db);
 
   final ImageDatabase _db;
@@ -31,7 +31,16 @@ class DriftImageStore implements ImageStore {
   @override
   Future<String> save(Uint8List bytes, {required String name}) async {
     await _db.put(name, bytes);
-    return '$driftImageScheme:$name';
+    return uriFor(name);
+  }
+
+  @override
+  String uriFor(String name) => '$driftImageScheme:$name';
+
+  @override
+  Future<String?> stampOf(String uri) async {
+    final name = _nameFrom(uri);
+    return name == null ? null : _db.stamp(name);
   }
 
   @override

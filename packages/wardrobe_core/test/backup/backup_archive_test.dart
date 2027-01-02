@@ -83,11 +83,7 @@ Uint8List rezip(
     out.add(
       replace.containsKey(file.name)
           ? ArchiveFile.string(file.name, replace[file.name]!)
-          : ArchiveFile.noCompress(
-              file.name,
-              file.size,
-              file.readBytes()!,
-            ),
+          : ArchiveFile.noCompress(file.name, file.size, file.readBytes()!),
     );
   }
   for (final entry in add.entries) {
@@ -124,8 +120,10 @@ void main() {
               ),
             ],
           ),
-          garment('b',
-              photos: [photo('wa-image:b-back', role: PhotoRole.back)]),
+          garment(
+            'b',
+            photos: [photo('wa-image:b-back', role: PhotoRole.back)],
+          ),
           garment('gone', lifecycle: LifecycleState.removed),
         ],
         events: [
@@ -212,7 +210,7 @@ void main() {
       // A listing started from a garment points at the garment's own file.
       final shared = BackupSnapshot(
         items: [
-          garment('a', photos: [photo('wa-image:shared')])
+          garment('a', photos: [photo('wa-image:shared')]),
         ],
         listings: [
           draftListing(
@@ -222,31 +220,35 @@ void main() {
           ),
         ],
       );
-      final built = await build(
-        shared,
-        images: {'wa-image:shared': png(9)},
-      );
+      final built = await build(shared, images: {'wa-image:shared': png(9)});
 
       expect(built.manifest.counts.images, 1);
     });
 
-    test('keeps records whose pictures were already gone, and says so',
-        () async {
-      final built =
-          await build(snapshot, images: {...images}..remove('wa-image:b-back'));
-      final opened = BackupReader.open(built.bytes);
+    test(
+      'keeps records whose pictures were already gone, and says so',
+      () async {
+        final built = await build(
+          snapshot,
+          images: {...images}..remove('wa-image:b-back'),
+        );
+        final opened = BackupReader.open(built.bytes);
 
-      expect(built.manifest.counts.missingImages, 2);
-      expect(built.manifest.counts.images, 3);
-      expect(opened.missingImages, contains('wa-image:b-back'));
-      expect(opened.snapshot.items, snapshot.items);
-      expect(opened.imageBytes('wa-image:b-back'), isNull);
-    });
+        expect(built.manifest.counts.missingImages, 2);
+        expect(built.manifest.counts.images, 3);
+        expect(opened.missingImages, contains('wa-image:b-back'));
+        expect(opened.snapshot.items, snapshot.items);
+        expect(opened.imageBytes('wa-image:b-back'), isNull);
+      },
+    );
 
     test('reports progress through the images', () async {
       final seen = <(int, int)>[];
-      await build(snapshot,
-          images: images, onProgress: (d, t) => seen.add((d, t)));
+      await build(
+        snapshot,
+        images: images,
+        onProgress: (d, t) => seen.add((d, t)),
+      );
 
       expect(seen.first, (0, 5));
       expect(seen.last, (5, 5));
@@ -257,8 +259,10 @@ void main() {
       final archive = ZipDecoder().decodeBytes(built.bytes);
       final names = [for (final f in archive) f.name];
 
-      expect(names,
-          containsAll(['manifest.json', 'README.txt', 'data/items.json']));
+      expect(
+        names,
+        containsAll(['manifest.json', 'README.txt', 'data/items.json']),
+      );
       expect(names.where((n) => n.startsWith('images/')), hasLength(4));
       expect(
         names.where((n) => n.startsWith('images/')),
@@ -333,15 +337,17 @@ void main() {
       expect(opened.manifest.appVersion, 'unknown');
     });
 
-    test('drops damaged settings rather than refusing sound garments',
-        () async {
-      final bytes = rezip(
-        await sample(),
-        replace: {'data/settings.json': '[not json'},
-      );
+    test(
+      'drops damaged settings rather than refusing sound garments',
+      () async {
+        final bytes = rezip(
+          await sample(),
+          replace: {'data/settings.json': '[not json'},
+        );
 
-      expect(BackupReader.open(bytes).snapshot.settings, isEmpty);
-    });
+        expect(BackupReader.open(bytes).snapshot.settings, isEmpty);
+      },
+    );
   });
 
   group('refusing', () {
@@ -454,10 +460,7 @@ void main() {
     });
 
     test('a list that says one thing while the label says another', () async {
-      final bytes = rezip(
-        await good(),
-        replace: {'data/events.json': '[]'},
-      );
+      final bytes = rezip(await good(), replace: {'data/events.json': '[]'});
 
       expect(
         () => BackupReader.open(bytes),
@@ -509,12 +512,105 @@ void main() {
     });
 
     test('a manifest that is not JSON', () async {
-      final bytes = rezip(
-        await good(),
-        replace: {'manifest.json': '{{{'},
-      );
+      final bytes = rezip(await good(), replace: {'manifest.json': '{{{'});
 
       expect(() => BackupReader.open(bytes), refusedAs<BackupCorrupt>());
+    });
+  });
+
+  group('size', () {
+    test('a very large wardrobe opens: 12,000 photos in over 300 MB', () async {
+      // More files and more bytes than any cap somebody might be tempted to
+      // put here. A backup the app can write is one it must read back.
+      final shared = png(1, length: 27 * 1024);
+      final snapshot = BackupSnapshot(
+        items: [
+          for (var i = 0; i < 3000; i++)
+            garment(
+              'item-$i',
+              photos: [
+                photo('wa-image:$i-a', cutout: 'wa-image:$i-b'),
+                photo('wa-image:$i-c', cutout: 'wa-image:$i-d'),
+              ],
+            ),
+        ],
+      );
+      final built = await BackupWriter.build(
+        snapshot,
+        appVersion: '0.34.0',
+        createdAt: _made,
+        readImage: (_) async => shared,
+      );
+      expect(built.bytes.length, greaterThan(300 * 1024 * 1024));
+
+      final opened = BackupReader.open(built.bytes);
+      expect(opened.imageCount, 12000);
+      expect(opened.snapshot.items, hasLength(3000));
+    });
+
+    // Zeros deflate about a thousandfold, so each of these is a small file.
+    Uint8List padded(int megabytes, Uint8List good) {
+      final out = Archive();
+      for (final file in ZipDecoder().decodeBytes(good)) {
+        out.add(ArchiveFile.bytes(file.name, file.readBytes()!));
+      }
+      final megabyte = Uint8List(1024 * 1024);
+      for (var i = 0; i < megabytes; i++) {
+        out.add(ArchiveFile.bytes('padding/$i', megabyte));
+      }
+      return Uint8List.fromList(ZipEncoder().encodeBytes(out));
+    }
+
+    test('a small file may unpack to 256 MB more than it is', () async {
+      final good = await build(const BackupSnapshot());
+      final file = padded(256, good.bytes);
+
+      expect(file.length, lessThan(2 * 1024 * 1024));
+      expect(BackupReader.open(file).snapshot.items, isEmpty);
+    });
+
+    test(
+      'a small file that unpacks to more than that is refused, and says why',
+      () async {
+        final good = await build(const BackupSnapshot());
+
+        expect(
+          () => BackupReader.open(padded(258, good.bytes)),
+          throwsA(
+            isA<BackupCorrupt>().having(
+              (e) => e.message,
+              'message',
+              contains('unpacks to far more'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('an entry that lies about its size is refused, not unpacked',
+        () async {
+      final good = await build(const BackupSnapshot());
+      final file = padded(300, good.bytes);
+      // Every entry of exactly 1 MiB now claims one byte, in the local headers
+      // (size at 22) and in the central directory (size at 24).
+      final view = ByteData.sublistView(file);
+      for (var i = 0; i + 30 < file.length; i++) {
+        final at = switch (view.getUint32(i, Endian.little)) {
+          0x04034b50 => i + 22,
+          0x02014b50 => i + 24,
+          _ => -1,
+        };
+        if (at > 0 && view.getUint32(at, Endian.little) == 1024 * 1024) {
+          view.setUint32(at, 1, Endian.little);
+        }
+      }
+
+      // Nothing the app needs is in the padding, so opening may succeed; what
+      // matters is that reading such an entry stops at the size it claimed.
+      final lying =
+          ZipDecoder().decodeBytes(file, verify: true).findFile('padding/0')!;
+      expect(lying.size, 1);
+      expect(lying.readBytes, throwsA(anything));
     });
   });
 
@@ -542,8 +638,10 @@ void main() {
 
   group('image names on restore', () {
     test('come from what the image is, whatever store it was in', () {
-      expect(backupImageName('file:///d/images/abc-front-123.png'),
-          'abc-front-123');
+      expect(
+        backupImageName('file:///d/images/abc-front-123.png'),
+        'abc-front-123',
+      );
       expect(backupImageName('wa-image:abc-front-123'), 'abc-front-123');
       expect(backupImageName('wa-memory:abc-front-123'), 'abc-front-123');
     });
@@ -560,8 +658,11 @@ void main() {
       ]) {
         final name = backupImageName(hostile);
         expect(name, isNotEmpty, reason: hostile);
-        expect(name, matches(RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]*$')),
-            reason: hostile);
+        expect(
+          name,
+          matches(RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]*$')),
+          reason: hostile,
+        );
         expect(name, isNot(contains('..')), reason: hostile);
       }
     });
@@ -587,10 +688,15 @@ void main() {
     test('re-points a garment and a listing, and leaves the rest alone', () {
       final item = garment(
         'a',
-        photos: [photo('old:front', cutout: 'old:cut'), photo('old:keep')],
+        photos: [
+          photo('old:front', cutout: 'old:cut'),
+          photo('old:keep'),
+        ],
       );
-      final moved =
-          item.withImageUris({'old:front': 'new:front', 'old:cut': 'new:cut'});
+      final moved = item.withImageUris({
+        'old:front': 'new:front',
+        'old:cut': 'new:cut',
+      });
 
       expect(moved.photos.photos.first.uri, 'new:front');
       expect(moved.photos.photos.first.cutoutUri, 'new:cut');

@@ -59,6 +59,26 @@ void main() {
       expect(arguments['useWebView'], isFalse);
     });
 
+    test('opens web pages and nothing else', () async {
+      // A listing's links can come from a restored backup or over sync.
+      platformAnswers((_) async => true);
+
+      for (final trick in [
+        'javascript:alert(1)',
+        'file:///etc/passwd',
+        'data:text/html,hello',
+        'tel:123',
+        '/relative',
+      ]) {
+        expect(
+          await const UrlLauncherLinkOpener().open(Uri.parse(trick)),
+          isFalse,
+          reason: trick,
+        );
+      }
+      expect(asked, isEmpty);
+    });
+
     test('says false when nothing on the device could open it', () async {
       platformAnswers((_) async => false);
 

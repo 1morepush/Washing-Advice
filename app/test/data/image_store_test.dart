@@ -230,6 +230,29 @@ void runImageStoreContract(String name, ImageStore Function() create) {
       await store.delete('file:///nope.png');
     });
 
+    test('says where a picture would be before it is there', () async {
+      final named = store as NamedImageStore;
+      final expected = named.uriFor('tee-front');
+      expect(await named.stampOf(expected), isNull);
+      expect(await store.save(_bytes(8), name: 'tee-front'), expected);
+      expect(await named.stampOf(expected), isNotNull);
+
+      await store.delete(expected);
+      expect(await named.stampOf(expected), isNull);
+    });
+
+    test('the stamp changes with the picture, and only then', () async {
+      final named = store as NamedImageStore;
+      final uri = await store.save(_bytes(8), name: 'tee-front');
+      final before = await named.stampOf(uri);
+      await store.read(uri);
+      expect(await named.stampOf(uri), before);
+
+      // Made again within the same second, which is as fine as some keep time.
+      await store.save(_bytes(9), name: 'tee-front');
+      expect(await named.stampOf(uri), isNot(before));
+    });
+
     test('two names do not collide', () async {
       final front = await store.save(_bytes(10), name: 'tee-front');
       final cutout = await store.save(_bytes(20), name: 'tee-front-cutout');

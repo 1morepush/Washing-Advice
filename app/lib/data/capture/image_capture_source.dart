@@ -10,9 +10,12 @@
 /// scan flow can be driven in a browser here.
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_picker/image_picker.dart';
 import 'package:wardrobe_core/wardrobe_core.dart';
+
+import '../platform_support.dart';
 
 /// A photograph could not be taken.
 ///
@@ -65,7 +68,7 @@ class ImagePickerCaptureSource implements ImageCaptureSource {
   Future<ScanImage?> capture() async {
     final file = await _translating(
       () => _picker.pickImage(
-        source: ImageSource.camera,
+        source: _canUseCamera ? ImageSource.camera : ImageSource.gallery,
         maxWidth: _maxEdge,
         maxHeight: _maxEdge,
         imageQuality: _quality,
@@ -73,6 +76,11 @@ class ImagePickerCaptureSource implements ImageCaptureSource {
     );
     return file == null ? null : _toScanImage(file);
   }
+
+  /// In a browser the browser decides: it offers the camera where there is one
+  /// and a file where there is not.
+  bool get _canUseCamera =>
+      kIsWeb || platformCanUseCamera(defaultTargetPlatform);
 
   @override
   Future<List<ScanImage>> pickMultiple() async {

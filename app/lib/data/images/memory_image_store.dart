@@ -20,8 +20,9 @@ import 'image_store.dart';
 /// The scheme this store issues and answers to.
 const String memoryImageScheme = 'wa-memory';
 
-class MemoryImageStore implements ImageStore {
+class MemoryImageStore implements ImageStore, NamedImageStore {
   final Map<String, Uint8List> _bytes = {};
+  final Map<String, int> _saves = {};
 
   /// How many images are held, for tests that assert nothing leaked.
   int get length => _bytes.length;
@@ -31,7 +32,17 @@ class MemoryImageStore implements ImageStore {
     // Keyed by name so a regenerated cutout replaces its predecessor rather
     // than accumulating, matching the other two stores.
     _bytes[name] = bytes;
-    return '$memoryImageScheme:$name';
+    _saves[name] = (_saves[name] ?? 0) + 1;
+    return uriFor(name);
+  }
+
+  @override
+  String uriFor(String name) => '$memoryImageScheme:$name';
+
+  @override
+  Future<String?> stampOf(String uri) async {
+    final name = _nameFrom(uri);
+    return _bytes.containsKey(name) ? '${_saves[name]}' : null;
   }
 
   @override
@@ -52,4 +63,25 @@ class MemoryImageStore implements ImageStore {
     final name = parsed.path;
     return name.isEmpty ? null : name;
   }
+}
+
+/// Keeps pictures for this session, when the real store would not open.
+///
+/// Not a [NamedImageStore], and that is the point. Sync points every garment at
+/// wherever this device keeps its pictures, and saves that; done while the real
+/// store was missing for one launch, it would leave the whole wardrobe pointing
+/// at memory that is gone by the next. With no names to go by, sync moves the
+/// garments and leaves their pictures as they are.
+class TemporaryImageStore implements ImageStore {
+  final _held = MemoryImageStore();
+
+  @override
+  Future<String> save(Uint8List bytes, {required String name}) =>
+      _held.save(bytes, name: name);
+
+  @override
+  Future<Uint8List?> read(String uri) => _held.read(uri);
+
+  @override
+  Future<void> delete(String uri) => _held.delete(uri);
 }

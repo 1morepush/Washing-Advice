@@ -114,60 +114,83 @@ class _Running extends ConsumerWidget {
     // Rounded up, so that it never says none left while it is still going.
     final left = (timer.remaining(now).inSeconds / 60).ceil();
 
+    final controls = !done
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: '5 minutes less',
+                onPressed: () =>
+                    timers.adjust(timer.id, -WashTimersController.step),
+                icon: const Icon(Icons.remove),
+              ),
+              IconButton(
+                tooltip: '5 minutes more',
+                onPressed: () =>
+                    timers.adjust(timer.id, WashTimersController.step),
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          )
+        : IconButton(
+            tooltip: 'Dismiss',
+            onPressed: () => timers.remove(timer.id),
+            icon: const Icon(Icons.close),
+          );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Icon(
-            done ? Icons.notifications_active_outlined : Icons.timer_outlined,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final large = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+          final stacked = large && constraints.maxWidth < 340;
+          final heading = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
                   done
-                      ? 'Done. Hang it up now'
-                      : 'Ready about ${clockTime(context, timer.doneAt)}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                      ? Icons.notifications_active_outlined
+                      : Icons.timer_outlined,
+                  color: theme.colorScheme.primary,
                 ),
-                Text(
-                  [
-                    if (!done) '$left min left',
-                    ?timer.programme,
-                    count == 1 ? '1 garment' : '$count garments',
-                  ].join(' · '),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      done
+                          ? 'Done. Hang it up now'
+                          : 'Ready about ${clockTime(context, timer.doneAt)}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      [
+                        if (!done) '$left min left',
+                        ?timer.programme,
+                        count == 1 ? '1 garment' : '$count garments',
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          if (!done) ...[
-            IconButton(
-              tooltip: '5 minutes less',
-              onPressed: () =>
-                  timers.adjust(timer.id, -WashTimersController.step),
-              icon: const Icon(Icons.remove),
-            ),
-            IconButton(
-              tooltip: '5 minutes more',
-              onPressed: () =>
-                  timers.adjust(timer.id, WashTimersController.step),
-              icon: const Icon(Icons.add),
-            ),
-          ] else
-            IconButton(
-              tooltip: 'Dismiss',
-              onPressed: () => timers.remove(timer.id),
-              icon: const Icon(Icons.close),
-            ),
-        ],
+              ),
+              if (!stacked) controls,
+            ],
+          );
+          if (!stacked) return heading;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [heading, controls],
+          );
+        },
       ),
     );
   }

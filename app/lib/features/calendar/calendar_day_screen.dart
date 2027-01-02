@@ -39,7 +39,7 @@ class CalendarDayScreen extends ConsumerWidget {
     final today = ref.watch(calendarTodayProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/calendar'),
         title: AppBarTitle(
           date == null ? 'Calendar' : dayTitle(date, relativeTo: today),
@@ -128,7 +128,7 @@ class _Day extends ConsumerWidget {
         if (piece.item!.lifecycle.isOwned) piece.item!,
     ];
 
-    return ListView(
+    return ReadableList(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         Text(

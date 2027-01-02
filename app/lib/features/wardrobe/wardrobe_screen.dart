@@ -12,7 +12,11 @@ import '../../core/look.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/rinse_kit.dart';
+import '../../widgets/state_view.dart';
+import '../../widgets/status_message.dart';
 import '../laundry/laundry_controller.dart';
+import '../onboarding/server_nudge.dart';
 import 'bulk_edit.dart';
 import 'filter_sheet.dart';
 import 'saved_filters.dart';
@@ -28,6 +32,9 @@ import '../history/undo.dart';
 /// on the screen rather than in the controller because it is a thing the *list*
 /// is doing, and it ends the moment the last garment is unpicked.
 final wardrobeSelectionProvider = StateProvider<Set<ItemId>>((ref) => {});
+
+/// A desktop shortcut can focus the search while this branch is already open.
+final wardrobeSearchRequestProvider = StateProvider<int>((ref) => 0);
 
 /// Duplicate groups the user has opened up.
 ///
@@ -109,6 +116,7 @@ class WardrobeScreen extends ConsumerWidget {
           preferredSize: const Size.fromHeight(56),
           child: _SearchField(
             query: ref.watch(wardrobeQueryProvider),
+            focusRequest: ref.watch(wardrobeSearchRequestProvider),
             onChanged: (text) => ref
                 .read(wardrobeQueryProvider.notifier)
                 .update((q) => q.copyWith(text: text)),
@@ -128,37 +136,45 @@ class WardrobeScreen extends ConsumerWidget {
         // a first-time user that this is where the wardrobe gets filled.
         label: const Text('Add'),
       ),
-      body: items.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // Failures are shown, not swallowed. A wardrobe that silently
-        // renders as empty when the database cannot be opened is worse
-        // than one that says so, because the user's next move is to add
-        // everything again.
-        error: (error, _) => _Message(
-          icon: Icons.error_outline,
-          title: 'Could not load your wardrobe',
-          detail: '$error',
-        ),
-        // Whether filters are hiding things is answered by the
-        // wardrobe, not by inspecting the query: the default view is
-        // `.owned()`, which is a filter in shape but not in meaning, and
-        // reading it as one told a first-time user with nothing saved
-        // that "no items match the filters you have set".
-        data: (list) => list.isEmpty
-            ? _EmptyState(
-                hasItems: (owned ?? 0) > 0,
-                allPackedAway: allPackedAway,
-                ref: ref,
-              )
-            : Arrive(
-                // What is being shown, not the clothes themselves: a garment
-                // saved or washed should not make the whole wardrobe blink.
-                trigger: (
-                  ref.watch(wardrobeQueryProvider),
-                  ref.watch(wardrobeViewProvider),
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: items.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          // Failures are shown, not swallowed. A wardrobe that silently
+          // renders as empty when the database cannot be opened is worse
+          // than one that says so, because the user's next move is to add
+          // everything again.
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not load your wardrobe',
+            error: error,
+          ),
+          // Whether filters are hiding things is answered by the
+          // wardrobe, not by inspecting the query: the default view is
+          // `.owned()`, which is a filter in shape but not in meaning, and
+          // reading it as one told a first-time user with nothing saved
+          // that "no items match the filters you have set".
+          data: (list) => list.isEmpty
+              ? _EmptyState(
+                  key: const ValueKey('empty'),
+                  hasItems: (owned ?? 0) > 0,
+                  allPackedAway: allPackedAway,
+                  ref: ref,
+                )
+              : Arrive(
+                  key: const ValueKey('data'),
+                  // What is being shown, not the clothes themselves: a garment
+                  // saved or washed should not make the whole wardrobe blink.
+                  trigger: (
+                    ref.watch(wardrobeQueryProvider),
+                    ref.watch(wardrobeViewProvider),
+                  ),
+                  child: _ItemList(items: list),
                 ),
-                child: _ItemList(items: list),
-              ),
+        ),
       ),
     );
   }
@@ -180,6 +196,10 @@ Future<void> _chooseHowToAdd(BuildContext context) async {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Before the photographs are taken, not after they fail to send.
+            ServerNeededTile(
+              onTap: () => Navigator.pop(context, serverSetupRoute),
+            ),
             ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
               title: const Text('One garment'),
@@ -275,14 +295,17 @@ class _FilterAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = IconButton(
+    return IconButton(
       onPressed: onPressed,
-      icon: const Icon(Icons.tune),
+      // On the icon and not the button: the button ends at the screen's edge,
+      // which cut the number in half.
+      icon: Badge.count(
+        count: count,
+        isLabelVisible: count > 0,
+        child: const Icon(Icons.tune),
+      ),
       tooltip: 'Filter',
     );
-    if (count == 0) return button;
-
-    return Badge.count(count: count, child: button);
   }
 }
 
@@ -384,72 +407,79 @@ class _QuickFilters extends ConsumerWidget {
         query.lifecycleStates.length == 1 &&
         query.lifecycleStates.contains(LifecycleState.stored);
 
-    return SizedBox(
-      height: 48,
-      child: ListView(
+    return FadedEdges(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        children: [
-          ChoiceChip(
-            label: Text(owned == null ? 'All' : 'All $owned'),
-            selected: allOn && !packedAway,
-            onSelected: (_) => notifier.update(
-              (q) => q.copyWith(
-                categories: {},
-                needsCareTagScan: false,
-                lifecycleStates: WardrobeScreen.baseline.lifecycleStates,
-              ),
-            ),
-          ),
-          for (final filter in saved) ...[
-            const SizedBox(width: 8),
-            ChoiceChip(
-              avatar: const Icon(Icons.bookmark_outline, size: 18),
-              label: Text(filter.name),
-              selected: filter == inUse,
-              // Tapped again, back to everything: a saved filter is a whole
-              // view, and not one more condition on the last one.
-              onSelected: (on) =>
-                  notifier.state = on ? filter.query : WardrobeScreen.baseline,
-            ),
-          ],
-          for (final category in _categories) ...[
-            const SizedBox(width: 8),
-            ChoiceChip(
-              label: Text(category.label),
-              selected:
-                  query.categories.length == 1 &&
-                  query.categories.contains(category),
-              onSelected: (on) => notifier.update(
-                (q) => q.copyWith(categories: on ? {category} : {}),
-              ),
-            ),
-          ],
-          const SizedBox(width: 8),
-          ChoiceChip(
-            label: const Text('Needs a label'),
-            selected: query.needsCareTagScan,
-            onSelected: (on) =>
-                notifier.update((q) => q.copyWith(needsCareTagScan: on)),
-          ),
-          // Only once something has been packed away for the season: until
-          // then it would be a chip for nothing.
-          if (packed > 0 || packedAway) ...[
-            const SizedBox(width: 8),
-            ChoiceChip(
-              avatar: const Icon(Icons.inventory_2_outlined, size: 18),
-              label: Text('Packed away $packed'),
-              selected: packedAway,
-              onSelected: (on) => notifier.update(
-                (q) => q.copyWith(
-                  lifecycleStates: on
-                      ? const WardrobeQuery.packedAway().lifecycleStates
-                      : WardrobeScreen.baseline.lifecycleStates,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // At least a finger tall, and taller when the text is: a fixed height
+        // cut large letters off.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              ChoiceChip(
+                label: Text(owned == null ? 'All' : 'All $owned'),
+                selected: allOn && !packedAway,
+                onSelected: (_) => notifier.update(
+                  (q) => q.copyWith(
+                    categories: {},
+                    needsCareTagScan: false,
+                    lifecycleStates: WardrobeScreen.baseline.lifecycleStates,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ],
+              for (final filter in saved) ...[
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  avatar: const Icon(Icons.bookmark_outline, size: 18),
+                  label: Text(filter.name),
+                  selected: filter == inUse,
+                  // Tapped again, back to everything: a saved filter is a whole
+                  // view, and not one more condition on the last one.
+                  onSelected: (on) => notifier.state = on
+                      ? filter.query
+                      : WardrobeScreen.baseline,
+                ),
+              ],
+              for (final category in _categories) ...[
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text(category.label),
+                  selected:
+                      query.categories.length == 1 &&
+                      query.categories.contains(category),
+                  onSelected: (on) => notifier.update(
+                    (q) => q.copyWith(categories: on ? {category} : {}),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Needs a label'),
+                selected: query.needsCareTagScan,
+                onSelected: (on) =>
+                    notifier.update((q) => q.copyWith(needsCareTagScan: on)),
+              ),
+              // Only once something has been packed away for the season: until
+              // then it would be a chip for nothing.
+              if (packed > 0 || packedAway) ...[
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  avatar: const Icon(Icons.inventory_2_outlined, size: 18),
+                  label: Text('Packed away $packed'),
+                  selected: packedAway,
+                  onSelected: (on) => notifier.update(
+                    (q) => q.copyWith(
+                      lifecycleStates: on
+                          ? const WardrobeQuery.packedAway().lifecycleStates
+                          : WardrobeScreen.baseline.lifecycleStates,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -747,24 +777,44 @@ class _SelectionActions extends StatelessWidget {
   final VoidCallback onEdit;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: wash),
-      const SizedBox(width: 8),
-      FilledButton.tonalIcon(
-        onPressed: onEdit,
-        icon: const Icon(Icons.edit_outlined),
-        label: const Text('Edit'),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final edit = FilledButton.tonalIcon(
+      onPressed: onEdit,
+      icon: const Icon(Icons.edit_outlined),
+      label: const Text('Edit'),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final large = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+        if (large && constraints.maxWidth < 400) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [wash, const SizedBox(height: 8), edit],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: wash),
+            const SizedBox(width: 8),
+            edit,
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _SearchField extends StatefulWidget {
-  const _SearchField({required this.query, required this.onChanged});
+  const _SearchField({
+    required this.query,
+    required this.onChanged,
+    required this.focusRequest,
+  });
 
   final WardrobeQuery query;
   final ValueChanged<String> onChanged;
+  final int focusRequest;
 
   @override
   State<_SearchField> createState() => _SearchFieldState();
@@ -772,6 +822,7 @@ class _SearchField extends StatefulWidget {
 
 class _SearchFieldState extends State<_SearchField> {
   late final _controller = TextEditingController(text: widget.query.text);
+  final _focusNode = FocusNode();
 
   /// Follows the query when something other than this field changes it.
   ///
@@ -787,6 +838,9 @@ class _SearchFieldState extends State<_SearchField> {
   @override
   void didUpdateWidget(_SearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusRequest != widget.focusRequest) {
+      _focusNode.requestFocus();
+    }
     final text = widget.query.text ?? '';
     if (text != _controller.text) _controller.text = text;
   }
@@ -794,6 +848,7 @@ class _SearchFieldState extends State<_SearchField> {
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -815,6 +870,7 @@ class _SearchFieldState extends State<_SearchField> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: TextField(
         controller: _controller,
+        focusNode: _focusNode,
         onChanged: widget.onChanged,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
@@ -845,6 +901,7 @@ class _EmptyState extends StatelessWidget {
     required this.hasItems,
     required this.allPackedAway,
     required this.ref,
+    super.key,
   });
 
   /// Whether the user owns anything at all. If they do and the list is still
@@ -860,10 +917,10 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => allPackedAway
-      ? _Message(
+      ? EmptyView(
           icon: Icons.inventory_2_outlined,
           title: 'Everything is packed away',
-          detail: 'Your clothes are put away for the season.',
+          message: 'Your clothes are put away for the season.',
           action: TextButton(
             onPressed: () => ref.read(wardrobeQueryProvider.notifier).state =
                 const WardrobeQuery.packedAway(),
@@ -871,63 +928,20 @@ class _EmptyState extends StatelessWidget {
           ),
         )
       : hasItems
-      ? _Message(
+      ? EmptyView(
           icon: Icons.filter_alt_off_outlined,
           title: 'Nothing matches',
-          detail: 'No items match the filters you have set.',
+          message: 'No items match the filters you have set.',
           action: TextButton(
             onPressed: () => ref.read(wardrobeQueryProvider.notifier).state =
                 WardrobeScreen.baseline,
             child: const Text('Clear filters'),
           ),
         )
-      : const _Message(
+      : const EmptyView(
           icon: Icons.checkroom_outlined,
           title: 'Your wardrobe is empty',
-          detail: 'Scan a garment to add the first item.',
+          message: 'Scan a garment to add the first item.',
+          action: ServerSetupButton(),
         );
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String detail;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: 16),
-            Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (action case final Widget action) ...[
-              const SizedBox(height: 16),
-              action,
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

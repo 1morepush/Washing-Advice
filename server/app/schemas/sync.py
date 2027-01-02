@@ -48,3 +48,34 @@ class SyncPullResponse(WireModel):
     items: list[dict[str, Any]] = Field(default_factory=list)
     events: list[dict[str, Any]] = Field(default_factory=list)
     server_time: datetime
+
+
+class SyncImage(WireModel):
+    """One photograph or cutout the server holds, without its bytes."""
+
+    name: str
+    sha256: str
+    content_type: str
+    size: int
+
+
+class SyncImagesResponse(WireModel):
+    """Every picture held for this account.
+
+    The whole list rather than a question about some of it, because a device
+    needs both halves of the answer: what the server lacks and what it lacks
+    itself.
+    """
+
+    images: list[SyncImage] = Field(default_factory=list)
+    max_image_bytes: int
+    """The largest the server will take, so that a client need not find out by
+    sending one."""
+
+
+class SyncDeletedResponse(WireModel):
+    """What wiping the account removed."""
+
+    items: int
+    events: int
+    images: int

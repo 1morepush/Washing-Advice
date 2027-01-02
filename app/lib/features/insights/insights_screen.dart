@@ -18,6 +18,8 @@ import 'package:wardrobe_core/wardrobe_core.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/back_navigation.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/rinse_kit.dart';
 import '../../widgets/state_view.dart';
 import '../../widgets/status_message.dart';
 
@@ -29,82 +31,92 @@ class InsightsScreen extends ConsumerWidget {
     final summary = ref.watch(wardrobeSummaryProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: ReadableAppBar(
         leading: backLeading(context, '/more'),
         title: const Text('Insights'),
       ),
-      body: summary.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => StatusMessage.failure(
-          title: 'Could not measure your wardrobe',
-          error: error,
-        ),
-        data: (data) => data.isEmpty
-            ? const _Empty()
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                children: [
-                  _Readiness(summary: data),
-                  const SizedBox(height: 16),
-                  _Totals(summary: data),
-                  const SizedBox(height: 16),
-                  _Breakdown(
-                    title: 'What it is made of',
-                    subtitle:
-                        'Counted per garment. A cotton–polyester blend is in '
-                        'both rows.',
-                    tallies: [
-                      for (final tally in data.byFiber.take(6))
-                        (label: tally.key.label, tally: tally),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _Breakdown(
-                    title: 'The piles it sorts into',
-                    subtitle: 'Which loads your wardrobe naturally makes.',
-                    tallies: [
-                      for (final tally in data.byColorClass)
-                        (label: tally.key.label, tally: tally),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _Breakdown(
-                    title: 'By category',
-                    subtitle: null,
-                    tallies: [
-                      for (final tally in data.byCategory.take(8))
-                        (label: tally.key.label, tally: tally),
-                    ],
-                  ),
-                  // Only once a label has actually been read. On a young
-                  // wardrobe this is empty, and an empty chart headed "Where
-                  // it was made" reads as a broken feature rather than as a
-                  // question nobody has answered yet.
-                  if (data.byCountryOfOrigin.isNotEmpty) ...[
+      body: ContentSwitch(
+        alignment: Alignment.center,
+        child: summary.when(
+          loading: () => const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          ),
+          error: (error, _) => StatusMessage.failure(
+            key: const ValueKey('error'),
+            title: 'Could not measure your wardrobe',
+            error: error,
+          ),
+          data: (data) => data.isEmpty
+              ? const _Empty(key: ValueKey('empty'))
+              : ReadableList(
+                  key: const ValueKey('data'),
+
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    _Readiness(summary: data),
+                    const SizedBox(height: 16),
+                    _Totals(summary: data),
                     const SizedBox(height: 16),
                     _Breakdown(
-                      title: 'Where it was made',
-                      // The unknowns are named rather than folded in. Without
-                      // this line a wardrobe with three read labels charts as
-                      // though it came overwhelmingly from one country.
-                      subtitle: data.withoutCountry == 0
-                          ? 'Read from care labels.'
-                          : 'Read from care labels. '
-                                '${data.withoutCountry} '
-                                '${data.withoutCountry == 1 ? 'garment has' : 'garments have'} '
-                                'no country on record.',
+                      title: 'What it is made of',
+                      subtitle:
+                          'Counted per garment. A cotton–polyester blend is '
+                          'in both rows.',
                       tallies: [
-                        for (final tally in data.byCountryOfOrigin.take(8))
-                          (label: tally.key, tally: tally),
+                        for (final tally in data.byFiber.take(6))
+                          (label: tally.key.label, tally: tally),
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    _Breakdown(
+                      title: 'The piles it sorts into',
+                      subtitle: 'Which loads your wardrobe naturally makes.',
+                      tallies: [
+                        for (final tally in data.byColorClass)
+                          (label: tally.key.label, tally: tally),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _Breakdown(
+                      title: 'By category',
+                      subtitle: null,
+                      tallies: [
+                        for (final tally in data.byCategory.take(8))
+                          (label: tally.key.label, tally: tally),
+                      ],
+                    ),
+                    // Only once a label has actually been read. On a young
+                    // wardrobe this is empty, and an empty chart headed
+                    // "Where it was made" reads as a broken feature rather
+                    // than as a question nobody has answered yet.
+                    if (data.byCountryOfOrigin.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _Breakdown(
+                        title: 'Where it was made',
+                        // The unknowns are named rather than folded in.
+                        // Without this line a wardrobe with three read
+                        // labels charts as though it came overwhelmingly
+                        // from one country.
+                        subtitle: data.withoutCountry == 0
+                            ? 'Read from care labels.'
+                            : 'Read from care labels. '
+                                  '${data.withoutCountry} '
+                                  '${data.withoutCountry == 1 ? 'garment has' : 'garments have'} '
+                                  'no country on record.',
+                        tallies: [
+                          for (final tally in data.byCountryOfOrigin.take(8))
+                            (label: tally.key, tally: tally),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    _Neglected(summary: data),
+                    const SizedBox(height: 16),
+                    _Value(summary: data),
                   ],
-                  const SizedBox(height: 16),
-                  _Neglected(summary: data),
-                  const SizedBox(height: 16),
-                  _Value(summary: data),
-                ],
-              ),
+                ),
+        ),
       ),
     );
   }
@@ -136,7 +148,7 @@ class _Readiness extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   '$percent%',
@@ -145,35 +157,24 @@ class _Readiness extends StatelessWidget {
                     color: context.rinse.textAccent,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      outstanding == 0
-                          ? 'Every washable item has a care label the app '
-                                'trusts.'
-                          : '$outstanding ${outstanding == 1 ? 'item is' : 'items are'} '
-                                'still a guess. Scanning their labels is what '
-                                'turns a pile photo into a load.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  child: Text(
+                    outstanding == 0
+                        ? 'Every washable item has a care label the app '
+                              'trusts.'
+                        : '$outstanding ${outstanding == 1 ? 'item is' : 'items are'} '
+                              'still a guess. Scanning their labels is what '
+                              'turns a pile photo into a load.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: summary.readiness,
-                minHeight: 10,
-                color: theme.colorScheme.primary,
-                backgroundColor: context.rinse.well,
-              ),
-            ),
+            _Progress(value: summary.readiness, height: 10),
             if (outstanding > 0) ...[
               const SizedBox(height: 8),
               Align(
@@ -204,25 +205,58 @@ class _Totals extends StatelessWidget {
 
     return Column(
       children: [
-        // `IntrinsicHeight` so the three cards are one band rather than three
-        // cards of different heights sitting on a shared centre line. Only one
-        // of these labels wraps — "wears recorded" — and left alone that card
-        // grew taller than the two beside it and the row read as misaligned.
-        //
-        // It is what makes `stretch` legal here: this row is inside a
-        // `ListView`, so its height is unbounded, and stretching against an
-        // unbounded cross axis is an error rather than a layout.
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Stat(value: '${summary.itemCount}', label: 'items'),
-              const SizedBox(width: 12),
-              _Stat(value: '${summary.totalWears}', label: 'wears recorded'),
-              const SizedBox(width: 12),
-              _Stat(value: '${summary.totalWashes}', label: 'washes'),
-            ],
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final large = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+            if (large && constraints.maxWidth < 380) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Stat(
+                    value: '${summary.itemCount}',
+                    label: 'items',
+                    expand: false,
+                  ),
+                  const SizedBox(height: 10),
+                  _Stat(
+                    value: '${summary.totalWears}',
+                    label: 'wears recorded',
+                    expand: false,
+                  ),
+                  const SizedBox(height: 10),
+                  _Stat(
+                    value: '${summary.totalWashes}',
+                    label: 'washes',
+                    expand: false,
+                  ),
+                ],
+              );
+            }
+            // `IntrinsicHeight` so the three cards are one band rather than
+            // three cards of different heights sitting on a shared centre line.
+            // Only one of these labels wraps — "wears recorded" — and left
+            // alone that card grew taller than the two beside it and the row
+            // read as misaligned.
+            //
+            // It is what makes `stretch` legal here: this row is inside a
+            // `ListView`, so its height is unbounded, and stretching against
+            // an unbounded cross axis is an error rather than a layout.
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Stat(value: '${summary.itemCount}', label: 'items'),
+                  const SizedBox(width: 12),
+                  _Stat(
+                    value: '${summary.totalWears}',
+                    label: 'wears recorded',
+                  ),
+                  const SizedBox(width: 12),
+                  _Stat(value: '${summary.totalWashes}', label: 'washes'),
+                ],
+              ),
+            );
+          },
         ),
         // Spend gets its own row rather than a fourth column. Per currency and
         // never converted — a total built on an invented exchange rate is
@@ -253,42 +287,41 @@ class _Totals extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
+  const _Stat({required this.value, required this.label, this.expand = true});
 
   final String value;
   final String label;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+    final card = Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
               ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
+    return expand ? Expanded(child: card) : card;
   }
 }
 
@@ -366,6 +399,7 @@ class _Bar extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${tally.count}  ·  ${(tally.share * 100).round()}%',
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -375,18 +409,10 @@ class _Bar extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            // Shares are of the wardrobe, so a fibre in every garment fills the
-            // bar and one in a third fills a third — comparable across rows
-            // even when the counts add to more than the item count.
-            value: tally.share.clamp(0.0, 1.0),
-            minHeight: 8,
-            color: theme.colorScheme.primary,
-            backgroundColor: context.rinse.well,
-          ),
-        ),
+        // Shares are of the wardrobe, so a fibre in every garment fills the
+        // bar and one in a third fills a third — comparable across rows
+        // even when the counts add to more than the item count.
+        _Progress(value: tally.share.clamp(0.0, 1.0), height: 8),
       ],
     );
   }
@@ -562,7 +588,7 @@ class _ItemRow extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty();
+  const _Empty({super.key});
 
   @override
   Widget build(BuildContext context) => EmptyView(
@@ -573,6 +599,25 @@ class _Empty extends StatelessWidget {
       onPressed: () => context.push('/scan'),
       icon: const Icon(Icons.add_a_photo_outlined),
       label: const Text('Add a garment'),
+    ),
+  );
+}
+
+/// A share of the whole, as a rounded bar.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.value, required this.height});
+
+  final double value;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(999),
+    child: LinearProgressIndicator(
+      value: value,
+      minHeight: height,
+      color: Theme.of(context).colorScheme.primary,
+      backgroundColor: context.rinse.well,
     ),
   );
 }

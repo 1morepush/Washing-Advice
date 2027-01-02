@@ -304,10 +304,12 @@ def _to_lab(rgb: np.ndarray) -> np.ndarray:
     delta = 6.0 / 29.0
 
     def f(t: np.ndarray) -> np.ndarray:
-        return np.where(
-            t > delta**3,
-            np.cbrt(np.clip(t, 0.0, None)),
-            t / (3 * delta**2) + 4.0 / 29.0,
+        return np.asarray(
+            np.where(
+                t > delta**3,
+                np.cbrt(np.clip(t, 0.0, None)),
+                t / (3 * delta**2) + 4.0 / 29.0,
+            )
         )
 
     fx, fy, fz = f(x / xn), f(y / yn), f(z / zn)
